@@ -1814,6 +1814,10 @@ a.plink:hover{text-decoration-style:solid}
   .gm select.gm-lock{width:100%;max-width:100%}
 }
 @media (max-width:420px){ .gm .gm-vals .v{font-size:15px} }
+.acctline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 4px;font-size:13px;line-height:1.4;word-break:break-all}
+.acctline .btn{margin-left:auto}
+.sheetfoot .acctline{justify-content:center;margin:0 0 10px}
+.sheetfoot .acctline .btn{margin-left:0}
 </style>
 </head>
 <body>
@@ -1836,7 +1840,7 @@ a.plink:hover{text-decoration-style:solid}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-01c · GM Advisor: trades match how you play; later picks valued like this league does';
+const APP_BUILD = '2026-12-02a · Stay signed in, the app too; Sign out under More';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -5231,7 +5235,7 @@ function sheetHTML(active){
     return '<a href="#'+n.id+'" class="stile'+(n.id===active?' on':'')+'" data-a="go" data-r="'+n.id+'"'+
       (n.id===active?' aria-current="page"':'')+'>'+navIcon(n.id)+'<span class="sl">'+esc(n.label)+'</span>'+b+'</a>';
   }).join('')+'</div>'+
-  '<div class="sheetfoot">'+esc(S.league.name)+' \u00b7 Season '+S.league.season+' \u00b7 Week '+S.live.week+
+  '<div class="sheetfoot">'+acctLineHTML()+esc(S.league.name)+' \u00b7 Season '+S.league.season+' \u00b7 Week '+S.live.week+
     '<br><span class="dim">Build '+esc(String(APP_BUILD).split(' \u00b7 ')[0])+'</span></div>';
 }
 function renderShell(){
@@ -5250,7 +5254,7 @@ function renderShell(){
       : '')+
     'Season '+y+' · Week '+S.live.week+'<br>'+esc(t?t.name:'No team')+
     (S.meta.savedAt? '<br><span class="dim">Saved '+new Date(S.meta.savedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'</span>':'')+
-    '<br><span class="dim" style="font-size:12px">'+APP_BUILD+'</span>';
+    '<br><span class="dim" style="font-size:12px">'+APP_BUILD+'</span>'+acctLineHTML();
 
   const space = t ? capSpace(t.id, y) : 0;
   /* The bar has the least room of anywhere, so a long name is shrunk hardest
@@ -5270,7 +5274,7 @@ function renderShell(){
       : '')+
     (Sync.ready() ? '<span class="pill hide-xs '+(Sync.status==='bad'?'live':Sync.status==='warn'?'warn':'ok')+'" title="'+esc(Sync.msg)+'">'+
       (Sync.status==='bad'?'Offline':'Synced')+'</span>' : '')+
-    ((S.settings.supa && S.settings.supa.on && S.settings.supa.url && !Supa.user)
+    ((S.settings.supa && S.settings.supa.on && S.settings.supa.url && !signedInHere())
       ? '<button class="btn sm pri tb-code" data-a="openJoin">I have a code</button>' : '')+
     '<div class="capchip capyear"><span class="k">'+y+' cap</span><span class="v">'+money(t?teamCapForYear(t.id,y):capForYear(y))+'</span></div>'+
     /* The one figure that matters from anywhere, and a tap on it opens the ladder. */
@@ -5323,6 +5327,45 @@ function needsSeat(){
   return true;
 }
 function waitingMembers(){ return (Supa.roster||[]).filter(m=> !m.team_id && m.role!=='commish'); }
+/* ---- Staying signed in ------------------------------------------------------
+   The sign-in lives on this device (Supabase keeps it, and renews it as it
+   goes) until you sign out. Opening the app — the home-screen version too —
+   goes straight to the league on the copy kept here while the connection comes
+   up, rather than showing the sign-in screen for a moment, or for good when
+   there is no signal. Only the server saying the sign-in has ended brings the
+   sign-in screen back. */
+const AUTH_MARK = 'frontoffice.signedin.v1';
+function authMarkSet(u){ try{ if(u) localStorage.setItem(AUTH_MARK, JSON.stringify({id:u.id, email:u.email||'', at:Date.now()})); }catch(e){} }
+function authMarkClear(){ try{ localStorage.removeItem(AUTH_MARK); }catch(e){} }
+function authMark(){ try{ return JSON.parse(localStorage.getItem(AUTH_MARK) || 'null'); }catch(e){ return null; } }
+function sbTokenSaved(){
+  try{ for(let i=0;i<localStorage.length;i++){ if(/^sb-.+-auth-token$/.test(localStorage.key(i)||'')) return true; } }catch(e){}
+  return false;
+}
+function rememberedSignIn(){ return sbTokenSaved(); }
+/* Signed in, or signed in here before and on the way back in. */
+function signedInHere(){ return !!(typeof Supa === 'object' && (Supa.user || (!Supa.settled && rememberedSignIn()))); }
+function signedInEmail(){ return (typeof Supa === 'object' && Supa.user && Supa.user.email) || ((authMark()||{}).email) || ''; }
+/* Where the sign-in is kept. A full store (the league and its saved copies take
+   room) must never cost somebody their sign-in: old saved copies give way. */
+const AuthStore = {
+  getItem(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  setItem(k, v){
+    try{ localStorage.setItem(k, v); return; }catch(e){}
+    for(let i=BAKS; i>=1; i--){ try{ localStorage.removeItem(bakKey(i)); }catch(_){} }
+    try{ localStorage.setItem(k, v); }catch(e2){ try{ console.warn('[front office] could not keep the sign-in', e2); }catch(_){} }
+  },
+  removeItem(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+addEventListener('online', ()=>{ try{ if(typeof Supa === 'object' && !Supa.user && rememberedSignIn()) Supa.retryLater(0); }catch(e){} });
+/* The account line: who this device is signed in as, and the way out. */
+function acctLineHTML(){
+  if(typeof Supa !== 'object' || !signedInHere()) return '';
+  const em = signedInEmail();
+  return '<div class="acctline">'+(em ? '<span class="dim">Signed in as</span> <b>'+esc(em)+'</b>' : '<span class="dim">Signed in</span>')+
+    (!Supa.user ? ' <span class="pill warn" style="font-size:11px">reconnecting</span>' : '')+
+    ' <button class="btn ghost sm" data-a="supaSignOut">Sign out</button></div>';
+}
 function needsGate(){
   const c = S.settings.supa || {};
   /* Signing in is impossible from a file, so holding the door shut would only
@@ -5333,6 +5376,7 @@ function needsGate(){
   if(typeof Supa!=='object') return false;
   if(Supa.user) return false;
   if(ui.tmp.gateOff) return false;
+  if(!Supa.settled && rememberedSignIn()) return false;
   return !!(c.leagueId || (S.meta && S.meta.pendingInvite) || homeLeagueOn());
 }
 let pressing = false, pressT = null, renderQueued = false;
@@ -5747,6 +5791,7 @@ function gateView(){
           ${mode==='old'?'Sign in':'Create my account'}</button>
 
         ${mode==='old'?`<div class="or"><span>or</span></div>
+        ${isStandalone() ? '<div class="hint warn" style="margin:0">On the home-screen app, sign in with your password above. An emailed link opens in your web browser, not here, so it would sign in the browser instead of the app.</div>' : ''}
         <button class="btn wide" data-a="gateLink">Email me a link that signs me in</button>
         <div class="hint">No password needed. Useful on a second device — and if the password is refused on a
           device that has never been signed in before, it is often because the account has never actually had one
@@ -40698,7 +40743,19 @@ ACT.supaPw = (d)=>{
   if(pw.length < 6) return toast('Six characters or more','bad');
   Supa.signInPassword(who, pw, d.mk==='1');
 };
-ACT.supaSignOut = ()=> Supa.signOut();
+ACT.supaSignOut = ()=>{
+  const em = signedInEmail();
+  modal('Sign out?', '<p style="margin-top:0">Sign out of Front Office on this device'+(em ? ' (<b>'+esc(em)+'</b>)' : '')+'?</p>'+
+    '<div class="hint">You stay signed in until you do. Getting back in takes your email and password.</div>',
+    '<button class="btn ghost" data-a="closeModal">Stay signed in</button><button class="btn danger" data-a="supaSignOutGo">Sign out</button>');
+};
+ACT.supaSignOutGo = async ()=>{
+  closeModal(true);
+  await Supa.signOut();
+  ui.tmp.gate = {mode:'old'};
+  render();
+  toast('Signed out');
+};
 
 /* ---------- passwords ---------- */
 function pwPair(idA, idB, labelA, labelB){
@@ -43230,12 +43287,19 @@ const Supa = {
     try{
       const mod = await import('https://esm.sh/@supabase/supabase-js@2');
       this.client = mod.createClient(c.url.replace(/\/+$/,''), c.anonKey, {
-        auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true }
+        auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, storage:AuthStore }
       });
-      const {data} = await this.client.auth.getSession();
+      const {data, error} = await this.client.auth.getSession();
       this.user = (data && data.session && data.session.user) || null;
+      /* No answer from the server about a sign-in kept here (no signal, the app
+         just woken): they stay in, on the copy on this device, and it tries again. */
+      if(!this.user && error && rememberedSignIn()) this.retryLater();
+      else this.settled = true;
+      if(this.user) authMarkSet(this.user);
       this.client.auth.onAuthStateChange((ev, sess)=>{
         this.user = sess ? sess.user : null;
+        if(this.user){ authMarkSet(this.user); this.settled = true; }
+        if(ev === 'SIGNED_OUT'){ authMarkClear(); this.settled = true; }
         if(ev === 'PASSWORD_RECOVERY'){
           // They came back from a reset email; the session is temporary until a
           // new password is set.
@@ -43252,8 +43316,30 @@ const Supa = {
       this.booting = false;
       this.set('bad','Could not load the Supabase client — '+e.message);
       if(loud) toast('Could not reach Supabase — '+e.message,'bad');
+      /* Signed in here before: keep them in and try again shortly. */
+      if(rememberedSignIn()) this.retryLater();
       return false;
     }
+  },
+  /* Try the connection again \u2014 after a while, or at once when the signal
+     comes back. */
+  retryLater(ms){
+    if(this._retryT) clearTimeout(this._retryT);
+    this._retryT = setTimeout(async ()=>{
+      this._retryT = null;
+      if(this.user) return;
+      if(!this.client){ await this.init(false); render(); return; }
+      try{
+        const {data, error} = await this.client.auth.getSession();
+        const u = data && data.session && data.session.user;
+        if(u){
+          this.user = u; this.settled = true; authMarkSet(u);
+          this.set('ok', 'Signed in as '+u.email);
+          await this.afterSignIn();
+        } else if(error && rememberedSignIn()) this.retryLater();
+        else { this.settled = true; render(); }
+      }catch(e){ this.retryLater(); }
+    }, ms == null ? 15000 : ms);
   },
 
   async afterSignIn(){
@@ -43434,8 +43520,13 @@ const Supa = {
     return error ? {ok:false, err:error.message, back} : {ok:true, back};
   },
   async signOut(){
-    if(!this.client) return;
-    await this.client.auth.signOut();
+    if(this._retryT){ clearTimeout(this._retryT); this._retryT = null; }
+    if(this.client){ try{ await this.client.auth.signOut(); }catch(e){} }
+    /* Gone from this device whether or not the server could be told. */
+    try{ Object.keys(localStorage).filter(k=> /^sb-.+-auth-token/.test(k)).forEach(k=> localStorage.removeItem(k)); }catch(e){}
+    authMarkClear();
+    this.settled = true;
+    if(!this.client){ this.user=null; this.member=null; this.roster=[]; this.set('warn','Signed out'); render(); return; }
     this.user=null; this.member=null; this.roster=[];
     if(this.channel){ this.client.removeChannel(this.channel); this.channel=null; }
     this.set('warn','Signed out'); render();
