@@ -1836,7 +1836,7 @@ a.plink:hover{text-decoration-style:solid}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-01b · GM Advisor: Safe, Balanced and Bold trade differently';
+const APP_BUILD = '2026-12-01c · GM Advisor: trades match how you play; later picks valued like this league does';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -25480,14 +25480,14 @@ ACT.statsFor = (d)=>{
 };
 /* ============================================================
    GM ADVISOR
-   A general manager in the pocket. You tell it how you want to play — no big
-   moves, going for it, rebuilding, or not sure — and it reads the whole league
+   A general manager in the pocket. You tell it how you want to play \u2014 no big
+   moves, going for it, rebuilding, or not sure \u2014 and it reads the whole league
    to tell you what to do about it: who to go after and what he should cost,
    the trades that work for both sides, who to sell, which deals can be
    extended cheaply, and what this league actually pays, learned from the
    trades its managers have made.
 
-   It is worked out here, on this device, from the league itself — rosters,
+   It is worked out here, on this device, from the league itself \u2014 rosters,
    contracts, stats, standings, picks and trades. No outside service is asked
    and nothing is sent anywhere; how you said you want to play is kept on this
    device only.
@@ -25499,10 +25499,10 @@ ACT.statsFor = (d)=>{
    pays for a point. Picks are worth what the man they become is likely to be.
    ============================================================ */
 const GM_MODES = {
-  steady:  {name:'No big moves', short:'Steady', what:'Build through the draft and free agency. Small, safe deals only — your early picks stay put.'},
-  contend: {name:'Contending', short:'Contending', what:'Win it all this year. Picks and prospects are there to be spent on points now.'},
-  rebuild: {name:'Rebuilding', short:'Rebuilding', what:'Sell veterans for draft picks and young players while they still fetch a price.'},
-  between: {name:'In-between', short:'In-between', what:'Not sure which way yet. Take good value wherever it is and keep both doors open.'}
+  steady:  {name:'No big moves', short:'Steady', what:'Build through the draft and free agency. Small deals that bring back picks and young players \u2014 your firsts and early seconds stay put.'},
+  contend: {name:'Contending', short:'Contending', what:'Win it all this year. Every trade brings back players who start for you now, paid for with picks, prospects and depth. No picks come back.'},
+  rebuild: {name:'Rebuilding', short:'Rebuilding', what:'Sell veterans for draft picks and young players. Nobody old comes back.'},
+  between: {name:'In-between', short:'In-between', what:'Not sure which way yet. Good value wherever it is \u2014 players or picks.'}
 };
 /* How much each season counts, from this one on, by the way a team is playing.
    "market" is the league as a whole. */
@@ -25514,7 +25514,7 @@ const GM_W = {
   market: [0.7, 0.7, 0.55, 0.4]
 };
 /* Each way of playing spreads the same total weight over the seasons as the
-   league as a whole does — it only shifts it nearer or further — so what a
+   league as a whole does \u2014 it only shifts it nearer or further \u2014 so what a
    player is worth to a team sits on the same scale as what the league would
    pay for him. A team going for it is not simply richer than the market, it
    is keener on this season and less keen on the ones after. */
@@ -25534,32 +25534,35 @@ function gmW(mode, i){
 }
 /* How hard to push in a trade. Each is a different way of trading, not just a
    looser or tighter filter:
-   Safe     — deals that should get a yes. Close to even on this league’s prices,
+   Safe     \u2014 deals that should get a yes. Close to even on this league\u2019s prices,
               simple (one-for-one, two-for-one), clearly good for the other side
               too, and nothing hurt, old or unproven coming your way; your own
               risky men are the first ones offered.
-   Balanced — fair deals that suit both sides.
-   Bold     — push for more. Bigger wins for you even when the other side is
+   Balanced \u2014 fair deals that suit both sides.
+   Bold     \u2014 push for more. Bigger wins for you even when the other side is
               only just willing, three-for-one packages of depth for a star, and
-              buying hurt or slumping players low. Expect some no’s.
+              buying hurt or slumping players low. Expect some no\u2019s.
    them: how far ahead (in the yardstick) the other side must come out by its
    own reckoning; tol / over: how far under or over the going rate you may
    go; min: the least you must gain; alpha: how much the chance of a yes
-   counts against the size of your win; minAcc: the least chance of a yes
+   counts against the size of your win; obj: what the search is after \u2014
+   'sure', the best deal that should get a yes, with the other side getting
+   at least share of what you get; 'fair', the deal where both come out
+   furthest ahead together; 'most', the most for you; minAcc: the least chance of a yes
    a deal may have; cx: what each extra piece costs a
    deal in simplicity; avoid / unload: how much risk in a man counts against
-   taking him on / for moving yours on; sellW: how much an owner’s
+   taking him on / for moving yours on; sellW: how much an owner\u2019s
    willingness to sell counts when picking targets. */
 const GM_RISK = {
-  safe:     {name:'Safe', minAcc:0.8, them:0.10, tol:0.08, over:0.25, min:0.03, alpha:2.5, cx:0.07, maxAssets:3, triples:false, avoid:0.45, unload:0.25, sellW:1.5, push:false,
-             what:'Trades that should get a yes: close to even, simple, clearly good for them too — and nothing hurt, old or unproven coming your way.'},
-  balanced: {name:'Balanced', minAcc:0.3, them:0.02, tol:0.18, over:0.45, min:0.06, alpha:1, cx:0.03, maxAssets:4, triples:false, avoid:0.15, unload:0.08, sellW:1, push:false,
+  safe:     {name:'Safe', obj:'sure', share:0.5, minAcc:0.8, them:0.10, tol:0.08, over:0.25, min:0.03, alpha:2.5, cx:0.07, maxAssets:3, triples:false, avoid:0.45, unload:0.25, sellW:1.5, push:false,
+             what:'Trades that should get a yes: close to even, simple, clearly good for them too \u2014 and nothing hurt, old or unproven coming your way.'},
+  balanced: {name:'Balanced', obj:'fair', share:0, minAcc:0.3, them:0.02, tol:0.18, over:0.45, min:0.06, alpha:1, cx:0.03, maxAssets:4, triples:false, avoid:0.15, unload:0.08, sellW:1, push:false,
              what:'Fair deals that suit both sides.'},
-  bold:     {name:'Bold', minAcc:0, them:-0.08, tol:0.40, over:0.30, min:0.15, alpha:0.3, cx:0.005, maxAssets:5, triples:true, avoid:-0.12, unload:0, sellW:0.4, push:true,
-             what:'Push for more: bigger wins for you, three-for-one packages, buying hurt players low. Expect some no’s.'}
+  bold:     {name:'Bold', obj:'most', share:0, minAcc:0, them:-0.08, tol:0.40, over:0.30, min:0.15, alpha:0.3, cx:0.005, maxAssets:5, triples:true, avoid:-0.12, unload:0, sellW:0.4, push:true,
+             what:'Push for more: bigger wins for you, three-for-one packages, buying hurt players low. Expect some no\u2019s.'}
 };
 /* How risky a man (or a pick) is to take on: hurt, without a club, past his
-   position’s cliff, unproven, a role that is shrinking — 0 for none, 1 for all
+   position\u2019s cliff, unproven, a role that is shrinking \u2014 0 for none, 1 for all
    the risk there is. */
 function gmRiskOf(E, id){
   const x = E.byId[id];
@@ -25578,9 +25581,17 @@ function gmRiskOf(E, id){
   if(x.pos === 'K' || x.pos === 'DEF') r += 0.3;
   return Math.min(1, r);
 }
-const GM_TH0 = {pos:{QB:1,RB:1,WR:1,TE:1,K:1,DEF:1}, fut:1, cost:1, r1:1, r2:1, r3:1};
-/* This season's money is mostly spent already — only a fifth of what is left
-   unused rolls over — so it weighs less than next season's. */
+/* What a pick a draft further off is worth against the same pick sooner, before
+   this league's trades say otherwise. Dynasty managers pay nearly full price
+   for future picks; the wait costs a little. */
+const GM_PYR = 0.93;
+const GM_TH0 = {pos:{QB:1,RB:1,WR:1,TE:1,K:1,DEF:1}, fut:1, cost:1, r1:1, r2:1, r3:1, pyr:GM_PYR};
+/* What a kicker's or a defense's points are worth against everybody else's:
+   this season, and in seasons ahead. */
+const GM_KD_NOW = 0.3, GM_KD_AHEAD = 0.15;
+function gmKD(pos){ return pos === 'K' || pos === 'DEF'; }
+/* This season's money is mostly spent already \u2014 only a fifth of what is left
+   unused rolls over \u2014 so it weighs less than next season's. */
 const GM_COST_NOW = 0.3;
 const GM_POS = ['QB','RB','WR','TE','K','DEF'];
 const GM_YEARS = 6;
@@ -25592,7 +25603,7 @@ function gmLeagueKey(){
   return String(s.leagueId || (S.league||{}).name || 'league');
 }
 function gmPrefs(tid){
-  /* Looking at the site as somebody else changes nothing that lasts — not
+  /* Looking at the site as somebody else changes nothing that lasts \u2014 not
      even this. */
   const pv = typeof viewAsTeam === 'function' && !!viewAsTeam();
   const base = 'fo-gm-v1:'+gmLeagueKey()+':'+tid;
@@ -25695,7 +25706,7 @@ function gmCurve(p, i){
   const a0 = Math.max(0.12, ageFactor(p.pos, +p.age)), ai = ageFactor(p.pos, +p.age + i);
   return clamp(ai / a0, 0, 1.6) * Math.pow(0.97, i);    /* the further out, the less sure */
 }
-/* Without an NFL club — or retired — by Sleeper or by the news. */
+/* Without an NFL club \u2014 or retired \u2014 by Sleeper or by the news. */
 function gmClubGone(p){
   if(!p || p.pos === 'DEF') return null;
   let c = null;
@@ -25771,9 +25782,10 @@ function gmRepl(parts){
 }
 
 /* What his deal costs whoever holds it in a season: what he is paid, less
-   anything a former team kept — the same figure a trade moves. */
+   anything a former team kept \u2014 the same figure a trade moves. */
 function gmMoveHit(p, y){
-  try{ return Math.max(0, (+grossHit(p, y) || 0) - (+retainedOn(p, y) || 0)); }catch(e){ return 0; }
+  /* Cap handed back for a season-ending injury goes with him. */
+  try{ return Math.max(0, (+grossHit(p, y) || 0) - (+retainedOn(p, y) || 0) - (+irRelief(p, y) || 0)); }catch(e){ return 0; }
 }
 
 /* ---- One player, laid out season by season ---- */
@@ -25795,7 +25807,7 @@ function gmParts(p, F){
     if(inDeal) left = i + 1;
   }
   /* A deal in its last two seasons can be extended, from next season, at the
-     ladder's price for where he ranks — the whole game of the cheap extension. */
+     ladder's price for where he ranks \u2014 the whole game of the cheap extension. */
   let ext = null;
   if(c && team && left >= 1 && left <= 2 && !c.waiver){
     let barred = false;
@@ -25828,9 +25840,10 @@ function gmRows(x, E){
     /* A young man parked on the taxi squad costs nothing there while he is not
        ready to start. */
     if(!ext && x.taxi && i <= 1 && x.e[i] - rp < 1) cost = 0;
-    /* A kicker's or a defense's season says little about the next one, so
-       the seasons ahead count for less of what this one shows. */
-    const stab = (x.pos === 'K' || x.pos === 'DEF') && i ? 0.45 : 1;
+    /* Kickers and defenses can be picked up off waivers week to week, and one
+       season of theirs says little about the next: what they add over the
+       one a team could stream counts for a fraction, and less again ahead. */
+    const stab = (x.pos === 'K' || x.pos === 'DEF') ? (i ? GM_KD_AHEAD : GM_KD_NOW) : 1;
     rows.push({i, G: G * stab, e:x.e[i], rp, cost:+cost || 0, ext, disc: ext ? (x.ext.now ? 0.8 : 0.6) : 1, cw: i ? 1 : GM_COST_NOW});
   }
   return x.rows = rows;
@@ -25874,7 +25887,7 @@ function gmNowPart(x, ctx){
   if(x.cost[0] == null || !ctx.F.g0) return 0;
   const th = ctx.th || GM_TH0, thPos = (th.pos && th.pos[x.pos]) || 1;
   const par = ctx.m0 != null ? ctx.m0 : Math.max(0, x.e[0] - (ctx.R.repl[x.pos] || 0));
-  return ctx.w(0) * par * ctx.F.g0 * thPos;
+  return ctx.w(0) * par * ctx.F.g0 * thPos * (gmKD(x.pos) ? GM_KD_NOW : 1);
 }
 /* What the seasons an extension buys are worth to somebody. */
 function gmExtPart(x, ctx){
@@ -25888,39 +25901,50 @@ function gmExtPart(x, ctx){
   });
   return v;
 }
-/* A pick: the man it is likely to become, early picks far more than late. */
+/* A pick: the man it is likely to become, early picks far more than late.
+   His first seasons are worth the same whichever draft he comes in \u2014 a pick
+   two drafts away is not a worse player, only a wait \u2014 and the wait costs
+   what this league charges for it (th.pyr a draft, learned from its trades).
+   A team weighs the seasons he would play by its own way of playing against
+   the league's: a contender less for a pick years away, a rebuilder more. */
 function gmPickValue(pp, ctx, R){
   const N = Math.max(2, S.teams.length);
   const f = Math.max(0.015, Math.exp(-(pp.n - (N + 1) / 2) / (0.83 * N)));
   const th = ctx.th || GM_TH0;
   let ws = 0, wm = 0;
-  for(let j=0;j<3;j++){ ws += ctx.w(pp.s0 + j) * (pp.s0 + j ? th.fut : 1); wm += gmW('market', 1 + j); }
+  for(let j=0;j<3;j++){ const s = pp.s0 + j; ws += ctx.w(s) * (s ? th.fut : 1); wm += gmW('market', s); }
   const thR = pp.round === 1 ? th.r1 : pp.round === 2 ? th.r2 : th.r3;
-  return R.pickBase * f * (wm ? ws / wm : 1) * Math.pow(0.9, pp.yearsOut) * thR;
+  return R.pickBase * f * (wm ? ws / wm : 1) * Math.pow(th.pyr || GM_PYR, pp.yearsOut) * thR;
 }
 
 /* ---- The market, learned from this league's own trades ----
    Every trade that went through is taken as roughly fair to the two who made
-   it. A handful of tilts — what quarterbacks, backs, receivers and tight ends
+   it. A handful of tilts \u2014 what quarterbacks, backs, receivers and tight ends
    go for against their points, how much the seasons ahead count, how much a
-   contract counts, and what each round of pick fetches — are set so this
+   contract counts, and what each round of pick fetches \u2014 are set so this
    league's trades come out as even as they can. Each tilt starts at the
    standard and only moves as far as the trades push it.
    Trades that keep happening shape it; a one-off does not. After each pass
    the trades furthest from what the rest say are counted for less, and those
    far off almost not at all. Older trades count a little less, a trade the
    grades called lopsided at the time less again. */
-const GM_FIT = [['QB',0.35],['RB',0.35],['WR',0.35],['TE',0.35],['fut',0.3],['cost',0.35],['r1',0.45],['r2',0.45],['r3',0.5]];
+const GM_FIT = [['QB',0.35],['RB',0.35],['WR',0.35],['TE',0.35],['fut',0.3],['cost',0.35],['r1',0.45],['r2',0.45],['r3',0.5],['pyr',0.12]];
 function gmTh(vec){
-  const th = {pos:{QB:1,RB:1,WR:1,TE:1,K:1,DEF:1}, fut:1, cost:1, r1:1, r2:1, r3:1};
-  GM_FIT.forEach((d,i)=>{ const v = Math.exp(vec[i] || 0); if(/^(QB|RB|WR|TE)$/.test(d[0])) th.pos[d[0]] = v; else th[d[0]] = v; });
+  const th = {pos:{QB:1,RB:1,WR:1,TE:1,K:1,DEF:1}, fut:1, cost:1, r1:1, r2:1, r3:1, pyr:GM_PYR};
+  GM_FIT.forEach((d,i)=>{
+    const v = Math.exp(vec[i] || 0);
+    if(/^(QB|RB|WR|TE)$/.test(d[0])) th.pos[d[0]] = v;
+    else if(d[0] === 'pyr') th.pyr = clamp(GM_PYR * v, 0.7, 1);   /* never more for waiting */
+    else th[d[0]] = v;
+  });
   return th;
 }
 /* Half way to the league's market: a team's own view trusts the trades some,
    but not as far as the market does. */
 function gmThHalf(th){
   const h = (v)=> Math.sqrt(v);
-  return {pos:{QB:h(th.pos.QB), RB:h(th.pos.RB), WR:h(th.pos.WR), TE:h(th.pos.TE), K:1, DEF:1}, fut:h(th.fut), cost:h(th.cost), r1:h(th.r1), r2:h(th.r2), r3:h(th.r3)};
+  return {pos:{QB:h(th.pos.QB), RB:h(th.pos.RB), WR:h(th.pos.WR), TE:h(th.pos.TE), K:1, DEF:1}, fut:h(th.fut), cost:h(th.cost), r1:h(th.r1), r2:h(th.r2), r3:h(th.r3),
+    pyr: GM_PYR * h((th.pyr || GM_PYR) / GM_PYR)};
 }
 function gmTradeData(E){
   const out = [];
@@ -25940,7 +25964,7 @@ function gmTradeData(E){
     const A = side(parties[0].gets), B = side(parties[1].gets);
     const at = +tr.processedAt || +tr.approvedAt || +tr.createdAt || Date.now();
     const n = A.players.length + A.picks.length + B.players.length + B.picks.length;
-    /* Part of it has gone since — a pick already used, a man retired — so it
+    /* Part of it has gone since \u2014 a pick already used, a man retired \u2014 so it
        cannot be read on today's terms. It is still listed, just not learned from. */
     if(A.miss + B.miss > 0 || (!A.players.length && !A.picks.length) || (!B.players.length && !B.picks.length)){
       out.push({tr, at, A, B, ta:parties[0].tid, tb:parties[1].tid, skip:true, n}); return;
@@ -25969,8 +25993,8 @@ function gmPrepSide(side, E){
     const N = Math.max(2, S.teams.length);
     const f = Math.max(0.015, Math.exp(-(pp.n - (N + 1) / 2) / (0.83 * N)));
     let a = 0, b = 0, wm = 0;
-    for(let j=0;j<3;j++){ const s = pp.s0 + j, ww = w(s); if(s) b += ww; else a += ww; wm += w(1 + j); }
-    return {round:pp.round, k: E.R.pickBase * f * Math.pow(0.9, pp.yearsOut) / (wm || 1), a, b};
+    for(let j=0;j<3;j++){ const s = pp.s0 + j, ww = w(s); if(s) b += ww; else a += ww; wm += ww; }
+    return {round:pp.round, k: E.R.pickBase * f / (wm || 1), a, b, yo:pp.yearsOut};
   });
   return {pl, pk, cash: side.cash ? side.cash * GM_COST_NOW * w(0) / E.R.dpp : 0};
 }
@@ -25987,7 +26011,7 @@ function gmPrepVal(sd, th){
     });
     v += Math.max(s, -x.dead * rem * th.cost);
   });
-  sd.pk.forEach(x=>{ const thR = x.round === 1 ? th.r1 : x.round === 2 ? th.r2 : th.r3; v += x.k * (x.a + x.b * th.fut) * thR; });
+  sd.pk.forEach(x=>{ const thR = x.round === 1 ? th.r1 : x.round === 2 ? th.r2 : th.r3; v += x.k * (x.a + x.b * th.fut) * thR * Math.pow(th.pyr || GM_PYR, x.yo); });
   return v;
 }
 function gmFit(E){
@@ -26070,7 +26094,7 @@ function gmRoles(F){
 
 /* ---- Every team, read ---- */
 function gmOrd(n){ const s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v-20)%10] || s[v] || s[0]); }
-function gmRec(r){ return r ? (r.w||0)+'–'+(r.l||0)+(r.t ? '–'+r.t : '') : ''; }
+function gmRec(r){ return r ? (r.w||0)+'\u2013'+(r.l||0)+(r.t ? '\u2013'+r.t : '') : ''; }
 function gmTeamRead(t, E){
   const tid = t.id, F = E.F;
   const roster = teamPlayers(tid);
@@ -26080,7 +26104,8 @@ function gmTeamRead(t, E){
   const items0 = active.map(p=> it(p, val(p, x=> x.e[0])));
   const L = gmLineup(items0);
   const LH = gmLineup(active.map(p=> it(p, val(p, x=> x.eH))));
-  const L1 = gmLineup(roster.map(p=> it(p, val(p, x=> x.cost[1] != null ? x.e[1] : 0))));
+  const items1 = roster.map(p=> it(p, val(p, x=> x.cost[1] != null ? x.e[1] : 0)));
+  const L1 = gmLineup(items1);
   const ages = LH.st.filter(s=> s.id).map(s=> E.byId[s.id]).filter(x=> x && x.age && x.pos !== 'K' && x.pos !== 'DEF').map(x=> x.age);
   const age = ages.length ? ages.reduce((a,b)=> a+b, 0) / ages.length : null;
   let rank = 0;
@@ -26092,12 +26117,14 @@ function gmTeamRead(t, E){
   /* The weakest starter a man of each position would push out. */
   const minStart = {};
   GM_POS.forEach(pos=>{ let m = null; L.st.forEach(s=>{ if(s.elig.indexOf(pos) >= 0){ const v = s.id ? s.v : 0; m = m == null ? v : Math.min(m, v); } }); minStart[pos] = m; });
+  const minStart1 = {};
+  GM_POS.forEach(pos=>{ let m = null; L1.st.forEach(s=>{ if(s.elig.indexOf(pos) >= 0){ const v = s.id ? s.v : 0; m = m == null ? v : Math.min(m, v); } }); minStart1[pos] = m; });
   /* What each starter gives the lineup: how far it drops without him. */
   const mOut = {};
   L.st.forEach(s=>{ if(!s.id) return; const L2 = gmLineup(items0.filter(z=> z.id !== s.id)); mOut[s.id] = Math.max(0, L.total - L2.total); });
-  return {tid, t, roster, items0, L, L1, LH, now:L.total, next:L1.total, healthy:LH.total, age, rank, rec, cap, capYears:yrs, minStart, mOut};
+  return {tid, t, roster, items0, items1, L, L1, LH, now:L.total, next:L1.total, healthy:LH.total, age, rank, rec, cap, capYears:yrs, minStart, minStart1, mOut};
 }
-/* How a team looks to be playing it, and why — for every team, the
+/* How a team looks to be playing it, and why \u2014 for every team, the
    advisor's own read. */
 function gmInfer(E){
   const reads = E.teams, n = reads.length;
@@ -26216,7 +26243,7 @@ function gmEngine(force){
   GM_ENGINE = E; GM_TEAM = null;
   return E;
 }
-/* A role on the rise lifts the seasons ahead for a young man — before the
+/* A role on the rise lifts the seasons ahead for a young man \u2014 before the
    market has noticed. One fading takes a little off. */
 function gmBoost(E, x, mode){
   if(mode === 'market') return 1;
@@ -26300,10 +26327,60 @@ function gmLineupDelta(E, tid, outIds, inIds){
   inIds.forEach(id=>{ const x = E.byId[id]; if(x) items.push({id, pos:x.pos, v:x.e[0]}); });
   return gmLineup(items).total - r.now;
 }
+/* The same for next season's lineup, on the deals signed for it. */
+function gmLineupDelta1(E, tid, outIds, inIds){
+  const r = E.readBy[tid]; if(!r) return 0;
+  const out = {}; outIds.forEach(id=> out[id] = 1);
+  const items = r.items1.filter(z=> !out[z.id]);
+  inIds.forEach(id=>{ const x = E.byId[id]; if(x) items.push({id, pos:x.pos, v: x.cost[1] != null ? x.e[1] : 0}); });
+  return gmLineup(items).total - r.next;
+}
+/* The lineup a contender is playing for: this season's, or next season's once
+   this one is over. */
+function gmLineFor(E, tid, outIds, inIds){ return E.F.g0 ? gmLineupDelta(E, tid, outIds, inIds) : gmLineupDelta1(E, tid, outIds, inIds); }
+/* ---- What a team takes in, the way it is playing ----
+   Contending: players who start for it now \u2014 next season, once this one is
+   over \u2014 and no picks. Rebuilding: picks and young players; nobody old, no
+   kickers or defenses. No big moves: the same, a year easier on age.
+   In-between: anything of value. */
+function gmYoungFor(x, mode){
+  const lim = {QB:27, RB:24, WR:25, TE:26}[x.pos];
+  return lim != null && !!x.age && x.age <= lim + (mode === 'steady' ? 1 : 0);
+}
+function gmStartsFor(E, tid, x){
+  const r = E.readBy[tid]; if(!r || !x) return false;
+  if(E.F.g0){ const ms = r.minStart[x.pos]; return ms != null && x.e[0] > ms + 0.3; }
+  const ms1 = r.minStart1[x.pos]; return ms1 != null && x.cost[1] != null && x.e[1] > ms1 + 0.3;
+}
+function gmTakes(E, tid, mode, id){
+  if(!mode || mode === 'between') return true;
+  const x = E.byId[id];
+  if(mode === 'contend') return !!x && gmStartsFor(E, tid, x);
+  if(!x) return !!E.pickAll[id];
+  if(x.pos === 'K' || x.pos === 'DEF') return false;
+  return gmYoungFor(x, mode);
+}
+/* In words, for a trade that does not fit. */
+function gmTakesWhy(mode){
+  return mode === 'contend' ? 'as a contender you want players who start for you now, not picks or bench pieces'
+    : mode === 'rebuild' ? 'as a rebuilder you want picks and young players, not veterans'
+    : mode === 'steady' ? 'building through the draft, you want picks and young players, not veterans' : '';
+}
 /* The rest-of-season part of a deal, done properly: the lineup with and
    without, rather than each man on his own. */
+/* The lineup change with kickers' and defenses' points counted at what they
+   are worth over the one a team could stream \u2014 for valuing, not for showing. */
+function gmLineupDeltaV(E, tid, outIds, inIds){
+  const r = E.readBy[tid]; if(!r) return 0;
+  const sc = (z)=> gmKD(z.pos) ? {id:z.id, pos:z.pos, v:z.v * GM_KD_NOW} : z;
+  const out = {}; outIds.forEach(id=> out[id] = 1);
+  const base = r.items0.map(sc);
+  const items = base.filter(z=> !out[z.id]);
+  inIds.forEach(id=>{ const x = E.byId[id]; if(x) items.push(sc({id, pos:x.pos, v:x.e[0]})); });
+  return gmLineup(items).total - gmLineup(base).total;
+}
 function gmNowExact(E, tid, V, outIds, inIds){
-  const d = gmLineupDelta(E, tid, outIds, inIds);
+  const d = gmLineupDeltaV(E, tid, outIds, inIds);
   const ps = outIds.concat(inIds).map(id=> E.byId[id]).filter(Boolean);
   const th = ps.length ? ps.reduce((s,x)=> s + ((E.thTeam.pos||{})[x.pos] || 1), 0) / ps.length : 1;
   return V.w(0) * E.F.g0 * d * th;
@@ -26312,7 +26389,7 @@ function gmNowExact(E, tid, V, outIds, inIds){
    what the league allows over the cap. Where one side would, the other may be
    able to keep part of a salary to make it work. */
 /* Each team's room in every season on the board, allowing for anything already
-   agreed and waiting to go through — read once per working-out. */
+   agreed and waiting to go through \u2014 read once per working-out. */
 function gmRoom(E, t){
   E.room = E.room || {};
   if(E.room[t]) return E.room[t];
@@ -26323,18 +26400,45 @@ function gmRoom(E, t){
   yrs.forEach(y=>{ let v = 0; try{ v = capSpaceAfterPending(t, y); }catch(e){ try{ v = capSpace(t, y); }catch(_){ v = 0; } } out.by[y] = v; });
   return E.room[t] = out;
 }
+/* What carries into a season from the one before it, by the league's rule:
+   a share of room left unused, or \u2014 for a team that finished in the red \u2014
+   the shortfall, multiplied, off the top. */
+function gmCarry(prevYear, unused){
+  const c = S.settings.cap || {}, r = c.rollover;
+  const mult = Math.max(1, +c.overdraftPenalty || 1);
+  const penaltyOn = Math.abs(+c.overdraft || 0) > 0;
+  if((!r || !r.on) && !penaltyOn) return 0;
+  if(unused > 0 && r && r.on){
+    const cap = capForYear(prevYear);
+    const lim = r.mode === 'all' ? unused : r.mode === 'pct' ? cap * (+r.value || 0) / 100 : (+r.value || 0);
+    let carry = Math.min(unused, Math.max(0, lim));
+    if(r.max !== '' && r.max != null && !isNaN(+r.max)) carry = Math.min(carry, Math.max(0, +r.max));
+    return carry;
+  }
+  if(unused < 0 && penaltyOn) return unused * mult;
+  return 0;
+}
 function gmCapCheck(E, a, b, giveA, giveB){
   const ra = gmRoom(E, a), rb = gmRoom(E, b);
   const yrs = ra.yrs;
   const legal = !!(S.settings.trades||{}).capMustBeLegal;
   const floor = capFloor();
+  /* What a team takes on is his full hit \u2014 a man coming off a taxi squad joins
+     the roster proper; what the sender frees is what he counts on its books
+     now, which is nothing while he sits on its taxi squad. */
   const hit = (id, y)=>{ const x = E.byId[id]; return x ? gmMoveHit(x.p, y) : 0; };
+  const freed = (id, y)=>{ const x = E.byId[id]; if(!x) return 0; try{ return +capHit(x.p, y) || 0; }catch(e){ return hit(id, y); } };
   const room = {[a]: ra.by, [b]: rb.by};
   const res = {ok:true, already:[], retain:{}, need:[]};
   if(!legal) return res;
+  /* Room a deal uses up this season is room that does not roll into the next,
+     so each season is worked out after the one before it. */
+  const prev = {[a]: null, [b]: null};
+  const carryDelta = (T, y)=>{ const p = prev[T]; if(!p || y <= E.F.y) return 0; return gmCarry(y - 1, p.after) - gmCarry(y - 1, p.before); };
   for(const y of yrs){
-    const outA = giveA.reduce((s,id)=> s + hit(id, y), 0), outB = giveB.reduce((s,id)=> s + hit(id, y), 0);
-    let after = {[a]: room[a][y] + outA - outB, [b]: room[b][y] + outB - outA};
+    const freeA = giveA.reduce((s,id)=> s + freed(id, y), 0), freeB = giveB.reduce((s,id)=> s + freed(id, y), 0);
+    const takeA = giveB.reduce((s,id)=> s + hit(id, y), 0), takeB = giveA.reduce((s,id)=> s + hit(id, y), 0);
+    let after = {[a]: room[a][y] + freeA - takeA + carryDelta(a, y), [b]: room[b][y] + freeB - takeB + carryDelta(b, y)};
     for(const [T, Snd, sent] of [[a, b, giveB], [b, a, giveA]]){
       if(after[T] >= floor - 1e-9) continue;
       if(room[T][y] < floor - 1e-9 && after[T] >= room[T][y] - 1e-9){
@@ -26358,6 +26462,7 @@ function gmCapCheck(E, a, b, giveA, giveB){
       }
       if(need > 0.005){ res.ok = false; res.need.push({team:T, year:y, need}); }
     }
+    prev[a] = {before:room[a][y], after:after[a]}; prev[b] = {before:room[b][y], after:after[b]};
   }
   return res;
 }
@@ -26386,14 +26491,14 @@ function gmAccept(E, bal, theirGain){ return clamp(0.55 + 1.6 * bal + 1.8 * thei
 /* ---- Trades between two teams that suit both ----
    Every one-for-one, two-for-one, one-for-two and two-for-two out of each
    side's likeliest pieces, weighed by each team the way it plays; then the
-   best few are checked properly — lineups, the cap in every season. */
+   best few are checked properly \u2014 lineups, the cap in every season. */
 function gmDealsBetween(E, me, P, opt){
   const o = opt || {};
   const V = o.V, VP = o.VP, keepMe = o.keepMe || {}, keepP = o.keepP || {};
   const risk = GM_RISK[o.risk] || GM_RISK.balanced;
   const U = E.unit;
   /* Pricing a man whatever he is worth to you: no least gain, and paying over
-     the going rate is allowed — that is what finding his price means. */
+     the going rate is allowed \u2014 that is what finding his price means. */
   const pricing = o.minGain != null;
   /* How much better off you must be for a deal to be worth showing. */
   const minG = pricing ? o.minGain : risk.min * U;
@@ -26403,19 +26508,23 @@ function gmDealsBetween(E, me, P, opt){
   const adj = (v, id, k)=> v - k * gmRiskOf(E, id) * Math.abs(v);
   const mineSide = (id)=> ({id, m:E.M[id], mine:adj(V.own[id] || 0, id, risk.unload), theirs:VP.inn[id] || 0});
   const theirSide = (id)=> ({id, m:E.M[id], mine:VP.own[id] || 0, theirs:adj(V.inn[id] || 0, id, risk.avoid)});
-  const pool = (tid, Vt, keep, n, make)=> gmAssetsOf(E, tid)
-    .filter(id=> !keep[id] && (E.M[id] || 0) > 0.03 * U && (Vt.inn[id] != null))
+  /* What the other side would take from you, and you from them, the way each
+     is playing (modeP, modeMe). */
+  const pTakes = (id)=> gmTakes(E, P, o.modeP, id), meTakes = (id)=> gmTakes(E, me, o.modeMe, id);
+  const pool = (tid, Vt, keep, n, make, fits)=> gmAssetsOf(E, tid)
+    .filter(id=> !keep[id] && (E.M[id] || 0) > 0.03 * U && (Vt.inn[id] != null) && fits(id))
     .map(make)
     .sort((p,q)=> (q.theirs - q.mine) - (p.theirs - p.mine))
     .slice(0, n);
   const n = o.n || 12;
-  let A = pool(me, VP, keepMe, n, mineSide), B = pool(P, V, keepP, n, theirSide);
-  if(o.giveOnly){ A = A.filter(z=> o.giveOnly.indexOf(z.id) >= 0); if(!A.length) A = o.giveOnly.filter(id=> !keepMe[id] && E.M[id] != null).map(mineSide); }
-  if(o.getOnly){ B = B.filter(z=> o.getOnly.indexOf(z.id) >= 0); if(!B.length) B = o.getOnly.filter(id=> E.M[id] != null).map(theirSide); }
+  let A = pool(me, VP, keepMe, n, mineSide, pTakes), B = pool(P, V, keepP, n, theirSide, meTakes);
+  if(o.giveOnly){ if(!o.giveOnly.every(pTakes)) return []; A = o.giveOnly.filter(id=> !keepMe[id] && E.M[id] != null).map(mineSide); }
+  if(o.getOnly){ if(!o.getOnly.every(meTakes)) return []; B = o.getOnly.filter(id=> E.M[id] != null).map(theirSide); }
+  if(!A.length || !B.length) return [];
   const combos = (arr, k)=>{
     const out = arr.map(z=> [z]);
     if(k > 1) for(let i=0;i<arr.length;i++) for(let j=i+1;j<arr.length;j++) out.push([arr[i], arr[j]]);
-    /* Bold: three of yours for one or two of theirs — depth for a star. */
+    /* Bold: three of yours for one or two of theirs \u2014 depth for a star. */
     if(k > 2){ const t = arr.slice(0, 9); for(let i=0;i<t.length;i++) for(let j=i+1;j<t.length;j++) for(let l=j+1;l<t.length;l++) out.push([t[i], t[j], t[l]]); }
     return out;
   };
@@ -26423,7 +26532,15 @@ function gmDealsBetween(E, me, P, opt){
   const maxA = o.giveOnly ? o.giveOnly.length : Math.min(maxAssets - 1, risk.triples ? 3 : (o.maxSide || 2));
   const maxB = o.getOnly ? o.getOnly.length : (o.maxSide || 2);
   const CA = o.giveOnly ? [A] : combos(A, maxA), CB = o.getOnly ? [B] : combos(B, maxB);
-  const scoreOf = (c)=> c.gainMe * Math.pow(c.acc, risk.alpha) - risk.cx * U * (c.give.length + c.get.length - 2);
+  /* Safe is after the best deal that should get a yes; Balanced the deal
+     where both sides come out furthest ahead together; Bold the most for you. */
+  const scoreOf = (c)=>{
+    const cx = risk.cx * U * (c.give.length + c.get.length - 2);
+    if(risk.obj === 'fair') return (Math.min(c.gainMe, c.gainP) + 0.25 * (c.gainMe + c.gainP)) * c.acc - cx;
+    return c.gainMe * Math.pow(c.acc, risk.alpha) - cx;
+  };
+  /* Safe: the other side gets at least a share of what you get. */
+  const shareOk = (c)=> pricing || !risk.share || c.gainP >= risk.share * c.gainMe;
   const cands = [];
   for(const ga of CA){
     const mG = ga.reduce((s,z)=> s + z.m, 0), loseMe = ga.reduce((s,z)=> s + z.mine, 0), winP = ga.reduce((s,z)=> s + z.theirs, 0);
@@ -26431,6 +26548,9 @@ function gmDealsBetween(E, me, P, opt){
       if(ga.length + gb.length > maxAssets) continue;
       const mR = gb.reduce((s,z)=> s + z.m, 0);
       if(o.maxMarket && Math.max(mG, mR) > o.maxMarket) continue;
+      /* A kicker or a defense alone is small change, whatever the numbers say. */
+      if((mG > 0.25 * U && gb.every(z=> E.byId[z.id] && gmKD(E.byId[z.id].pos))) ||
+         (mR > 0.25 * U && ga.every(z=> E.byId[z.id] && gmKD(E.byId[z.id].pos)))) continue;
       const gainMe = gb.reduce((s,z)=> s + z.theirs, 0) - loseMe;
       const gainP = winP - gb.reduce((s,z)=> s + z.mine, 0);
       if(gainMe < minG || gainP < risk.them * U) continue;
@@ -26439,6 +26559,7 @@ function gmDealsBetween(E, me, P, opt){
       if(!pricing && bal > risk.over) continue;
       const c = {give:ga.map(z=> z.id), get:gb.map(z=> z.id), mG, mR, gainMe, gainP, bal, acc:gmAccept(E, bal, gainP)};
       if(!pricing && c.acc < risk.minAcc) continue;
+      if(!shareOk(c)) continue;
       c.score = scoreOf(c);
       cands.push(c);
     }
@@ -26455,8 +26576,15 @@ function gmDealsBetween(E, me, P, opt){
       c.gainMe += nowMe; c.gainP += nowP;
       c.lineMe = gmLineupDelta(E, me, c.give, c.get); c.lineP = gmLineupDelta(E, P, c.get, c.give);
       if(c.gainMe < minG || c.gainP < risk.them * U) continue;
+    }
+    /* A team going for it only trades to make its lineup better, and never
+       to make it worse. */
+    if(o.modeMe === 'contend' && gmLineFor(E, me, c.give, c.get) < 0.3) continue;
+    if(o.modeP === 'contend' && gmLineFor(E, P, c.get, c.give) < 0) continue;
+    if(E.F.g0){
       c.acc = gmAccept(E, c.bal, c.gainP);
       if(!pricing && c.acc < risk.minAcc) continue;
+      if(!shareOk(c)) continue;
       c.score = scoreOf(c);
     }
     c.cap = gmCapCheck(E, me, P, c.give, c.get);
@@ -26469,6 +26597,7 @@ function gmDealsBetween(E, me, P, opt){
       if(c.gainMe < minG || c.gainP < risk.them * U || c.bal < -risk.tol) continue;
       c.acc = gmAccept(E, c.bal, c.gainP);
       if(!pricing && c.acc < risk.minAcc) continue;
+      if(!shareOk(c)) continue;
       c.score = scoreOf(c);
     }
     if(c.cap.already.length) c.score *= 0.7;
@@ -26479,12 +26608,12 @@ function gmDealsBetween(E, me, P, opt){
   return out;
 }
 /* The other way round, to say what one man would fetch from somebody. */
-function gmFetch(E, me, P, giveIds, V, risk){
+function gmFetch(E, me, P, giveIds, V, risk, modeMe){
   const pm = gmModeFor(E, P, false), VP = gmValsFor(E, P, pm);
-  return gmDealsBetween(E, me, P, {V, VP, giveOnly:giveIds, risk, maxSide:2, check:6})[0] || null;
+  return gmDealsBetween(E, me, P, {V, VP, giveOnly:giveIds, risk, maxSide:2, check:6, modeMe, modeP:pm})[0] || null;
 }
 
-/* Trades this league has seen that look like one — the same kind of player
+/* Trades this league has seen that look like one \u2014 the same kind of player
    at about the same price. */
 function gmComparables(E, x, lim){
   const v = E.M[x.id] || 0, out = [];
@@ -26548,7 +26677,7 @@ function gmTargets(E, tid, mode, V, pr){
   /* What it would take, from your side: the cheapest offer that suits his owner. */
   top.forEach(t=>{
     const VO = gmValsFor(E, t.x.team, t.om);
-    const deals = gmDealsBetween(E, tid, t.x.team, {V, VP:VO, keepMe, getOnly:[t.x.id], risk:pr.risk, maxSide:2, check:6,
+    const deals = gmDealsBetween(E, tid, t.x.team, {V, VP:VO, keepMe, getOnly:[t.x.id], risk:pr.risk, maxSide:2, check:6, modeMe:mode, modeP:t.om,
       maxAssets: mode === 'steady' ? 3 : null});
     t.deal = deals[0] || null;
     t.comps = gmComparables(E, t.x, 2);
@@ -26574,8 +26703,9 @@ function gmTargetFit(E, x, mode, V, r){
     if(x.ext.price < worth * 0.7) out.tags.push('cheap to extend');
   }
   if(E.roles[x.id] && E.roles[x.id].rising) out.tags.push('role on the rise');
+  /* Only men the way you play would take in at all. */
+  if(r && !gmTakes(E, r.tid, mode, x.id)) out.ok = false;
   if(mode === 'contend'){
-    if(!starts && nowIn < 0.08 * U) out.ok = false;
     out.bonus = Math.min(0.4, nowIn / U);
   } else if(mode === 'rebuild'){
     if(vet || (!young && x.age >= 27)) out.ok = false;
@@ -26632,7 +26762,7 @@ function gmSells(E, tid, mode, V, pr){
       .map(t=> ({t, v:(gmValsFor(E, t.id, gmModeFor(E, t.id, false)).inn[s.id] || 0)}))
       .sort((p,q)=> q.v - p.v).slice(0, 6)
       .forEach(({t})=>{
-        const d = gmFetch(E, tid, t.id, [s.id], V, pr.risk);
+        const d = gmFetch(E, tid, t.id, [s.id], V, pr.risk, mode);
         if(d) buyers.push(d);
       });
     buyers.sort((p,q)=> q.score - p.score);
@@ -26659,7 +26789,7 @@ function gmExtensions(E, tid, mode, V, pr){
     const row = {x, surplus, price:x.ext.price, going, yrsBought, now:x.ext.now, why:x.ext.why, rank:x.ext.rank,
       next: x.cost[1], left:x.left, mkt:E.M[x.id] || 0};
     if(x.team === tid) yours.push(row);
-    else {
+    else if(gmTakes(E, tid, mode, x.id)){
       const om = gmModeFor(E, x.team, false), VO = gmValsFor(E, x.team, om);
       row.owner = x.team; row.ownerVal = VO.own[x.id] || 0; row.om = om;
       try{ row.ownerRoom = capSpace(x.team, E.F.y + 1); }catch(e){ row.ownerRoom = null; }
@@ -26674,7 +26804,7 @@ function gmExtensions(E, tid, mode, V, pr){
   const top = theirs.slice(0, 10);
   top.forEach(row=>{
     const VO = gmValsFor(E, row.owner, row.om);
-    row.deal = gmDealsBetween(E, tid, row.owner, {V, VP:VO, keepMe, getOnly:[row.x.id], risk:(pr||{}).risk, maxSide:2, check:4,
+    row.deal = gmDealsBetween(E, tid, row.owner, {V, VP:VO, keepMe, getOnly:[row.x.id], risk:(pr||{}).risk, maxSide:2, check:4, modeMe:mode, modeP:row.om,
       maxAssets: mode === 'steady' ? 3 : null})[0] || null;
   });
   return {yours: yours.slice(0, 12), theirs: top};
@@ -26766,7 +26896,7 @@ function gmForTeam(E, tid){
   S.teams.forEach(t=>{
     if(t.id === tid) return;
     const pm = gmModeFor(E, t.id, false), VP = gmValsFor(E, t.id, pm);
-    const deals = gmDealsBetween(E, tid, t.id, {V, VP, keepMe, risk:pr.risk, n:12, check:10,
+    const deals = gmDealsBetween(E, tid, t.id, {V, VP, keepMe, risk:pr.risk, n:12, check:10, modeMe:mode, modeP:pm,
       maxAssets: mode === 'steady' ? 3 : null, maxMarket: mode === 'steady' ? 1.6 * E.unit : null});
     deals.slice(0, 2).forEach(d=>{ d.pm = pm; ideas.push(d); });
   });
@@ -26796,7 +26926,7 @@ function gmVaried(list, n, perAsset){
   }
   return out;
 }
-/* Deals between two other teams that would suit both — the trades that
+/* Deals between two other teams that would suit both \u2014 the trades that
    should happen around the league. Worked out only when asked for. */
 function gmLeagueIdeas(E, skip){
   const key = 'league|'+(skip||'');
@@ -26808,7 +26938,7 @@ function gmLeagueIdeas(E, skip){
     const a = ids[i], b = ids[j];
     const ma = gmModeFor(E, a, false), mb = gmModeFor(E, b, false);
     const Va = gmValsFor(E, a, ma), Vb = gmValsFor(E, b, mb);
-    const d = gmDealsBetween(E, a, b, {V:Va, VP:Vb, risk:'balanced', n:9, check:4, maxAssets:4})[0];
+    const d = gmDealsBetween(E, a, b, {V:Va, VP:Vb, risk:'balanced', n:9, check:4, maxAssets:4, modeMe:ma, modeP:mb})[0];
     if(d){ d.ma = ma; d.mb = mb; d.both = Math.min(d.gainMe, d.gainP); out.push(d); }
   }
   out.sort((p,q)=> q.both - p.both);
@@ -26822,7 +26952,8 @@ function gmPriceOne(E, A, tid, id){
   A.price = A.price || {};
   if(A.price[id]) return A.price[id];
   const V = A.V, om = gmModeFor(E, x.team, false), VO = gmValsFor(E, x.team, om);
-  const opt = {V, VP:VO, keepMe:A.keep, getOnly:[id], risk:A.pr.risk, maxSide:2, check:10, maxAssets: A.mode === 'steady' ? 3 : null};
+  /* Priced whatever he is to you; his owner still only takes what suits it. */
+  const opt = {V, VP:VO, keepMe:A.keep, getOnly:[id], risk:A.pr.risk, maxSide:2, check:10, maxAssets: A.mode === 'steady' ? 3 : null, modeP:om};
   let deals = gmDealsBetween(E, tid, x.team, opt);
   const worth = deals.length > 0;
   if(!worth) deals = gmDealsBetween(E, tid, x.team, Object.assign({}, opt, {minGain:-1e9}));
@@ -26838,7 +26969,7 @@ function gmShopOne(E, A, tid, id){
   S.teams.forEach(t=>{
     if(t.id === tid) return;
     const VP = gmValsFor(E, t.id, gmModeFor(E, t.id, false));
-    const d = gmDealsBetween(E, tid, t.id, {V:A.V, VP, giveOnly:[id], risk:A.pr.risk, maxSide:2, check:6, minGain:-1e9})[0];
+    const d = gmDealsBetween(E, tid, t.id, {V:A.V, VP, giveOnly:[id], risk:A.pr.risk, maxSide:2, check:6, minGain:-1e9, modeMe:A.mode, modeP:gmModeFor(E, t.id, false)})[0];
     if(d) buyers.push(d);
   });
   buyers.sort((p,q)=> q.gainMe - p.gainMe);
@@ -27256,13 +27387,16 @@ function gmMarketHTML(E){
     ['Salary', 'counts for '+pct(th.cost)+' the standard \u2014 managers here '+(th.cost > 1.03 ? 'shy away from big contracts' : th.cost < 0.97 ? 'take on salary readily' : 'weigh it about as expected'), null],
     ['First-round picks', 'fetch '+pct(th.r1)+' the standard', 'r1'],
     ['Second-round picks', 'fetch '+pct(th.r2)+' the standard', 'r2'],
-    ['Later picks', 'fetch '+pct(th.r3)+' the standard', 'r3']
+    ['Later picks', 'fetch '+pct(th.r3)+' the standard', 'r3'],
+    ['Picks in later drafts', 'go for '+Math.round((1 - (th.pyr || GM_PYR)) * 100)+'% less a draft further off', null]
   ].map(t=> '<div><span class="n"><b>'+t[0]+'</b> '+esc(t[1])+(t[2] ? conf(t[2]) : '')+'</span></div>').join('');
   const N = S.teams.length;
   const pv = (round, slot, yOut)=> gmU(E, gmPickValue({n:(round - 1) * N + slot, round, s0:Math.max(0, E.nextDraft + yOut - E.F.y), yearsOut:yOut}, {w:(i)=> gmW('market', i), th:E.th, F:E.F, R:E.R, E}, E.R));
   const slots = [1, Math.round(N / 4), Math.round(N / 2), Math.round(3 * N / 4), N].filter((v,i,a)=> a.indexOf(v) === i);
-  const pickRows = [1,2,3].map(rd=> '<tr><td>Round '+rd+'</td>'+slots.map(s=> '<td class="r gm-num">'+pv(rd, s, 0)+'</td>').join('')+'<td class="r gm-num">'+pv(rd, (N + 1) / 2, 1)+'</td></tr>').join('');
-  const pickT = '<div class="scrollx"><table class="gm-t"><thead><tr><th>'+E.nextDraft+'</th>'+slots.map(s=> '<th class="r">#'+s+'</th>').join('')+'<th class="r">'+(E.nextDraft + 1)+' mid</th></tr></thead><tbody>'+pickRows+'</tbody></table></div>';
+  const pickRows = [1,2,3].map(rd=> '<tr><td>Round '+rd+'</td>'+slots.map(s=> '<td class="r gm-num">'+pv(rd, s, 0)+'</td>').join('')+
+    '<td class="r gm-num">'+pv(rd, (N + 1) / 2, 1)+'</td><td class="r gm-num">'+pv(rd, (N + 1) / 2, 2)+'</td></tr>').join('');
+  const pickT = '<div class="scrollx"><table class="gm-t"><thead><tr><th>'+E.nextDraft+'</th>'+slots.map(s=> '<th class="r">#'+s+'</th>').join('')+
+    '<th class="r">'+(E.nextDraft + 1)+'</th><th class="r">'+(E.nextDraft + 2)+'</th></tr></thead><tbody>'+pickRows+'</tbody></table></div>';
   const top = Object.keys(E.M).filter(id=> (E.byId[id] && E.byId[id].team) || (E.pickAll[id] && E.pickAll[id].team))
     .sort((a,b)=> E.M[b] - E.M[a]).slice(0, 30);
   const topT = '<div class="gm-list">'+top.map((id, i)=>{
@@ -27287,7 +27421,7 @@ function gmMarketHTML(E){
       <div class="gm-list">${tilt}</div>
     </div></div>
     <div class="panel"><div class="ph"><h3>What picks are worth here</h3></div><div class="pb">${pickT}
-      <div class="tiny dim" style="margin-top:8px">By where the pick is likely to fall. Picks in later drafts are worth a little less for the wait.</div></div></div>
+      <div class="tiny dim" style="margin-top:8px">By where the pick is likely to fall; picks in later drafts are counted at the middle of the round. ${'A pick a draft further off goes for about '+Math.round((1 - (E.th.pyr || GM_PYR)) * 100)+'% less here for the wait.'}</div></div></div>
   </div>
   <div class="grid g2" style="margin-top:14px">
     <div class="panel"><div class="ph"><h3>The most valuable assets in the league</h3></div><div class="pb">${topT}</div></div>
@@ -27419,6 +27553,8 @@ function gmReadDeal(E, aTid, bTid, aSend, bSend, viewer){
   };
   score(d);
   d.unknown = give.concat(get).filter(id=> E.M[id] == null && !E.byId[id]);
+  /* Whether what comes to you fits the way you are playing. */
+  d.misfit = viewer === aTid && get.some(id=> (E.byId[id] || E.pickAll[id]) && !gmTakes(E, aTid, ma, id));
   /* Against you: the one change that would turn it round, if there is one. */
   const U = E.unit;
   if(viewer === aTid && d.gainMe < 0.05 * U){
@@ -27460,6 +27596,7 @@ function gmReadHTML(E, d, viewer){
     '<div class="gm-line" style="margin-top:8px"><span>'+esc(gmBalRead(E, d, mine))+'</span>'+
       (E.F.g0 && (Math.abs(d.lineMe||0) >= 0.05 || Math.abs(d.lineP||0) >= 0.05) ? '<span>Rest of this season: '+(mine ? 'your' : esc(teamName(d.me))+'\u2019s')+' lineup <b>'+f(d.lineMe||0)+'</b>, '+esc(teamName(d.to))+'\u2019s <b>'+f(d.lineP||0)+'</b></span>' : '')+
     '</div>'+
+    (mine && d.misfit ? '<div class="hint warn" style="margin:8px 0 0">It does not fit how you are playing: '+esc(gmTakesWhy(d.ma))+'.</div>' : '')+
     (mine && d.gainP < 0 ? '<div class="tiny muted" style="margin-top:6px">'+esc(teamName(d.to))+' comes out behind by its own reckoning ('+gmU(E, d.gainP)+'), so expect a no or a counter.</div>' : '')+
     (d.fix ? '<div class="hint good" style="margin:8px 0 0"><b>'+esc(d.fix.label)+'</b> \u2014 then you '+gmS(E, d.fix.dd.gainMe)+', '+esc(teamName(d.to))+' '+gmS(E, d.fix.dd.gainP)+'.</div>' : '')+
     (d.unknown.length ? '<div class="tiny dim" style="margin-top:6px">Not counted: '+esc(d.unknown.map(id=> gmAssetLabel(E, id)).join(', '))+'.</div>' : '')+
