@@ -1818,6 +1818,73 @@ a.plink:hover{text-decoration-style:solid}
 .acctline .btn{margin-left:auto}
 .sheetfoot .acctline{justify-content:center;margin:0 0 10px}
 .sheetfoot .acctline .btn{margin-left:0}
+/* ── setting a lineup: tap a position, pick a player ── */
+.lu2{margin:10px 0 6px}
+.lu2[data-lu2]:not([data-lu2="main"]){margin-top:0}
+.lu2sec{display:flex;align-items:center;gap:8px;padding:14px 2px 6px;font:600 12px/1.1 var(--disp);letter-spacing:.09em;
+  text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--rule)}
+.lu2sech{margin-left:auto;letter-spacing:.04em;text-transform:none;font:500 11px/1 var(--mono)}
+.lu2list>*{border-bottom:1px solid var(--rule-soft)}
+.lu2row{display:flex;align-items:center;gap:10px;padding:9px 2px;min-height:58px;width:100%;box-sizing:border-box;
+  text-align:left;color:inherit;background:none;border:0;font:inherit;-webkit-tap-highlight-color:transparent}
+button.lu2row{cursor:pointer;border-radius:0;border-bottom:1px solid var(--rule-soft)}
+.lu2list>button.lu2row{border-bottom:1px solid var(--rule-soft)}
+@media (hover:hover){ button.lu2cand:not(.off):hover, button.lu2auto:hover{background:var(--hover-2)} }
+button.lu2cand:not(.off):active, button.lu2auto:active, .lu2who:active{background:var(--hover-2)}
+.lu2cand.off{opacity:.5;cursor:not-allowed}
+.lu2cand.sel{background:var(--hover-2)}
+.lupos{flex:0 0 48px;width:48px;height:34px;border-radius:17px;border:0;padding:0;display:inline-flex;align-items:center;
+  justify-content:center;position:relative;font:700 12.5px/1 var(--disp);letter-spacing:.05em;color:#0E141A;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;box-sizing:border-box}
+span.lupos{cursor:inherit}
+.lupos.bn{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1.5px var(--rule)}
+.lupos.auto{background:transparent;color:var(--brass);box-shadow:inset 0 0 0 1.5px var(--brass);font-size:17px}
+.lupos.on{box-shadow:0 0 0 2px var(--ink-2),0 0 0 4px var(--brass)}
+.lupos.bn.on{box-shadow:inset 0 0 0 1.5px var(--rule),0 0 0 2px var(--ink-2),0 0 0 4px var(--brass)}
+.lupos.locked{opacity:.6}
+.lupos .lulock{position:absolute;right:-5px;bottom:-5px;font-size:11px;font-style:normal;line-height:1}
+button.lupos:active{transform:scale(.95)}
+.lu2who{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;margin:0;
+  color:inherit;font:inherit;text-align:left;border-radius:6px;-webkit-tap-highlight-color:transparent}
+button.lu2who{cursor:pointer}
+.lu2who .pface{flex:0 0 34px}
+.lu2none{border:1.5px dashed var(--rule);border-radius:50%;box-sizing:border-box}
+.lu2txt{display:flex;flex-direction:column;min-width:0;gap:2px}
+.lu2nm{font-weight:600;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu2meta{font-size:12px;color:var(--mute);line-height:1.35;overflow-wrap:anywhere}
+.lu2note{font-size:12px;line-height:1.35;color:var(--brass)}
+.lu2note.bad{color:var(--signal)}
+.lu2note.warn{color:var(--brass)}
+.lu2note.good{color:var(--sage)}
+.lu2pts{flex:0 0 auto;min-width:46px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-family:var(--mono)}
+.lu2pts b{font-size:15px;font-weight:600}
+.lu2pts .dim{font-size:11.5px}
+.lu2more{margin:-5px 0 0 58px;padding:0 0 9px;font-size:12.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;min-width:0}
+.lu2more .swapline{flex:1 0 100%}
+.lu2subchip{background:none;border:1px solid var(--rule);border-radius:12px;padding:3px 9px;font:inherit;font-size:12px;color:inherit;cursor:pointer}
+.lu2back{margin:0 0 10px}
+.lu2sel{background:var(--ink-3);border:1px solid var(--rule-soft);border-radius:10px;padding:2px 10px 2px 8px}
+.lu2sel .lu2more{margin-left:58px}
+.lu2div{display:flex;align-items:center;gap:10px;margin:16px 0 2px;color:var(--mute);font-size:13px;font-weight:600}
+.lu2div::before,.lu2div::after{content:"";flex:1;height:1px;background:var(--rule)}
+.lu2chev{flex:0 0 auto;font-size:22px;color:var(--mute);padding-right:4px}
+@media (max-width:520px){
+  .lu2row{gap:8px}
+  .lupos{flex-basis:44px;width:44px;height:32px;font-size:12px}
+  .lu2more,.lu2sel .lu2more{margin-left:52px}
+  .lu2nm{font-size:14px}
+}
+.lmx-note.l{grid-column:1}
+.lmx-note.r{grid-column:2}
+.lmx-nwho{display:none}
+.lmx-lock{margin:8px 10px;padding:8px 10px;border:1px solid var(--bad-edge);border-radius:6px;background:var(--bad-bg);
+  color:var(--signal);font-size:13px;line-height:1.4}
+.lmx-lock b{color:inherit}
+@media (max-width:480px){
+  .lmx-note.l,.lmx-note.r{grid-column:1}
+  .lmx-nwho{display:block;font-size:11.5px;font-weight:600;color:var(--mute);margin-bottom:1px;overflow-wrap:anywhere}
+  .lmx-lock{margin:8px 6px}
+}
 </style>
 </head>
 <body>
@@ -1840,7 +1907,7 @@ a.plink:hover{text-decoration-style:solid}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-02a · Stay signed in, the app too; Sign out under More';
+const APP_BUILD = '2026-12-03b · Live scoring: notes under the right team, locked lineups named';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -9726,8 +9793,19 @@ function lmxRow(a, b, slot, kind, ids, week){
     lmxSide(pa, 'l', ids[0], kind, w)+lmxPts(pa, a && a.pts, 'l', w)+
     '<div class="lmx-slot"><span>'+esc(slot)+'</span></div>'+
     lmxPts(pb, b && b.pts, 'r', w)+lmxSide(pb, 'r', ids[1], kind, w)+
-    (notes[0]||notes[1] ? '<div class="lmx-notes"><div class="lmx-note l">'+notes[0]+'</div><div class="lmx-note r">'+notes[1]+'</div></div>' : '')+
+    (notes[0]||notes[1] ? '<div class="lmx-notes">'+
+      '<div class="lmx-note l">'+(notes[0] ? '<span class="lmx-nwho">'+esc(teamName(ids[0]))+' \u00b7 '+esc(pa.name)+'</span>'+notes[0] : '')+'</div>'+
+      '<div class="lmx-note r">'+(notes[1] ? '<span class="lmx-nwho">'+esc(teamName(ids[1]))+' \u00b7 '+esc(pb.name)+'</span>'+notes[1] : '')+'</div></div>' : '')+
   '</div>';
+}
+/* A team over the roster limit: why, in a line, for the top of the board. */
+function lmxLockNote(teamId){
+  const o = lineupOver(teamId); if(!o) return '';
+  const why = [];
+  if(o.activeOver) why.push(o.activeOver+' over the active roster limit ('+o.active+' of '+o.limit+')');
+  o.badIR.forEach(p=> why.push(esc(p.name)+' is on IR but '+esc(irListing(p))));
+  return '<div class="lmx-lock" data-lmxlock="'+esc(teamId)+'"><b>'+esc(teamName(teamId))+'\u2019s lineup is locked</b> \u2014 '+
+    why.join('; ')+'. No named sub or fill-in comes on for any of their starters until the roster is back under the limit.</div>';
 }
 function liveBoard(meId, oppId, A, B, week){
   const w = +week || +S.live.week || 1;
@@ -9754,12 +9832,14 @@ function liveBoard(meId, oppId, A, B, week){
       '</button>'+rows+'</div>';
   };
   const benchA = lmxBench(meId, A, w), benchB = oppId && B ? lmxBench(oppId, B, w) : [];
+  const locks = [meId, oppId].filter(Boolean).map(id=> lmxLockNote(id)).filter(Boolean).join('');
   const taxiA = lmxTaxi(meId, w), taxiB = oppId ? lmxTaxi(oppId, w) : [];
   return '<div class="lmx" data-lmx>'+
     '<div class="lmx-sec start">'+
       '<div class="lmx-band static"><span class="lmx-bsum l"><b>'+nmA+'</b></span>'+
         '<span class="lmx-blabel">Starters<small>these count</small></span>'+
         '<span class="lmx-bsum r"><b>'+nmB+'</b></span></div>'+
+      locks+
       starters+
       '<div class="lmx-row tot"><div class="lmx-side l"><span class="lmx-totlabel">Total</span></div>'+
         '<div class="lmx-pts l money">'+A.total.toFixed(2)+'</div><div class="lmx-slot"></div>'+
@@ -13755,11 +13835,129 @@ ACT.ssUse = (d)=>{
 
 /* The lineup editor. Slot by slot, only players who can actually play there,
    and nobody in two places at once. */
-function lineupForm(teamId, week){
+/* ---- Setting a lineup, the way Sleeper does it --------------------------------
+   The lineup is a list: the starters, then the bench. Tap a position and the
+   sheet turns into everybody who can go there — the other starters who can
+   swap in and the bench players who can play it — and tapping one puts him in.
+   Tap BN beside a bench player and it shows the spots he can go into. Under a
+   starter, Set an AutoSub names somebody to come on by himself if he does not
+   play. Every rule the old dropdowns kept (a started game is locked, a man on
+   season-ending IR cannot start, nobody in two places) is kept by ACT.luSet,
+   which every pick here goes through. */
+const LU_POS_COL = {QB:'#F27E7E', RB:'#6FD08C', WR:'#6FB0EC', TE:'#EDAE55', K:'#B79CF0', DEF:'#93A7BB',
+  DL:'#E6957A', DE:'#E6957A', DT:'#E6957A', LB:'#7FCDC2', DB:'#D9BE69', CB:'#D9BE69', S:'#D9BE69'};
+const LU_POS_ORDER = ['QB','RB','WR','TE','K','DEF','DL','DE','DT','LB','DB','CB','S'];
+/* A spot's name, short enough for the button. */
+function luShort(label){
+  const l = String(label||'');
+  if(l === 'SUPERFLEX') return 'SF';
+  if(l === 'IDP FLEX') return 'IDP';
+  return l;
+}
+/* The button's colour: one position's colour, or a blend of every position the
+   spot takes (FLEX, superflex). */
+function luPosFill(elig){
+  const cols = [];
+  (elig||[]).forEach(p=>{ const c = LU_POS_COL[p] || '#9AA5B1'; if(cols.indexOf(c) < 0) cols.push(c); });
+  if(!cols.length) return '';
+  return cols.length === 1 ? 'background:'+cols[0] : 'background:linear-gradient(135deg,'+cols.join(',')+')';
+}
+/* The coloured position button. elig null is the bench: BN, or IR / TX for a
+   man parked there. tag 'span' draws it inside a row that is itself the button. */
+function luPosBtn(label, elig, attrs, o){
+  o = o || {};
+  const tag = o.tag || 'button';
+  const bench = !elig;
+  return '<'+tag+(tag==='button'?' type="button"':'')+' class="lupos'+(bench?' bn':'')+(o.on?' on':'')+(o.lock?' locked':'')+'"'+
+    (bench ? '' : ' style="'+luPosFill(elig)+'"')+(attrs||'')+'>'+esc(luShort(label))+
+    (o.lock ? '<i class="lulock" aria-hidden="true">🔒</i>' : '')+'</'+tag+'>';
+}
+function luBenchLabel(p){
+  const sl = playerSlot(p);
+  return sl === 'ir' ? 'IR' : sl === 'taxi' ? 'TX' : 'BN';
+}
+function luProj(p, week){ const v = projFor(p, week); return v == null ? null : +v; }
+/* Name, position, club and the game — the middle of every row. full adds the
+   matchup line and the weather underneath. */
+function luWhoInner(p, week, o){
+  o = o || {};
+  if(!p) return '<span class="pface lu2none" style="width:34px;height:34px"></span>'+
+    '<span class="lu2txt"><span class="lu2nm dim">Empty</span><span class="lu2meta">'+(o.emptyNote || 'scores nothing')+'</span></span>';
+  const mi = matchupInfo(p);
+  const when = gameWhen(p.nfl);
+  const whenBit = when ? '<span class="'+(gameLive(p.nfl) ? 'onnow' : '')+'">'+esc(when)+'</span>' : '';
+  const opp = !mi || mi.bye ? '<span>bye week</span>' : (o.full ? '' : esc(mi.thin ? mi.face : matchupTag(p)));
+  const meta = [esc(p.pos)+(p.nfl ? ' · '+esc(String(p.nfl).toUpperCase()) : ' · free agent'), whenBit, opp,
+    !o.full && wxWord(p) ? '<b>'+esc(wxWord(p))+'</b>' : ''].filter(Boolean).join(' · ');
+  return playerFace(p, 34)+
+    '<span class="lu2txt"><span class="lu2nm">'+esc(p.name)+' '+injMark(p)+' '+ballTag(p)+'</span>'+
+    '<span class="lu2meta">'+meta+'</span>'+
+    (o.note ? '<span class="lu2note'+(o.noteCls ? ' '+o.noteCls : '')+'">'+o.note+'</span>' : '')+'</span>';
+}
+function luPtsHTML(p, week){
+  if(!p) return '<span class="lu2pts"></span>';
+  const pj = luProj(p, week);
+  return '<span class="lu2pts"><b class="num">'+fpts(p.id).toFixed(1)+'</b>'+
+    (pj != null ? '<span class="dim num">'+pj.toFixed(1)+'</span>' : '')+'</span>';
+}
+/* Everything the screens need about the lineup as it stands. */
+function luModel(teamId, week){
   const L = lineupFor(teamId, week);
   const pool = teamPlayers(teamId).filter(p=> !offCap(p) || playerSlot(p)==='active');
-  const chosen = {}; L.slots.forEach((x, k)=>{ if(x.p) chosen[x.p.id] = {k, slot:x.slot, eligible:x.eligible||[]}; });
+  const at = {}; L.slots.forEach((x, k)=>{ if(x.p) at[x.p.id] = k; });
+  const cw = +week === (+S.live.week||1);
+  const posRank = (p)=>{ const k = LU_POS_ORDER.indexOf(p.pos); return k < 0 ? 99 : k; };
+  const bench = pool.filter(p=> at[p.id] == null).sort((a,b)=>
+    ((playerSlot(a)==='active'?0:1) - (playerSlot(b)==='active'?0:1)) || (posRank(a) - posRank(b)) ||
+    ((luProj(b, week)||-1) - (luProj(a, week)||-1)) || (fpts(b.id) - fpts(a.id)));
+  /* Locked: his game has started this week. Only the week being played locks. */
+  const locked = (p)=> !!p && cw && playerLocked(p);
+  return {L, pool, at, bench, cw, locked};
+}
+/* Why a man cannot be put in, or '' if he can. */
+function luBarWhy(p, week, M){
+  if(seasonIRBarred(p, week)) return p.name+' is on season-ending IR and cannot start';
+  if(M.locked(p)) return p.name+"'s game has already started";
+  return '';
+}
+function luStartedNote(p, M){
+  /* A commissioner is not locked, but it is put on the record. */
+  return M.cw && isCommish() && p && gameStarted(p) ? 'game has started — a change goes on the record' : '';
+}
+/* ---- the lineup ---- */
+function luMainView(teamId, week){
+  const M = luModel(teamId, week), L = M.L;
   const boss = lineupBoss(teamId, week);
+  const subsOn = !!subMax();
+  const starters = L.slots.map((x, i)=>{
+    const held = M.locked(x.p);
+    const btn = held
+      ? luPosBtn(x.slot, x.eligible, ' data-a="luWhy" data-why="'+esc('That game has started — '+x.p.name+' is locked in')+'" aria-label="'+esc(x.slot+': locked')+'"', {lock:true})
+      : luPosBtn(x.slot, x.eligible, ' data-a="luPick" data-i="'+i+'" aria-label="'+esc('Change '+x.slot)+'"');
+    const who = x.p
+      ? '<button type="button" class="lu2who" data-a="luCard" data-id="'+esc(x.p.id)+'">'+luWhoInner(x.p, week, {full:true})+'</button>'
+      : '<button type="button" class="lu2who" data-a="luPick" data-i="'+i+'">'+luWhoInner(null, week, {emptyNote:'tap to pick somebody — scores nothing'})+'</button>';
+    let more = '';
+    if(x.p){
+      more = matchupLine(x.p)+' '+wxChip(x.p)+swapLine(teamId, x.p, week)+pendingSwapLine(teamId, x.p, week);
+      const cur = subsOn ? subFor(teamId, x.p.id, week) : null;
+      if(cur) more += '<button type="button" class="lu2subchip" data-a="luSubOpen" data-i="'+i+'" data-from="main"'+(held?' disabled':'')+'>'+
+        '↻ AutoSub: <b>'+esc(cur.name)+'</b>'+(gameWhen(cur.nfl) ? ' <span class="dim">'+esc(gameWhen(cur.nfl))+'</span>' : '')+'</button>';
+    }
+    return '<div class="lu2item" data-lurow="'+i+'"><div class="lu2row">'+btn+who+luPtsHTML(x.p, week)+'</div>'+
+      (more.trim() ? '<div class="lu2more">'+more+'</div>' : '')+'</div>';
+  }).join('');
+  const bench = M.bench.map(p=>{
+    const why = luBarWhy(p, week, M);
+    const btn = why
+      ? luPosBtn(luBenchLabel(p), null, ' data-a="luWhy" data-why="'+esc(why)+'"', {lock: M.locked(p)})
+      : luPosBtn(luBenchLabel(p), null, ' data-a="luPick" data-b="'+esc(p.id)+'" aria-label="'+esc('Start '+p.name)+'"');
+    const sir = seasonIRBarred(p, week);
+    return '<div class="lu2item" data-bench="'+esc(p.id)+'"><div class="lu2row">'+btn+
+      '<button type="button" class="lu2who" data-a="luCard" data-id="'+esc(p.id)+'">'+
+        luWhoInner(p, week, sir ? {note:'season-ending IR — cannot start', noteCls:'bad'} : {})+'</button>'+
+      luPtsHTML(p, week)+'</div></div>';
+  }).join('');
   return `
     ${boss!==teamId?`<div class="hint warn">You are setting this because you hold ${esc(teamName(teamId))}'s
       ${S.league.season+1} first-round pick, and the ${esc(loserName())} decides who takes the first pick.</div>`:''}
@@ -13774,92 +13972,230 @@ function lineupForm(teamId, week){
         (out.length===1?' is':' are')+' on season-ending IR and cannot start, so '+(out.length===1?'his spot':'those spots')+
         ' in this lineup '+(out.length===1?'is':'are')+' empty. Pick somebody else.</div>' : '';
     })()}
-    <div class="stack" style="margin:10px 0">
-      ${L.slots.map((x,i)=>{
-        const elig = x.eligible || [];
-        const heldLocked = x.p && playerLocked(x.p);   // the starter here has already played
-        /* Best projection first — that is what you are picking on before kickoff. */
-        const projOf = (p)=>{ const v = projFor(p); return v==null ? -1 : v; };
-        const opts = pool.filter(p=> elig.indexOf(p.pos)>=0)
-          .sort((a,b)=> (projOf(b) - projOf(a)) || (fpts(b.id) - fpts(a.id)))
-          .map(p=>{
-            const locked = playerLocked(p);
-            // a locked player can only stay where they already are, never be moved in
-            const sir = seasonIRBarred(p, week);
-            /* A man already starting somewhere else can be picked: the two swap,
-               or — where the one here cannot play that spot — he moves across
-               and that spot is left empty. */
-            const elsewhere = chosen[p.id] && (!x.p || x.p.id !== p.id) ? chosen[p.id] : null;
-            const swaps = elsewhere && x.p && elsewhere.eligible.indexOf(x.p.pos) >= 0 && !seasonIRBarred(x.p, week);
-            const disable = sir || (locked && (!x.p||x.p.id!==p.id));
-            const started = gameForPlayer(p);
-            const tail = started ? (started.status==='final'?' · final':' · playing') : '';
-            const mt = matchupTag(p);
-            const pj = projFor(p);
-            const st2 = injStatus(p);
-            const ko = (st2==='out' ? 'OUT · ' : st2==='doubtful' ? 'D · ' : st2==='questionable' ? 'Q · ' : '')
-              + gameWhen(p.nfl);
-            return '<option value="'+p.id+'"'+(x.p&&x.p.id===p.id?' selected':'')+(disable?' disabled':'')+'>'+
-              esc(p.name)+' · '+posTag(p.pos).replace(/<[^>]+>/g,'')+' · '+fpts(p.id).toFixed(1)+
-              (pj!=null?' · proj '+pj.toFixed(1):'')+
-              (ko?' · '+ko:'')+
-              (mt?' · '+esc(mt):'')+(wxWord(p)?' · '+wxWord(p):'')+tail+(sir?' · season-ending IR':'')+
-              (elsewhere ? (swaps ? ' · \u21C4 swap with '+esc(elsewhere.slot) : ' · moves from '+esc(elsewhere.slot)) : '')+'</option>';
-          }).join('');
-        return `<div class="lurow" style="border-bottom:1px solid var(--line);padding:6px 0">
-          <div class="row" style="gap:8px">
-          <span class="tiny dim luslot" style="width:56px">${esc(x.slot)}</span>
-          ${x.p ? playerFace(x.p, 28) : '<span class="pface" style="width:28px;height:28px"></span>'}
-          <select data-oninput="luSet" data-team="${teamId}" data-w="${week}" data-i="${i}" ${heldLocked?'disabled':''} style="flex:1;min-width:150px">
-            <option value="">— empty —</option>
-            ${opts}
-          </select>
-          <span class="tiny lupts" style="width:96px;text-align:right">
-            ${x.p? injMark(x.p) : ''}
-            ${x.p && gameWhen(x.p.nfl) ? '<div class="'+(gameLive(x.p.nfl)?'onnow':'dim')+'">'+
-              esc(gameWhen(x.p.nfl))+' '+ballTag(x.p)+'</div>' : ''}
-            <span class="num">${heldLocked?'<span class="dim">🔒 </span>':''}${x.pts.toFixed(1)}${
-              x.p && projFor(x.p)!=null ? '<span class="dim"> / '+projFor(x.p).toFixed(1)+'</span>' : ''}</span>
-          </span>
-          </div>
-          ${x.p?'<div class="luunder" style="margin:3px 0 0 64px">'+matchupLine(x.p)+' '+wxChip(x.p)+swapLine(teamId, x.p, week)+pendingSwapLine(teamId, x.p, week)+'</div>':''}
-          ${x.p ? (()=>{
-            /* Name somebody to come on if he does not play. */
-            const cur = subFor(teamId, x.p.id, week);
-            const opts2 = subChoices(x.p, teamId, week);
-            if(!opts2.length) return '';
-            if(!subMax()) return '';
-            /* With the allowance spent, only the ones already named stay open. */
-            const spent = !cur && subsLeft(teamId, week) <= 0;
-            return '<div class="row luunder" style="margin:3px 0 0 64px;gap:6px;align-items:center">'+
-              '<span class="tiny dim" style="width:52px">sub</span>'+
-              '<select data-oninput="subSet" data-team="'+teamId+'" data-w="'+week+'" data-p="'+x.p.id+'" '+
-              (heldLocked||spent?'disabled':'')+' style="flex:1;min-width:150px;font-size:13px">'+
-                '<option value="">— nobody —</option>'+
-                opts2.map(o=> '<option value="'+o.p.id+'"'+(cur&&cur.id===o.p.id?' selected':'')+
-                  (o.g.ok?'':' disabled')+'>'+esc(o.p.name)+' · '+esc(o.p.pos)+
-                  (projFor(o.p, week)!=null? ' · '+projFor(o.p, week).toFixed(1) : '')+
-                  (o.g.ok ? '' : ' — kicks off first')+'</option>').join('')+
-              '</select>'+
-              (cur ? '<span class="tiny dim" style="white-space:nowrap">'+esc(gameWhen(cur.nfl))+'</span>'
-                   : spent ? '<span class="tiny dim" style="white-space:nowrap">none left</span>' : '')+
-            '</div>';
-          })() : ''}
-        </div>`;
-      }).join('')}
+    <div class="lu2" data-lu2="main">
+      <div class="lu2sec"><span>Starters</span><span class="lu2sech">pts · proj</span></div>
+      <div class="lu2list">${starters}</div>
+      <div class="lu2sec"><span>Bench</span></div>
+      <div class="lu2list">${bench || '<div class="lu2item"><div class="tiny dim" style="padding:12px 0">Nobody on the bench.</div></div>'}</div>
     </div>
     <div class="row"><span class="tiny dim">${L.saved?'Set by hand':'Nothing saved — this is the best lineup'}</span>
       <div class="spacer"></div><b>${L.total.toFixed(1)}</b></div>
-    ${!subMax() ? '<div class="hint">Substitutes are switched off in this league.</div>' : `
+    <div class="hint">Tap a position to see everybody who can play it, then tap the one you want. Tap <b>BN</b> beside a
+      bench player to see the spots he can go into. Tap a name for his card.</div>
+    ${!subsOn ? '<div class="hint">Substitutes are switched off in this league.</div>' : `
     <div class="hint"><b>Substitutes:</b> <b>${subsNamed(teamId, week)} of ${subMax()}</b> named${
       subsLeft(teamId, week)? '' : ' — that is your lot for the week'}.
-      Name somebody under a starter and he comes on by himself if that starter does not play, so there is no
-      need to be watching at kickoff. A man whose game starts before the one he is covering cannot be named,
-      since you would already know his score.</div>`}
+      Tap a starter's position, then <b>Set an AutoSub</b>, and the man you name comes on by himself if that starter
+      does not play, so there is no need to be watching at kickoff. A man whose game starts before the one he is
+      covering cannot be named, since you would already know his score.</div>`}
     ${lineupLocked(teamId) ? '<div class="hint bad">Locked: no substitute or fill-in will come on for anybody until the roster is back under the limit.</div>' : ''}
     <div class="hint">Anything you leave empty scores nothing. Clear the lot and it goes back to picking
       the best lineup for you — locked players stay put.${isCommish()?' As commissioner you are not locked, so you can still fix a genuine mistake.':''}</div>`;
 }
+/* ---- one spot: who can go there ---- */
+function luPickView(teamId, week, i){
+  const M = luModel(teamId, week), L = M.L;
+  const x = L.slots[i];
+  if(!x) return null;
+  if(M.locked(x.p)) return null;
+  const elig = x.eligible || [];
+  const top = '<div class="lu2sel"><div class="lu2row">'+luPosBtn(x.slot, elig, '', {tag:'span', on:true})+
+    '<span class="lu2who">'+luWhoInner(x.p, week, {full:true})+'</span>'+luPtsHTML(x.p, week)+'</div>'+
+    (x.p ? '<div class="lu2more">'+matchupLine(x.p)+' '+wxChip(x.p)+'</div>' : '')+'</div>';
+  const row = (p, chipLabel, chipElig, note, noteCls)=>{
+    const why = luBarWhy(p, week, M);
+    const warn = luStartedNote(p, M);
+    const n = why ? (seasonIRBarred(p, week) ? 'season-ending IR — cannot start' : '🔒 game has started') : (note || warn);
+    const attrs = why
+      ? ' class="lu2row lu2cand off" aria-disabled="true" data-a="luWhy" data-why="'+esc(why)+'" data-cand="'+esc(p.id)+'"'
+      : ' class="lu2row lu2cand" data-a="luPut" data-i="'+i+'" data-id="'+esc(p.id)+'" data-cand="'+esc(p.id)+'"';
+    return '<button type="button"'+attrs+'>'+luPosBtn(chipLabel, chipElig, '', {tag:'span', lock: M.locked(p)})+
+      '<span class="lu2who">'+luWhoInner(p, week, {note:n, noteCls: why ? 'bad' : (warn && !note ? 'warn' : noteCls)})+'</span>'+
+      luPtsHTML(p, week)+'</button>';
+  };
+  /* The other starters who can play here: the two swap, or — where the one here
+     cannot play his spot — he moves across and his spot is left empty. */
+  const fromStarters = L.slots.map((y, k)=>{
+    if(k === i || !y.p || elig.indexOf(y.p.pos) < 0) return '';
+    const swaps = x.p && (y.eligible||[]).indexOf(x.p.pos) >= 0 && !seasonIRBarred(x.p, week);
+    const note = swaps ? '⇄ swaps with '+esc(x.p.name) : 'moves from '+esc(y.slot)+' — that spot is left empty';
+    return row(y.p, y.slot, y.eligible, note, swaps ? '' : 'warn');
+  }).filter(Boolean);
+  const fromBench = M.bench.filter(p=> elig.indexOf(p.pos) >= 0).map(p=>
+    row(p, luBenchLabel(p), null, x.p ? '' : '', '')).filter(Boolean);
+  const subsOn = !!subMax() && x.p;
+  let auto = '';
+  if(subsOn){
+    const cur = subFor(teamId, x.p.id, week);
+    const any = subChoices(x.p, teamId, week).length;
+    auto = '<button type="button" class="lu2row lu2auto" data-a="luSubOpen" data-i="'+i+'">'+
+      '<span class="lupos auto" aria-hidden="true">↻</span>'+
+      '<span class="lu2who"><span class="lu2txt"><span class="lu2nm">'+(cur ? 'AutoSub: '+esc(cur.name) : 'Set an AutoSub')+'</span>'+
+      '<span class="lu2meta">'+(any ? 'If '+esc(x.p.name)+' does not play, the AutoSub comes on' : 'Nobody on your bench can cover him this week')+
+      ' · '+subsLeft(teamId, week)+'/'+subMax()+' avail</span></span></span>'+
+      '<span class="lu2chev" aria-hidden="true">›</span></button>';
+  }
+  const empty = x.p
+    ? '<button type="button" class="lu2row lu2cand" data-a="luPut" data-i="'+i+'" data-id="" data-cand="">'+
+        luPosBtn('—', null, '', {tag:'span'})+'<span class="lu2who">'+luWhoInner(null, week, {emptyNote:'take '+esc(x.p.name)+' out — this spot scores nothing'})+'</span><span class="lu2pts"></span></button>'
+    : '';
+  return '<button type="button" class="btn ghost sm lu2back" data-a="luPickOff">← Lineup</button>'+top+
+    '<div class="lu2div"><span>'+(x.p ? 'Choose player to swap' : 'Choose a player')+'</span></div>'+
+    (fromStarters.length || fromBench.length ? '' : '<div class="hint">Nobody else on your roster can play '+esc(x.slot)+'.</div>')+
+    (fromStarters.length ? '<div class="lu2sec"><span>Starters</span></div><div class="lu2list">'+fromStarters.join('')+'</div>' : '')+
+    (fromBench.length ? '<div class="lu2sec"><span>Bench</span></div><div class="lu2list">'+fromBench.join('')+'</div>' : '')+
+    (empty ? '<div class="lu2list">'+empty+'</div>' : '')+
+    (auto ? '<div class="lu2sec"><span>AutoSub</span></div><div class="lu2list">'+auto+'</div>' : '');
+}
+/* ---- a bench player: the spots he can go into ---- */
+function luBenchView(teamId, week, pid){
+  const M = luModel(teamId, week), L = M.L;
+  const p = M.pool.find(q=> q.id === pid);
+  if(!p || M.at[p.id] != null) return null;
+  const why = luBarWhy(p, week, M);
+  const top = '<div class="lu2sel"><div class="lu2row">'+luPosBtn(luBenchLabel(p), null, '', {tag:'span', on:true, lock:M.locked(p)})+
+    '<span class="lu2who">'+luWhoInner(p, week, {full:true})+'</span>'+luPtsHTML(p, week)+'</div>'+
+    '<div class="lu2more">'+matchupLine(p)+' '+wxChip(p)+'</div></div>';
+  const spots = L.slots.map((x, j)=>{
+    if((x.eligible||[]).indexOf(p.pos) < 0) return '';
+    const heldWhy = M.locked(x.p) ? 'That game has started — '+x.p.name+' is locked in' : '';
+    const bar = why || heldWhy;
+    const warn = luStartedNote(p, M) || (x.p ? luStartedNote(x.p, M) : '');
+    const note = bar ? (heldWhy ? '🔒 '+esc(x.p.name)+"'s game has started" : (seasonIRBarred(p, week) ? 'season-ending IR — cannot start' : '🔒 game has started'))
+      : (warn || (x.p ? esc(x.p.name)+' goes to the bench' : 'fills an empty spot'));
+    const attrs = bar
+      ? ' class="lu2row lu2cand off" aria-disabled="true" data-a="luWhy" data-why="'+esc(bar)+'" data-spot="'+j+'"'
+      : ' class="lu2row lu2cand" data-a="luPut" data-i="'+j+'" data-id="'+esc(p.id)+'" data-spot="'+j+'"';
+    return '<button type="button"'+attrs+'>'+luPosBtn(x.slot, x.eligible, '', {tag:'span', lock: !!heldWhy})+
+      '<span class="lu2who">'+luWhoInner(x.p, week, {note, noteCls: bar ? 'bad' : (warn ? 'warn' : ''), emptyNote:note})+'</span>'+
+      luPtsHTML(x.p, week)+'</button>';
+  }).filter(Boolean);
+  return '<button type="button" class="btn ghost sm lu2back" data-a="luPickOff">← Lineup</button>'+top+
+    '<div class="lu2div"><span>Choose a spot for '+esc(p.name)+'</span></div>'+
+    (why ? '<div class="hint bad">'+esc(why)+'.</div>' : '')+
+    (spots.length ? '<div class="lu2list">'+spots.join('')+'</div>'
+                  : '<div class="hint">There is no spot for a '+esc(p.pos)+' in this league’s lineup.</div>');
+}
+/* ---- an AutoSub for one starter ---- */
+function luSubView(teamId, week, i){
+  const M = luModel(teamId, week), L = M.L;
+  const x = L.slots[i];
+  if(!x || !x.p || !subMax()) return null;
+  const held = M.locked(x.p);
+  const cur = subFor(teamId, x.p.id, week);
+  const opts = subChoices(x.p, teamId, week);
+  const spent = !cur && subsLeft(teamId, week) <= 0;
+  const top = '<div class="lu2sel"><div class="lu2row">'+luPosBtn(x.slot, x.eligible, '', {tag:'span', on:true, lock:held})+
+    '<span class="lu2who">'+luWhoInner(x.p, week, {full:true})+'</span>'+luPtsHTML(x.p, week)+'</div></div>';
+  const rows = opts.map(o=>{
+    const named = cur && cur.id === o.p.id;
+    const bar = held ? 'That game has started — '+x.p.name+' is locked in'
+      : !o.g.ok ? o.p.name+' cannot cover him — '+o.g.why
+      : spent ? 'You have named your '+subMax()+' for the week' : '';
+    const note = named ? '✓ named to cover '+esc(x.p.name) : !o.g.ok ? 'kicks off first — you would already know his score' : (spent ? 'none left this week' : '');
+    const attrs = bar && !named
+      ? ' class="lu2row lu2cand off" aria-disabled="true" data-a="luWhy" data-why="'+esc(bar)+'" data-subc="'+esc(o.p.id)+'"'
+      : ' class="lu2row lu2cand'+(named?' sel':'')+'" data-a="luSubPut" data-p="'+esc(x.p.id)+'" data-id="'+esc(o.p.id)+'" data-subc="'+esc(o.p.id)+'"'+(held?' disabled':'');
+    return '<button type="button"'+attrs+'>'+luPosBtn(luBenchLabel(o.p), null, '', {tag:'span'})+
+      '<span class="lu2who">'+luWhoInner(o.p, week, {note, noteCls: named ? 'good' : (bar ? 'bad' : '')})+'</span>'+
+      luPtsHTML(o.p, week)+'</button>';
+  });
+  const nobody = cur && !held
+    ? '<button type="button" class="lu2row lu2cand" data-a="luSubPut" data-p="'+esc(x.p.id)+'" data-id="" data-subc="">'+
+        luPosBtn('—', null, '', {tag:'span'})+'<span class="lu2who"><span class="lu2txt"><span class="lu2nm">Nobody</span>'+
+        '<span class="lu2meta">take '+esc(cur.name)+' off — the spot is not covered</span></span></span><span class="lu2pts"></span></button>'
+    : '';
+  return '<button type="button" class="btn ghost sm lu2back" data-a="luPickOff">← Back</button>'+top+
+    '<div class="lu2div"><span>Set an AutoSub</span></div>'+
+    '<div class="hint" style="margin-top:0">If '+esc(x.p.name)+' does not play, the man you pick here comes on by himself — '+
+      'no need to be watching at kickoff. <b>'+subsLeft(teamId, week)+' of '+subMax()+'</b> left this week.'+
+      (lineupLocked(teamId) ? ' <b>Locked:</b> nobody comes on for anybody until the roster is back under the limit.' : '')+'</div>'+
+    (held ? '<div class="hint bad">That game has started — '+esc(x.p.name)+' is locked in, and so is his AutoSub.</div>' : '')+
+    (rows.length ? '<div class="lu2list">'+rows.join('')+nobody+'</div>'
+                 : '<div class="hint">Nobody on your bench can cover him this week.</div>'+(nobody ? '<div class="lu2list">'+nobody+'</div>' : ''));
+}
+function lineupForm(teamId, week){
+  const pk = ui.tmp && ui.tmp.luPick;
+  const lu = ui.tmp && ui.tmp.lu;
+  if(pk && lu && lu.team === teamId && +lu.week === +week){
+    let h = null;
+    if(pk.sub != null) h = luSubView(teamId, week, +pk.sub);
+    else if(pk.b) h = luBenchView(teamId, week, pk.b);
+    else if(pk.i != null) h = luPickView(teamId, week, +pk.i);
+    if(h != null) return '<div class="lu2 nolink" data-lu2="'+(pk.sub != null ? 'sub' : pk.b ? 'bench' : 'pick')+'">'+h+'</div>';
+    ui.tmp.luPick = null;
+  }
+  return luMainView(teamId, week);
+}
+function luTitle(lu, pk){
+  if(!pk) return 'Lineup — '+teamName(lu.team)+', week '+lu.week;
+  if(pk.sub != null) return 'Set an AutoSub';
+  if(pk.b) return 'Start a bench player';
+  return 'Swap player';
+}
+/* Draws the sheet again for where you are in it. */
+function luRedraw(scroll){
+  const lu = ui.tmp.lu, box = $('#modalBox');
+  const mb = box && box.querySelector('.mb');
+  if(!lu || !mb || !$('#modal').classList.contains('on')) return;
+  mb.innerHTML = lineupForm(lu.team, lu.week);
+  const pk = ui.tmp.luPick;
+  const h = box.querySelector('.mh h2'); if(h) h.textContent = luTitle(lu, pk);
+  const mf = box.querySelector('.mf'); if(mf) mf.style.display = pk ? 'none' : '';
+  if(scroll != null) box.scrollTop = scroll;
+}
+ACT.luPick = (d)=>{
+  const lu = ui.tmp.lu; if(!lu) return;
+  if(!canSetLineup(lu.team, lu.week)) return toast('Not your lineup to set','bad');
+  if(!ui.tmp.luPick){ const box = $('#modalBox'); ui.tmp.luScroll = box ? box.scrollTop : 0; }
+  ui.tmp.luPick = d.b ? {b:d.b} : {i:+d.i};
+  luRedraw(0);
+};
+ACT.luPickOff = ()=>{
+  const pk = ui.tmp.luPick;
+  if(pk && pk.sub != null && pk.from !== 'main'){ ui.tmp.luPick = {i:+pk.sub}; return luRedraw(0); }
+  ui.tmp.luPick = null;
+  luRedraw(ui.tmp.luScroll || 0);
+};
+ACT.luWhy = (d)=> toast(d.why || 'That cannot be changed', 'bad');
+ACT.luPut = (d)=>{
+  const lu = ui.tmp.lu; if(!lu) return;
+  const tid = lu.team, w = +lu.week, i = +d.i, val = d.id || '';
+  const book = ()=> JSON.stringify(((S.lineups||{})[w]||{})[tid] || null);
+  const before = book();
+  const curId = ((lineupFor(tid, w).slots[i]||{}).p||{}).id || '';
+  const prev = ui.tmp.luPick;
+  ui.tmp.luPick = null;
+  ACT.luSet({team:tid, w:String(w), i:String(i)}, {value:val});
+  /* Refused (the toast says why): stay on the list. */
+  if(book() === before && val !== curId){ ui.tmp.luPick = prev; return luRedraw(); }
+  luRedraw(ui.tmp.luScroll || 0);
+};
+ACT.luSubOpen = (d)=>{
+  const lu = ui.tmp.lu; if(!lu) return;
+  if(!ui.tmp.luPick){ const box = $('#modalBox'); ui.tmp.luScroll = box ? box.scrollTop : 0; }
+  ui.tmp.luPick = {sub:+d.i, from: d.from === 'main' ? 'main' : 'pick'};
+  luRedraw(0);
+};
+ACT.luSubPut = (d)=>{
+  const lu = ui.tmp.lu; if(!lu) return;
+  const pk = ui.tmp.luPick || {};
+  const w = +lu.week;
+  ACT.subSet({team:lu.team, w:String(w), p:d.p}, {value:d.id || ''});
+  const now = subFor(lu.team, d.p, w);
+  if((now ? now.id : '') === (d.id || '')){
+    ui.tmp.luPick = pk.from === 'main' || pk.sub == null ? null : {i:+pk.sub};
+    return luRedraw(ui.tmp.luPick ? 0 : (ui.tmp.luScroll || 0));
+  }
+  luRedraw();
+};
+/* A tap on a name: his card, and back to the lineup from it. */
+ACT.luCard = (d)=>{
+  const box = $('#modalBox');
+  if(box && $('#modal').classList.contains('on') && ui.tmp.lu)
+    ui.tmp.modalReturn = {html: box.innerHTML, scroll: box.scrollTop, ctx:'lineup', label:'Lineup'};
+  ACT.playerCard({id:d.id});
+};
 ACT.editLineup = (d)=>{
   const tid = d.team, w = +d.w || (+S.live.week||1);
   if(!canSetLineup(tid, w)) return toast('Not your lineup to set','bad');
@@ -13873,6 +14209,7 @@ ACT.editLineup = (d)=>{
       '<button class="btn pri" data-a="closeModal">Close</button>');
   }
   ui.tmp.lu = {team:tid, week:w};
+  ui.tmp.luPick = null;
   modal('Lineup — '+teamName(tid)+', week '+w, lineupForm(tid, w),
     '<button class="btn ghost" data-a="luClear">Back to the best lineup</button>'+
     '<button class="btn pri" data-a="closeModal">Done</button>');
@@ -13936,6 +14273,7 @@ ACT.luClear = ()=>{
   if(!mustLineupOk(lu.team)) return;
   if((S.lineups||{})[lu.week]) delete S.lineups[lu.week][lu.team];
   save();
+  ui.tmp.luPick = null;
   $('#modalBox .mb').innerHTML = lineupForm(lu.team, lu.week);
   toast('Back to the best lineup','good');
 };
