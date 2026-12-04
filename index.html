@@ -1928,7 +1928,7 @@ button.lu2who{cursor:pointer}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-04b · Stat alerts: your own lines on any advanced stat, told to you alone';
+const APP_BUILD = '2026-12-04c · Data use: packed league copy checked, background tabs wait, alert server trimmed';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -29154,7 +29154,7 @@ function saTag(r, ruleId, sid, week){
    happens after that is news. Counts that only climb (targets, yards) are told
    the moment they get there; rates and shares, which can still fall back, once
    his game is over. */
-const SA_MAX = 40;
+const SA_MAX = 20;      /* the alert server looks at twenty a member */
 const SA_WHO = [['all','Everyone'], ['fa','Free agents'], ['rost','On a roster'], ['mine','My team']];
 const SA_POSES = [['ALL','Any position'], ['QB','QB'], ['RB','RB'], ['WR','WR'], ['TE','TE'], ['FLEX','FLEX (RB/WR/TE)'], ['K','K'], ['DEF','DEF']];
 const SA_SCOPE = {game:'In one game', season:'Season so far', avg:'A game, on average this season'};
@@ -29346,7 +29346,7 @@ const SaSync = {
     if(!this.ready() || this.busy) return;
     const lg = this.league(); if(!lg) return;
     const who = Supa.user.id+'|'+lg;
-    if(!force && this.pulledFor === who && Date.now() - this.pullAt < 10*60000) return;
+    if(!force && this.pulledFor === who && Date.now() - this.pullAt < 30*60000) return;
     this.busy = true; this.pulledFor = who; this.pullAt = Date.now();
     try{
       const {data, error} = await Supa.client.from('fo_stat_alerts').select('id,rule,active').eq('league_id', lg).eq('user_id', Supa.user.id);
@@ -32071,6 +32071,10 @@ const Push = {
   async publishWatch(){
     try{
       if(!this.key || !Supa.ready() || !Supa.member) return;
+      /* Behind the server (a save it has not fetched yet): its lineups may be
+         old, so it waits until it has caught up rather than send them over
+         newer ones. */
+      if(Supa.caught === false) return;
       const data = watchPayload();
       if(!Object.keys(data.teams).length) return;
       const sig = JSON.stringify(data);
@@ -32264,6 +32268,16 @@ ACT.pushCheck = async ()=>{
     out.push([ping.watchWeek != null, ping.watchWeek != null ? 'It has week '+ping.watchWeek+'’s lineups.'
       : 'It has no lineups yet — they are sent up within two minutes of the app being open.']);
   }
+  /* The packed copy of the league: what phones download when something has
+     changed — about a fifth of the full size. Without it every phone downloads
+     the whole league, and the month's data goes five times as fast. */
+  try{
+    const {error} = await Supa.client.from('fo_league_z').select('rev').limit(1);
+    const gone = !!error && /fo_league_z|schema cache|relation|does not exist|PGRST205|42P01/i.test(String(error.message || error.code || ''));
+    out.push([!error, !error ? 'Phones download the packed copy of the league — about a fifth of the size.'
+      : gone ? 'Phones are downloading the whole league every time something changes — run the database setup (step 1) again; it adds the packed copy, which is about a fifth of the size.'
+      : 'Could not look for the packed copy of the league — '+esc(error.message || String(error))]);
+  }catch(e){}
   ui.tmp.pushCheck = out; render();
 };
 ACT.pushTest = async ()=>{
@@ -32290,7 +32304,7 @@ function dataPanel(){
         'quarter of an hour instead of the moment they happen. Everything still saves straight away.</div>'
       : '<div class="hint">A phone downloads the league only when something has actually changed, and then a packed copy '+
         (Supa.packOk === false ? '— <span class="bad">not yet: the database setup under Alerts on a locked phone adds it</span>' :
-          'about a seventh of the full size'+(Supa.packSize ? ' ('+mb(Supa.packSize)+' MB)' : ''))+'.</div>'}
+          'about a fifth of the full size'+(Supa.packSize ? ' ('+mb(Supa.packSize)+' MB)' : ''))+'.</div>'}
     ${boss ? `<label class="f" style="max-width:260px"><span>League allowance a month (MB)</span>
       <input type="number" min="500" step="500" data-set="settings.data.budgetMB" value="${Net.budgetMB()}"></label>
       <div class="hint">Supabase's free plan allows 5,000 MB. Each team's phone gets an equal share of 80% of it, leaving room
@@ -44967,7 +44981,14 @@ const Supa = {
     this.channel = this.client.channel('fo-rev:'+id, {config:{broadcast:{self:false}}})
       .on('broadcast', {event:'rev'}, (m)=>{
         const r = +(((m||{}).payload)||{}).rev || 0;
-        if(r > (+S.rev||0)){ this.caught = false; this.soon(); }
+        if(r <= (+S.rev||0)) return;
+        this.caught = false;
+        /* A tab nobody is looking at — the app left open on a computer behind
+           other windows — used to download the whole league on every save
+           anybody made, all day. It now notes that it is behind and fetches
+           once, the moment it is looked at again. */
+        if(document.visibilityState === 'hidden'){ this.awayRev = Math.max(+this.awayRev||0, r); return; }
+        this.soon();
       })
       .subscribe();
     /* In case the signal is missed: a look at the revision number now and then
@@ -44978,6 +44999,8 @@ const Supa = {
       }, 3*60000);
       document.addEventListener('visibilitychange', ()=>{
         if(document.visibilityState !== 'visible') return;
+        /* A save came in while nobody was looking: fetched now, once. */
+        if((+this.awayRev||0) > (+S.rev||0)){ this.awayRev = 0; this.caught = false; this.soon(); return; }
         /* Back from a pocket. Whatever ran out while it was away may already be
            settled on the server, so nothing runs here until it has been asked —
            the question itself is a few bytes, whatever the data allowance. */
@@ -45942,7 +45965,7 @@ init();
 /* Which version of this function is running. It changes whenever the function
    does, and the app's "Check everything" compares it with the one it carries,
    so a stale copy in Supabase shows up as out of date. */
-const FO_FN_BUILD = '2026-12-04a';
+const FO_FN_BUILD = '2026-12-04c';
 
 /* ------------------------------------------------------------------ setup */
 const env = (k) => {
@@ -46854,16 +46877,17 @@ function saWhoSrv(r, sid, owner, teamId) {
   const t = owner[String(sid)];
   return r.who === 'fa' ? !t : r.who === 'rost' ? !!t : r.who === 'mine' ? (!!t && t === teamId) : true;
 }
+/* Kept small on purpose, because every look costs the league's monthly data:
+   twenty lines a member and 240 for the league; while games are on, only the
+   game lines are read, every third minute; season lines once a game has
+   settled; at most twelve alerts a line a week; and nothing read at all when
+   there is nothing to look at. What a line remembers stays short as well: one
+   that has told its twelve, or that forty men already meet when it is first
+   looked at, rests until the next week. Worst case, every member using every
+   line, is about half a gigabyte a month; a league that uses a few is a few
+   megabytes. */
+const SA_PER_MEMBER = 20, SA_LEAGUE_MAX = 240, SA_WEEK_CAP = 12, SA_SEED_MAX = 40;
 async function statAlertsRun(cfg, w, data, states, st, out) {
-  let rows;
-  /* No table yet (the database setup has not been run again): nothing to do. */
-  try { rows = await dbGet('fo_stat_alerts', 'select=id,user_id,team_id,rule,told&active=eq.true&league_id=eq.' + q(cfg.league_id)); }
-  catch (e) { return false; }
-  /* Forty a member, as the app allows, and four hundred for the league at most. */
-  const per = {};
-  const rules = (rows || []).filter(row => (per[row.user_id] = (per[row.user_id] || 0) + 1) <= 40).slice(0, 400)
-    .map(row => ({ row, r: row.rule || {}, dp: saDp(row.rule || {}) })).filter(x => x.dp && saServerCan(x.dp));
-  if (!rules.length) return false;
   const now = Date.now(), year = +w.season, wk = +w.week;
   st.sent = st.sent || {};
   /* Each club's game this week, from the moment it was first seen over. */
@@ -46875,18 +46899,33 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
   const readyG = Object.keys(fin).filter(c => settled(c) && !fin[c].g);
   const readyS = Object.keys(fin).filter(c => settled(c) && !fin[c].s);
   const live = states ? Object.keys(states).some(c => states[c].state === 'in') : gameHours();
-  const fresh = (x) => !(x.row.told && x.row.told.seeded && x.row.told.y === year);
+  const beat = Math.floor(now / 60000) % 3 === 0;
+  const wantGame = (live && beat) || readyG.length > 0, wantSeason = readyS.length > 0;
+  if (!wantGame && !wantSeason) return dirty;
+  const markDone = (g, sz) => { if (g) readyG.forEach(c => { fin[c].g = 1; }); if (sz) readyS.forEach(c => { fin[c].s = 1; }); };
+  let rows;
+  /* No table yet (the database setup has not been run again): nothing to do. */
+  /* A look during the games wants only the game lines. */
+  const only = wantGame && !wantSeason ? '&rule->>scope=eq.game' : '';
+  try { rows = await dbGet('fo_stat_alerts', 'select=id,user_id,team_id,rule,told&active=eq.true&league_id=eq.' + q(cfg.league_id) +
+    only + '&order=updated_at.asc&limit=' + SA_LEAGUE_MAX); }
+  catch (e) { return dirty; }
+  const per = {};
+  const rules = (rows || []).filter(row => (per[row.user_id] = (per[row.user_id] || 0) + 1) <= SA_PER_MEMBER)
+    .map(row => ({ row, r: row.rule || {}, dp: saDp(row.rule || {}) })).filter(x => x.dp && saServerCan(x.dp));
   const game = rules.filter(x => x.r.scope === 'game'), season = rules.filter(x => x.r.scope !== 'game');
-  const doGame = game.length && (live || readyG.length || game.some(fresh));
-  const doSeason = season.length && (readyS.length || season.some(fresh));
-  if (!doGame && !doSeason) return dirty;
+  const doGame = wantGame && game.length > 0, doSeason = wantSeason && season.length > 0;
+  if (!doGame && !doSeason) { markDone(wantGame, wantSeason); return true; }
   S.settings.scoring = data.scoring || {};
   const want = doSeason ? Array.from({ length: wk }, (_, i) => i + 1) : [wk];
   const got = await Promise.all(want.map(k => saWeekRows(year, k).catch(() => null)));
-  /* Sleeper did not answer for a week: try again next minute rather than judge on half a season. */
+  /* Sleeper did not answer for a week: try again next time rather than judge on half a season. */
   if (got.some(x => !x)) return dirty;
   const weeks = {}; want.forEach((k, i) => { weeks[k] = got[i]; });
   const by = saBuild(weeks);
+  /* The season as it stood before this week's games, to tell who has just got there. */
+  const prev = {}; if (doSeason) want.forEach(k => { if (k !== wk) prev[k] = weeks[k]; });
+  const before = doSeason && wk > 1 ? saBuild(prev) : {};
   const owner = {};
   Object.keys(data.rost || {}).forEach(t => (data.rost[t] || []).forEach(sid => { owner[String(sid)] = t; }));
   const tname = (t) => (((data.teams || {})[t]) || {}).name || 'a team in your league';
@@ -46898,39 +46937,59 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
   for (const x of rules) {
     const { row, r, dp } = x;
     if (r.scope === 'game' ? !doGame : !doSeason) continue;
-    const told = (row.told && row.told.y === year) ? row.told : { y: year, s: {}, g: {} };
-    told.s = told.s || {}; told.g = told.g || {};
-    const quiet = !told.seeded;
+    const told = (row.told && row.told.y === year) ? row.told : { y: year, s: {}, g: {}, n: {} };
+    told.s = told.s || {}; told.g = told.g || {}; told.n = told.n || {};
     let changed = !row.told || row.told.y !== year;
+    let n = +told.n[wk] || 0;
+    const tell = (a, v) => { if (n < SA_WEEK_CAP) { say(row, r, a, v); n++; } };
+    /* Resting from an earlier week: back to work. */
+    if (told.full && told.full !== wk) { delete told.full; changed = true; }
     if (r.scope === 'game') {
-      const done = told.g[wk] = told.g[wk] || {};
+      if (told.full !== wk) {
+        /* The first look at a game line takes stock of this week. */
+        const quiet = !told.seeded;
+        const done = told.g[wk] = told.g[wk] || {};
+        const fresh = [];
+        Object.keys(by).forEach(sid => {
+          const a = by[sid];
+          if (!a.wk[wk] || done[sid] || !saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id)) return;
+          const v = dpValue(dp, a, { year, mode: 'tot' }, wk);
+          if (!saMeets(r, v)) return;
+          if (!quiet && !saMono(r) && !settled(clubCode(a.t))) return;
+          fresh.push([sid, a, v]);
+        });
+        if (fresh.length) changed = true;
+        if (quiet && fresh.length > SA_SEED_MAX) told.full = wk;
+        else fresh.forEach(x => { done[x[0]] = 1; if (!quiet) tell(x[1], x[2]); });
+        if (quiet) { told.seeded = true; changed = true; }
+        if (n >= SA_WEEK_CAP) { told.full = wk; changed = true; }
+      }
+      /* Only this week is kept, and nothing at all for a line at rest. */
+      Object.keys(told.g).forEach(k => { if (+k !== wk || told.full === wk) { delete told.g[k]; changed = true; } });
+    } else if (told.full !== wk) {
+      /* A season line is news when this week's game takes a player over it: he
+         was not there before the game and is after it. Once a season each, and
+         only those told are remembered. */
+      const mode = r.scope === 'avg' ? 'avg' : 'tot', min = Math.max(1, +r.min || 1);
       Object.keys(by).forEach(sid => {
+        if (n >= SA_WEEK_CAP) return;
         const a = by[sid];
-        if (!a.wk[wk] || done[sid] || !saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id)) return;
-        const v = dpValue(dp, a, { year, mode: 'tot' }, wk);
+        if (told.s[sid] || !a.wk[wk] || readyS.indexOf(clubCode(a.t)) < 0) return;
+        if (!saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id) || a.gp < min) return;
+        const v = dpValue(dp, a, { year, mode }, null);
         if (!saMeets(r, v)) return;
-        if (!quiet && !saMono(r) && !settled(clubCode(a.t))) return;
-        done[sid] = 1; changed = true;
-        if (!quiet) say(row, r, a, v);
+        const b = before[sid];
+        if (b && b.gp >= min && saMeets(r, dpValue(dp, b, { year, mode }, null))) return;
+        told.s[sid] = wk; changed = true;
+        tell(a, v);
       });
-      Object.keys(told.g).forEach(k => { if (+k < wk - 2) { delete told.g[k]; changed = true; } });
-    } else {
-      Object.keys(by).forEach(sid => {
-        const a = by[sid];
-        if (told.s[sid] || !saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id) || a.gp < Math.max(1, +r.min || 1)) return;
-        /* After the first look, only a man whose game has just been settled can have moved. */
-        if (!quiet && readyS.indexOf(clubCode(a.t)) < 0) return;
-        const v = dpValue(dp, a, { year, mode: r.scope === 'avg' ? 'avg' : 'tot' }, null);
-        if (!saMeets(r, v)) return;
-        told.s[sid] = 1; changed = true;
-        if (!quiet) say(row, r, a, v);
-      });
+      if (n >= SA_WEEK_CAP) { told.full = wk; changed = true; }
     }
-    if (quiet) { told.seeded = true; changed = true; }
+    if (n !== (+told.n[wk] || 0)) { told.n[wk] = n; changed = true; }
+    Object.keys(told.n).forEach(k => { if (+k !== wk) { delete told.n[k]; changed = true; } });
     if (changed) { try { await dbPatch('fo_stat_alerts', 'id=eq.' + q(row.id), { told }); } catch (e) {} }
   }
-  if (doGame) readyG.forEach(c => { fin[c].g = 1; });
-  if (doSeason) readyS.forEach(c => { fin[c].s = 1; });
+  markDone(doGame || wantGame, doSeason || wantSeason);
   return true;
 }
 
@@ -47323,7 +47382,7 @@ end $$;
 
 -- A packed (gzipped) copy of the league, beside the full one. The league is
 -- still saved in full exactly as before; this is what phones download — about
--- a seventh of the size. Members of the league only.
+-- a fifth of the size. Members of the league only.
 create table if not exists public.fo_league_z (
   league_id  text primary key references public.leagues(id) on delete cascade,
   rev        bigint not null,
@@ -47480,6 +47539,18 @@ select cron.schedule('fo-push-watch', '* * * * *', $job$
     body    := jsonb_build_object('mode', 'watch', 'secret', c.watch_secret),
     timeout_milliseconds := 55000)
   from public.fo_push_config c;
+$job$);
+
+-- The clocks' run log (cron.job_run_details) keeps a row for every run — about
+-- fifteen hundred a day — for ever, and it grew to be most of the database. It
+-- is only "job ran, succeeded" lines; a week of them is kept, trimmed every
+-- night at 03:17 Central (the clean-up Supabase's own pg_cron guide suggests).
+do $$
+begin
+  perform cron.unschedule('fo-cron-log-trim') where exists (select 1 from cron.job where jobname = 'fo-cron-log-trim');
+end $$;
+select cron.schedule('fo-cron-log-trim', '17 9 * * *', $job$
+  delete from cron.job_run_details where end_time < now() - interval '7 days';
 $job$);
 
 select cron.schedule('fo-push-injuries', '*/30 * * * *', $job$
