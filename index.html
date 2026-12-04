@@ -1906,6 +1906,12 @@ button.lu2who{cursor:pointer}
   .sacard{flex-wrap:wrap}
   .saact{flex-direction:row;width:100%;justify-content:flex-end}
 }
+/* ── find a player: sorting by more than one column ── */
+.fssortbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fssort{display:inline-flex;align-items:center;gap:4px}
+.fssortx{padding-left:7px;padding-right:7px;min-width:30px}
+.fssortadd{width:auto;max-width:190px;min-height:32px;font-size:13px}
+th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 </style>
 </head>
 <body>
@@ -1928,7 +1934,7 @@ button.lu2who{cursor:pointer}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-04d · Check everything: ticks stay beside their lines on a phone';
+const APP_BUILD = '2026-12-04e · Find a player: sort by more than one column';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -28736,6 +28742,8 @@ function fsState(){
   if(!f.min) f.min = 1;
   if(!f.show) f.show = 50;
   if(!f.sort) f.sort = {key:'pts', dir:-1};
+  /* Further columns that break ties, in order, after f.sort. */
+  if(!Array.isArray(f.then)) f.then = [];
   if(!f.wkm) f.wkm = dpPrefs().wkm || 'pts';
   const n = lstatWeeks(f.year);
   if(!f.week || f.week > n) f.week = Math.max(1, n);
@@ -28792,11 +28800,11 @@ function fsColMeaning(label, f){
   if(wk) return 'Fantasy points in week '+wk[1]+'. A dash means he did not play.';
   return '';
 }
-ACT.fsColInfo = (d)=>{
+ACT.fsColInfo = (d, el, e)=>{
   /* With a mouse the name of a heading sorts like the rest of it; the meaning
      is in the hover. On a phone it opens the meaning, with a way to sort. */
   const touch = window.matchMedia && matchMedia('(hover: none)').matches;
-  if(!touch) return ACT.fsSort(d);
+  if(!touch) return ACT.fsSort(d, el, e);
   const f = fsState();
   const col = (fsBuild(f).cols || []).find(c=> c.k === d.k);
   const what = (col && col.help) || fsColMeaning(d.l, f);
@@ -28804,6 +28812,7 @@ ACT.fsColInfo = (d)=>{
   modal(d.l, '<p style="margin:0">'+esc(what || 'No note for this one.')+'</p>',
     '<button class="btn ghost" data-a="closeModal">Close</button>'+
     (String(d.k||'').indexOf('dp:') === 0 && !viewAsTeam() ? '<button class="btn" data-a="saNew" data-id="'+esc(String(d.k).slice(3))+'">\uD83D\uDD14 Alert me</button>' : '')+
+    (d.k && !on ? '<button class="btn ghost" data-a="fsColSort" data-k="'+esc(d.k)+'" data-add="1">Then by it</button>' : '')+
     (d.k ? '<button class="btn" data-a="fsColSort" data-k="'+esc(d.k)+'">'+(on ? 'Flip the sort' : 'Sort by it')+'</button>' : ''));
 };
 ACT.fsColSort = (d)=>{ closeModal(true); ACT.fsSort(d); };
@@ -28964,20 +28973,57 @@ function fsDealYear(p, y){
   if(i < 0 || i >= (c.salaries||[]).length) return null;
   return +c.salaries[i] || 0;
 }
+/* Up to three columns at once: the first decides, the next ones break ties. */
+const FS_SORT_MAX = 3;
+/* The order in force: only columns that are on screen, each once. */
+function fsSortLevels(f, cols){
+  const seen = {};
+  const lv = [f.sort].concat(f.then || []).filter(x=> x && x.key && !seen[x.key] &&
+    (x.key === 'name' || cols.some(c=> c.k === x.key)) && (seen[x.key] = 1));
+  return lv.length ? lv : [{key: cols[0] ? cols[0].k : 'name', dir: -1}];
+}
+/* Which way a column starts: names A to Z, and figures where low is good
+   lowest first; everything else highest first. */
+function fsDefDir(k, f){
+  const txt = k === 'name' || k === 'team' || k === 'held';
+  const low = /^dp:/.test(k) && !!(dpFind(k.slice(3), f.year) || {}).low;
+  return txt || low ? 1 : -1;
+}
 function fsSorted(f, rows, cols){
-  const col = cols.find(c=> c.k === f.sort.key) || cols[0];
-  const dir = col === cols.find(c=> c.k === f.sort.key) ? f.sort.dir : -1;
   const name = (a)=> String(a.n||'');
-  if(f.sort.key === 'name') return rows.slice().sort((a,b)=> name(a).localeCompare(name(b)) * f.sort.dir);
+  const empty = (v)=> v == null || v === '' || (typeof v === 'number' && isNaN(v));
+  const L = fsSortLevels(f, cols).map(x=> ({dir: x.dir || -1,
+    get: x.key === 'name' ? name : cols.find(c=> c.k === x.key).get}));
   return rows.slice().sort((a,b)=>{
-    const va = col.get(a), vb = col.get(b);
-    const ea = va == null || va === '' || (typeof va === 'number' && isNaN(va));
-    const eb = vb == null || vb === '' || (typeof vb === 'number' && isNaN(vb));
-    if(ea && eb) return name(a).localeCompare(name(b));
-    if(ea) return 1; if(eb) return -1;
-    const c = (typeof va === 'number' && typeof vb === 'number') ? va - vb : String(va).localeCompare(String(vb));
-    return c * dir || name(a).localeCompare(name(b));
+    for(const l of L){
+      const va = l.get(a), vb = l.get(b), ea = empty(va), eb = empty(vb);
+      /* Nothing to go on for either: the next column decides. */
+      if(ea && eb) continue;
+      if(ea) return 1; if(eb) return -1;
+      const c = (typeof va === 'number' && typeof vb === 'number') ? va - vb : String(va).localeCompare(String(vb));
+      if(c) return c * l.dir;
+    }
+    return name(a).localeCompare(name(b));
   });
+}
+/* The order in force, above the table: each column turns round when tapped,
+   comes out with its cross, and another can be added to break ties. */
+function fsSortBar(f, cols){
+  const lv = fsSortLevels(f, cols);
+  const all = [['name','Player']].concat(cols.map(c=> [c.k, c.label]));
+  const count = {}; all.forEach(x=> count[x[1]] = (count[x[1]]||0) + 1);
+  const seen = {};
+  const nameOf = {}; all.forEach(x=>{ seen[x[1]] = (seen[x[1]]||0) + 1; nameOf[x[0]] = count[x[1]] > 1 ? x[1]+' ('+seen[x[1]]+')' : x[1]; });
+  const chips = lv.map((x, i)=> '<span class="fssort">'+(i ? '<span class="tiny dim">then</span>' : '')+
+    '<button class="btn sm ghost" data-a="fsSortFlip" data-i="'+i+'" title="Turn it round">'+esc(nameOf[x.key] || x.key)+' '+(x.dir > 0 ? '\u25B2' : '\u25BC')+'</button>'+
+    (lv.length > 1 ? '<button class="btn sm ghost fssortx" data-a="fsSortDrop" data-i="'+i+'" title="Stop sorting by this" aria-label="Stop sorting by '+esc(nameOf[x.key] || x.key)+'">\u2715</button>' : '')+
+    '</span>').join('');
+  const used = {}; lv.forEach(x=> used[x.key] = 1);
+  const left = all.filter(x=> !used[x[0]]);
+  const add = lv.length < FS_SORT_MAX && left.length
+    ? '<select class="fssortadd" data-a="fsSortAdd" aria-label="Then sort by"><option value="">+ Then by\u2026</option>'+
+      left.map(x=> '<option value="'+esc(x[0])+'">'+esc(nameOf[x[0]])+'</option>').join('')+'</select>' : '';
+  return '<div class="fssortbar"><span class="tiny dim">Sorted by</span>'+chips+add+'</div>';
 }
 function fsTableHTML(){
   const f = fsState();
@@ -28987,12 +29033,13 @@ function fsTableHTML(){
   const {rows, cols} = fsBuild(f);
   const sorted = fsSorted(f, rows, cols);
   const shown = sorted.slice(0, f.show);
+  const lvAll = fsSortLevels(f, cols);
   const th = (k, label, cls, help)=>{
-    const on = f.sort.key === k;
+    const at = lvAll.findIndex(x=> x.key === k), on = at >= 0;
     const what = help || fsColMeaning(label, f);
     return '<th class="sortable'+(cls?' '+cls:'')+(on?' sorted':'')+'" data-a="fsSort" data-k="'+esc(k)+'"'+(what ? ' title="'+esc(what)+'"' : '')+'>'+
       (what ? '<span class="thinfo" data-a="fsColInfo" data-k="'+esc(k)+'" data-l="'+esc(label)+'">'+esc(label)+'</span>' : esc(label))+
-      '<i class="sarr">'+(on ? (f.sort.dir > 0 ? '▲' : '▼') : '')+'</i></th>';
+      '<i class="sarr">'+(on ? (lvAll[at].dir > 0 ? '▲' : '▼')+(lvAll.length > 1 ? '<sup>'+(at+1)+'</sup>' : '') : '')+'</i></th>';
   };
   const opt = (list, v)=> list.map(([k, l])=> '<option value="'+esc(String(k))+'"'+(String(k)===String(v)?' selected':'')+'>'+esc(l)+'</option>').join('');
   const years = []; for(let y = +S.league.season; y >= LSTAT_FIRST; y--) years.push([y, String(y)]);
@@ -29034,6 +29081,7 @@ function fsTableHTML(){
           data-oninput="findType" placeholder="e.g. Amon-Ra, or DET, or WR" autocomplete="off"></label>
       ${fsAdvBar(f)}
       ${status}${projNote}
+      ${shown.length ? fsSortBar(f, cols) : ''}
     </div>
     ${shown.length ? `<div class="pb tight scrollx fstable freeze2" data-nolist="1"><table>
       <thead><tr><th class="right fsnum" title="${esc(fsColMeaning('#'))}">#</th>${th('name', 'Player')}${cols.map(c=> th(c.k, c.label, c.txt ? '' : 'right', c.help)).join('')}</tr></thead>
@@ -29054,7 +29102,7 @@ function fsTableHTML(){
           : n ? 'No games on record for '+f.year+(f.mode==='one' ? ', week '+f.week : '')+' yet.'
           : 'That season has not started.')+'</div></div>'}
     <div class="pb" style="padding-bottom:0"><button class="btn sm ghost" data-a="fsGlossary">What each column means</button></div>
-    <div class="pb"><div class="hint">Tap any heading to sort by it — tap again to turn it round. Hover over a heading for what it means; on a phone, tap the heading’s name. Tap a name for his
+    <div class="pb"><div class="hint">Tap any heading to sort by it — tap again to turn it round. To break ties with a second or third column, use <b>Then by</b> above the table (on a computer, Shift-click a heading). Hover over a heading for what it means; on a phone, tap the heading’s name. Tap a name for his
       game-by-game and every season he has played. <b>Per game</b> divides each count by the games he played;
       <b>Week by week</b> lays out his fantasy points a week at a time — or, with <b>Each week shows</b>, any other figure, Snap % included. <b>Advanced data</b> adds any of the two hundred-odd stats Sleeper keeps for a game, and figures worked out from them, as columns of your own. <b>Red zone</b> is his carries, targets and throws inside the twenty, of his team’s red-zone plays — hover or tap it for the share. Snap % is his share of his team’s
       offensive plays${f.pos==='K' ? ' (a kicker’s are special-teams plays)' : ''}; Sleeper has snap counts from about 2020 on.</div></div>
@@ -29064,18 +29112,42 @@ ACT.fsSet = (d, el)=>{
   const f = fsState();
   const v = el ? el.value : d.v;
   if(d.f === 'year' || d.f === 'week' || d.f === 'min') f[d.f] = +v; else f[d.f] = v;
-  if(d.f === 'wkm'){ dpPrefs().wkm = v; dpPrefsSave(); f.sort = {key: v === 'pts' ? 'pts' : 'wks', dir:-1}; }
+  if(d.f === 'wkm'){ dpPrefs().wkm = v; dpPrefsSave(); f.sort = {key: v === 'pts' ? 'pts' : 'wks', dir:-1}; f.then = []; }
   if(d.f === 'year'){ const n = lstatWeeks(f.year); if(f.week > n) f.week = Math.max(1, n); }
   f.show = 50;
   render();
 };
-ACT.fsSort = (d)=>{
+ACT.fsSort = (d, el, e)=>{
   const f = fsState();
-  const txt = d.k === 'name' || d.k === 'team' || d.k === 'held';
-  const low = /^dp:/.test(d.k) && !!(dpFind(d.k.slice(3), f.year) || {}).low;
-  f.sort = f.sort.key === d.k ? {key:d.k, dir:-f.sort.dir} : {key:d.k, dir: txt || low ? 1 : -1};
+  /* Shift-click, or "Then by it": a column that breaks ties. */
+  const add = d.add === '1' || !!(e && e.shiftKey);
+  if(add && f.sort.key !== d.k){
+    const i = f.then.findIndex(x=> x.key === d.k);
+    if(i >= 0) f.then[i] = {key:d.k, dir:-f.then[i].dir};
+    else { f.then.push({key:d.k, dir:fsDefDir(d.k, f)}); while(f.then.length > FS_SORT_MAX - 1) f.then.shift(); }
+  } else if(f.sort.key === d.k) f.sort = {key:d.k, dir:-f.sort.dir};
+  else { f.sort = {key:d.k, dir:fsDefDir(d.k, f)}; f.then = []; }
   f.show = 50;
   render();
+};
+/* The bar's own: the order as it is in force on screen. */
+function fsSortSet(f, lv){ f.sort = lv[0]; f.then = lv.slice(1); }
+ACT.fsSortFlip = (d)=>{
+  const f = fsState(), lv = fsSortLevels(f, fsBuild(f).cols).map(x=> Object.assign({}, x)), i = +d.i;
+  if(!lv[i]) return;
+  lv[i].dir = -lv[i].dir; fsSortSet(f, lv); f.show = 50; render();
+};
+ACT.fsSortDrop = (d)=>{
+  const f = fsState(), lv = fsSortLevels(f, fsBuild(f).cols), i = +d.i;
+  if(!lv[i] || lv.length < 2) return;
+  lv.splice(i, 1); fsSortSet(f, lv); f.show = 50; render();
+};
+ACT.fsSortAdd = (d, el)=>{
+  const f = fsState(), k = el ? el.value : '';
+  if(!k) return;
+  const lv = fsSortLevels(f, fsBuild(f).cols);
+  if(lv.some(x=> x.key === k) || lv.length >= FS_SORT_MAX){ render(); return; }
+  lv.push({key:k, dir:fsDefDir(k, f)}); fsSortSet(f, lv); f.show = 50; render();
 };
 ACT.fsMore = ()=>{ const f = fsState(); f.show += 50; render(); };
 ACT.fsReload = ()=>{ const f = fsState(); const L = LSTAT[f.year]; if(L){ L.errAt = 0; L.err = null; } lstatLoad(f.year, false); render(); };
@@ -29758,7 +29830,7 @@ ACT.fsAdvUsual = ()=>{ const pr = dpPrefs(); pr.usual = pr.usual === false; dpPr
 ACT.fsSnapGames = ()=>{
   const f = fsState(), pr = dpPrefs();
   f.mode = 'wk'; f.wkm = 'x_snap_pct'; pr.wkm = 'x_snap_pct'; dpPrefsSave();
-  f.sort = {key:'wks', dir:-1}; f.show = 50;
+  f.sort = {key:'wks', dir:-1}; f.then = []; f.show = 50;
   render();
 };
 VIEWS.find = function(){
