@@ -1928,7 +1928,7 @@ button.lu2who{cursor:pointer}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-04c · Data use: packed league copy checked, background tabs wait, alert server trimmed';
+const APP_BUILD = '2026-12-04d · Check everything: ticks stay beside their lines on a phone';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -32149,8 +32149,8 @@ function pushPanel(){
   if(!boss) return top;
 
   const chk = ui.tmp.pushCheck;
-  const tick = (ok, text)=> '<div class="row" style="gap:8px;align-items:baseline"><span class="'+(ok?'good':'bad')+'">'+
-    (ok?'✓':'✗')+'</span><span>'+text+'</span></div>';
+  const tick = (ok, text)=> '<div class="row" style="gap:8px;align-items:baseline;flex-wrap:nowrap"><span class="'+(ok?'good':'bad')+'" style="flex:none">'+
+    (ok?'✓':'✗')+'</span><span style="flex:1;min-width:0">'+text+'</span></div>';
   return top + `
     <details ${Push.key ? '' : 'open'} style="margin-top:6px"><summary style="cursor:pointer" class="tiny muted">
       <span class="flabel" style="display:inline">${Push.key ? 'The alert server is on — setup and checks' : 'Switching the alert server on — once, about five minutes'}</span></summary>
