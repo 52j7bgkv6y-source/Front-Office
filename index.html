@@ -1899,6 +1899,10 @@ button.lu2who{cursor:pointer}
 .satext .sahit{margin:2px 2px 0 0;font-size:12px}
 .saact{display:flex;flex-direction:column;gap:4px}
 .sapreview{margin:10px 0 4px}
+.saline{border:1px solid var(--rule-soft);border-radius:10px;padding:8px 10px 0;margin-bottom:8px}
+.salinehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.salinehead .btn{min-width:32px}
+.saadd{gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 12px}
 .saprevlist{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;font-size:12.5px}
 .sarecent{padding:7px 0;border-bottom:1px solid var(--rule-soft);font-size:13px;overflow-wrap:anywhere}
 .sarecent.new b::before{content:"\25CF ";color:var(--brass)}
@@ -1934,7 +1938,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-04e · Find a player: sort by more than one column';
+const APP_BUILD = '2026-12-06a · Stat alerts on up to four figures at once; Find a player: back to the default order';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -28871,12 +28875,12 @@ function fsBuild(f){
     const n = lstatWeeks(f.year);
     const fT = Object.assign({}, f, {mode:'tot'}), fA = Object.assign({}, f, {mode:'avg'});
     cols.push({k:'wks', label:'Season', help:'His '+wdp.label+' for the season'+(wdp.kind === 'sum' ? ', added up.' : ', over every game he played.'),
-      get:a=> dpValue(wdp, a, fT, null), fmt:(v, a)=> '<b>'+saCell(wdp, v, a, 'season', dpFmt(wdp, v, fT, a))+'</b>'});
+      get:a=> dpValue(wdp, a, fT, null), fmt:(v, a)=> '<b>'+saCell(wdp, v, a, 'season', dpFmt(wdp, v, fT, a), f.year, null)+'</b>'});
     if(wdp.kind === 'sum' || wdp.id === 'x_proj' || wdp.id === 'x_vsproj')
-      cols.push({k:'wka', label:'Avg', help:'His '+wdp.label+' a game.', get:a=> dpValue(wdp, a, fA, null), fmt:(v, a)=> saCell(wdp, v, a, 'avg', dpFmt(wdp, v, fA, a))});
+      cols.push({k:'wka', label:'Avg', help:'His '+wdp.label+' a game.', get:a=> dpValue(wdp, a, fA, null), fmt:(v, a)=> saCell(wdp, v, a, 'avg', dpFmt(wdp, v, fA, a), f.year, null)});
     cols.push({k:'gp', label:'GP', get:a=> a.gp, fmt:v=> fsNum(v)});
     for(let w = 1; w <= n; w++) cols.push({k:'w'+w, label:'W'+w, help:wdp.label+' in week '+w+'. A dash means he did not play, or it was not kept that week.',
-      get:a=> dpValue(wdp, a, fT, w), fmt:(v, a)=> saCell(wdp, v, a, 'game', dpFmt(wdp, v, fT, a))});
+      get:a=> dpValue(wdp, a, fT, w), fmt:(v, a)=> saCell(wdp, v, a, 'game', dpFmt(wdp, v, fT, a), f.year, w)});
   } else if(f.mode === 'wk'){
     const n = lstatWeeks(f.year);
     cols.push({k:'pts', label:'Total', get:a=> a.pts, fmt:v=> '<b>'+fsNum(v, 1)+'</b>'});
@@ -28895,7 +28899,7 @@ function fsBuild(f){
        on a phone it is the first thing beside his name. */
     const pr = dpPrefs();
     if(pr.on) dpPicked(f).forEach(dp=> cols.push({k:'dp:'+dp.id, label:dp.short || dp.label, help:(dp.short ? dp.label+' \u2014 ' : '')+dp.help, dp:true,
-      get:a=> dpValue(dp, a, f, one ? f.week : null), fmt:(v, a)=> saCell(dp, v, a, one ? 'game' : (avg ? 'avg' : 'season'), dpFmt(dp, v, f, a))}));
+      get:a=> dpValue(dp, a, f, one ? f.week : null), fmt:(v, a)=> saCell(dp, v, a, one ? 'game' : (avg ? 'avg' : 'season'), dpFmt(dp, v, f, a), f.year, one ? f.week : null)}));
     const usual = !pr.on || pr.usual !== false;
     if(f.mode === 'tot') cols.push({k:'ppg', label:'Per game', get:a=> a.gp ? a.ppg : null, fmt:v=> fsNum(v, 1)});
     if(!one) cols.push({k:'gp', label:'GP', get:a=> a.none ? null : a.gp, fmt:v=> fsNum(v)});
@@ -28975,12 +28979,19 @@ function fsDealYear(p, y){
 }
 /* Up to three columns at once: the first decides, the next ones break ties. */
 const FS_SORT_MAX = 3;
+/* The way the page starts: most fantasy points first (or, week by week on
+   another figure, the season's total of it). */
+function fsDefaultKey(cols){ return cols.some(c=> c.k === 'pts') ? 'pts' : cols[0] ? cols[0].k : 'name'; }
 /* The order in force: only columns that are on screen, each once. */
 function fsSortLevels(f, cols){
   const seen = {};
   const lv = [f.sort].concat(f.then || []).filter(x=> x && x.key && !seen[x.key] &&
     (x.key === 'name' || cols.some(c=> c.k === x.key)) && (seen[x.key] = 1));
-  return lv.length ? lv : [{key: cols[0] ? cols[0].k : 'name', dir: -1}];
+  return lv.length ? lv : [{key: fsDefaultKey(cols), dir: -1}];
+}
+function fsIsDefault(f, cols){
+  const lv = fsSortLevels(f, cols);
+  return lv.length === 1 && lv[0].key === fsDefaultKey(cols) && lv[0].dir === -1;
 }
 /* Which way a column starts: names A to Z, and figures where low is good
    lowest first; everything else highest first. */
@@ -29014,16 +29025,18 @@ function fsSortBar(f, cols){
   const count = {}; all.forEach(x=> count[x[1]] = (count[x[1]]||0) + 1);
   const seen = {};
   const nameOf = {}; all.forEach(x=>{ seen[x[1]] = (seen[x[1]]||0) + 1; nameOf[x[0]] = count[x[1]] > 1 ? x[1]+' ('+seen[x[1]]+')' : x[1]; });
+  const plain = fsIsDefault(f, cols);
   const chips = lv.map((x, i)=> '<span class="fssort">'+(i ? '<span class="tiny dim">then</span>' : '')+
     '<button class="btn sm ghost" data-a="fsSortFlip" data-i="'+i+'" title="Turn it round">'+esc(nameOf[x.key] || x.key)+' '+(x.dir > 0 ? '\u25B2' : '\u25BC')+'</button>'+
-    (lv.length > 1 ? '<button class="btn sm ghost fssortx" data-a="fsSortDrop" data-i="'+i+'" title="Stop sorting by this" aria-label="Stop sorting by '+esc(nameOf[x.key] || x.key)+'">\u2715</button>' : '')+
+    (!plain ? '<button class="btn sm ghost fssortx" data-a="fsSortDrop" data-i="'+i+'" title="Stop sorting by this" aria-label="Stop sorting by '+esc(nameOf[x.key] || x.key)+'">\u2715</button>' : '')+
     '</span>').join('');
   const used = {}; lv.forEach(x=> used[x.key] = 1);
   const left = all.filter(x=> !used[x[0]]);
   const add = lv.length < FS_SORT_MAX && left.length
     ? '<select class="fssortadd" data-a="fsSortAdd" aria-label="Then sort by"><option value="">+ Then by\u2026</option>'+
       left.map(x=> '<option value="'+esc(x[0])+'">'+esc(nameOf[x[0]])+'</option>').join('')+'</select>' : '';
-  return '<div class="fssortbar"><span class="tiny dim">Sorted by</span>'+chips+add+'</div>';
+  return '<div class="fssortbar"><span class="tiny dim">Sorted by</span>'+chips+(plain ? '<span class="tiny dim">(the default)</span>' : '')+add+
+    (!plain ? '<button class="btn sm ghost" data-a="fsSortClear" title="Back to the way the page starts: most fantasy points first">Default order</button>' : '')+'</div>';
 }
 function fsTableHTML(){
   const f = fsState();
@@ -29102,7 +29115,7 @@ function fsTableHTML(){
           : n ? 'No games on record for '+f.year+(f.mode==='one' ? ', week '+f.week : '')+' yet.'
           : 'That season has not started.')+'</div></div>'}
     <div class="pb" style="padding-bottom:0"><button class="btn sm ghost" data-a="fsGlossary">What each column means</button></div>
-    <div class="pb"><div class="hint">Tap any heading to sort by it — tap again to turn it round. To break ties with a second or third column, use <b>Then by</b> above the table (on a computer, Shift-click a heading). Hover over a heading for what it means; on a phone, tap the heading’s name. Tap a name for his
+    <div class="pb"><div class="hint">Tap any heading to sort by it — tap again to turn it round. To break ties with a second or third column, use <b>Then by</b> above the table (on a computer, Shift-click a heading); <b>Default order</b> puts it back to most points first. Hover over a heading for what it means; on a phone, tap the heading’s name. Tap a name for his
       game-by-game and every season he has played. <b>Per game</b> divides each count by the games he played;
       <b>Week by week</b> lays out his fantasy points a week at a time — or, with <b>Each week shows</b>, any other figure, Snap % included. <b>Advanced data</b> adds any of the two hundred-odd stats Sleeper keeps for a game, and figures worked out from them, as columns of your own. <b>Red zone</b> is his carries, targets and throws inside the twenty, of his team’s red-zone plays — hover or tap it for the share. Snap % is his share of his team’s
       offensive plays${f.pos==='K' ? ' (a kicker’s are special-teams plays)' : ''}; Sleeper has snap counts from about 2020 on.</div></div>
@@ -29138,9 +29151,17 @@ ACT.fsSortFlip = (d)=>{
   lv[i].dir = -lv[i].dir; fsSortSet(f, lv); f.show = 50; render();
 };
 ACT.fsSortDrop = (d)=>{
-  const f = fsState(), lv = fsSortLevels(f, fsBuild(f).cols), i = +d.i;
-  if(!lv[i] || lv.length < 2) return;
+  const f = fsState(), cols = fsBuild(f).cols, lv = fsSortLevels(f, cols), i = +d.i;
+  if(!lv[i]) return;
+  /* The last one out: back to the default order. */
+  if(lv.length < 2) return ACT.fsSortClear();
   lv.splice(i, 1); fsSortSet(f, lv); f.show = 50; render();
+};
+/* Nothing of your own: the order the page starts with. */
+ACT.fsSortClear = ()=>{
+  const f = fsState();
+  f.sort = {key: fsDefaultKey(fsBuild(f).cols), dir: -1}; f.then = [];
+  f.show = 50; render();
 };
 ACT.fsSortAdd = (d, el)=>{
   const f = fsState(), k = el ? el.value : '';
@@ -29155,6 +29176,19 @@ ACT.fsReload = ()=>{ const f = fsState(); const L = LSTAT[f.year]; if(L){ L.errA
    whole, with who holds each man. */
 ACT.fsFilters = ()=>{ ui.tmp.fsOpen = !ui.tmp.fsOpen; render(); };
 /* ---- Stat alerts: the rules, read the same way by the app and the alert server ---- */
+/* An alert can watch up to four figures at once — "10 or more targets and 100
+   or more yards" — and a player has to meet every one of them. Such an alert
+   keeps its figures in lines[], and its own stat is SA_MULTI: a figure no
+   older app or alert server knows, so an older one leaves it alone rather
+   than tell on the first figure only. An alert on one figure is kept exactly
+   as before. */
+const SA_MULTI = '+lines', SA_LINES_MAX = 4;
+function saLines(r){
+  if(r && r.stat === SA_MULTI && Array.isArray(r.lines) && r.lines.length)
+    return r.lines.map(l => ({stat: l.stat, label: l.label, fmt: l.fmt, kind: l.kind, op: l.op, value: l.value,
+      scope: r.scope, pos: r.pos, who: r.who, min: r.min}));
+  return r ? [r] : [];
+}
 function saPosOk(r, pos){
   const p = String(pos || '').toUpperCase(), want = String((r && r.pos) || 'ALL').toUpperCase();
   return want === 'ALL' || (want === 'FLEX' ? ['RB','WR','TE'].indexOf(p) >= 0 : p === want);
@@ -29169,6 +29203,9 @@ function saMeets(r, v){
    moment it reaches the line. Anything else — a rate, a share, a line from
    below — can still move back, so it waits for the game to be over. */
 function saMono(r){ return (r.kind === 'sum' || r.kind === 'max') && r.op !== 'le'; }
+/* Every figure of an alert, with a value for each in the same order. */
+function saMeetsAll(r, vs){ const L = saLines(r); return L.length > 0 && L.every((l, i) => saMeets(l, (vs || [])[i])); }
+function saMonoAll(r){ return saLines(r).every(saMono); }
 /* What the alert server can work out from Sleeper's stats on its own. The rest
    (a player's deal, Sleeper's projections, rank in the league) are read by the
    app while it is open. */
@@ -29190,6 +29227,13 @@ function saFmtText(v, fmt, perGame){
 }
 function saValText(r, v){ return saFmtText(v, r.fmt, r.scope === 'avg' && r.kind === 'sum'); }
 function saLineText(r){ return (r.op === 'le' ? 'at or below ' : 'at or above ') + saValText(r, +r.value); }
+/* "Tgt at or above 8 and Rec yd at or above 100" — or, for one figure, as before. */
+function saLinesText(r){
+  const L = saLines(r);
+  return L.length > 1 ? L.map(l => (l.label || l.stat) + ' ' + saLineText(l)).join(' and ') : saLineText(L[0] || r);
+}
+function saRuleLabel(r){ return saLines(r).map(l => l.label || l.stat).join(' + '); }
+function saValsText(r, vs){ const L = saLines(r); return L.map((l, i) => (L.length > 1 ? (l.label || l.stat) + ' ' : '') + saValText(l, (vs || [])[i])).join(' · '); }
 function saWhenText(r, h){
   if(r.kind === 'info') return '';
   const g = +h.gp || 0, gs = g + ' game' + (g === 1 ? '' : 's');
@@ -29199,8 +29243,14 @@ function saWhenText(r, h){
 }
 /* The words of one alert, wherever it is raised. */
 function saMsg(r, h){
-  return {title: h.name + ': ' + (r.label || r.stat) + ' ' + saValText(r, h.v),
-    body: [saWhenText(r, h), 'your line: ' + saLineText(r), [h.pos, h.club].filter(Boolean).join(', '), h.held]
+  const L = saLines(r), where = [h.pos, h.club].filter(Boolean).join(', ');
+  if(L.length > 1){
+    const vs = h.vs || [h.v];
+    return {title: h.name + ': ' + L.map((l, i) => (l.label || l.stat) + ' ' + saValText(l, vs[i])).join(' · '),
+      body: [saWhenText(r, h), 'your lines: ' + saLinesText(r), where, h.held].filter(Boolean).join(' · ')};
+  }
+  return {title: h.name + ': ' + (r.label || r.stat) + ' ' + saValText(r, h.vs ? h.vs[0] : h.v),
+    body: [saWhenText(r, h), 'your line: ' + saLineText(r), where, h.held]
       .filter(Boolean).join(' · ')};
 }
 /* The same tag from the app and from the server, so an alert that arrives both
@@ -29210,9 +29260,10 @@ function saTag(r, ruleId, sid, week){
 }
 /* ---- Stat alerts --------------------------------------------------------------
    A line of your own on any figure in Advanced data — "a receiver with 10 or more
-   targets in a game", "a back over 20% of his club's targets this season". The
-   players who reach it are highlighted in Find a player, and you are told when
-   one does.
+   targets in a game", "a back over 20% of his club's targets this season" — or
+   on up to four figures at once, all of which he has to meet ("10 or more
+   targets and 100 or more yards"). The players who reach it are highlighted in
+   Find a player, and you are told when one does.
 
    They are yours alone. They live on this device and — once the commissioner
    has run the database setup again — in a table that only your own sign-in can
@@ -29272,6 +29323,22 @@ function saDefaultScope(dp){
   if(sc.indexOf('game') >= 0 && (dp.kind === 'sum' || dp.kind === 'max')) return 'game';
   return sc.indexOf('season') >= 0 ? 'season' : sc[0];
 }
+/* The timeframes every one of an alert's figures can be watched over. */
+function saScopesAll(dps){
+  if(!dps.length || dps.some(d=> !d)) return [];
+  return ['game', 'season', 'avg'].filter(k=> dps.every(d=> saScopes(d).indexOf(k) >= 0));
+}
+function saDefaultScopeAll(dps){
+  const sc = saScopesAll(dps);
+  if(sc.indexOf('game') >= 0 && dps.every(d=> d.kind === 'sum' || d.kind === 'max')) return 'game';
+  return sc.indexOf('season') >= 0 ? 'season' : sc[0];
+}
+/* An alert's figures as this season has them, or null if one is missing. */
+function saDps(r, year){
+  const dps = saLines(r).map(l=> dpFind(l.stat, year));
+  return dps.length && dps.every(Boolean) ? dps : null;
+}
+const saAllInfo = (dps)=> dps.every(d=> d.kind === 'info');
 function saScopeLabel(r){ return r.kind === 'info' ? 'Any time' : (SA_SCOPE[r.scope] || 'Season so far'); }
 function saWhoOk(r, a){
   const tid = a && a.p && a.p.contract && a.p.contract.teamId;
@@ -29297,30 +29364,31 @@ function saInfoRows(){
   return (S.players||[]).filter(p=> p && p.pos && !p.retired).map(p=> ({id:String(p.sleeperId || ('L'+p.id)), n:p.name,
     pos:String(p.pos||'').toUpperCase(), t:p.nfl||'', p, wk:{}, gp:0, tot:{}, pts:null, ppg:null, none:true}));
 }
-function saSeasonMatches(r, dp, year){
+/* dps: the alert's figures, one for each of its lines; a player has to meet all. */
+function saSeasonMatches(r, dps, year){
   const out = [];
-  if(dp.kind === 'info'){
+  if(saAllInfo(dps)){
     saInfoRows().forEach(a=>{
       if(!saPosOk(r, a.pos) || !saWhoOk(r, a)) return;
-      const v = dpValue(dp, a, {year, mode:'tot'}, null);
-      if(saMeets(r, v)) out.push({id:a.id, a, v});
+      const vs = dps.map(dp=> dpValue(dp, a, {year, mode:'tot'}, null));
+      if(saMeetsAll(r, vs)) out.push({id:a.id, a, v:vs[0], vs});
     });
     return out;
   }
   const f = {year, mode: r.scope === 'avg' ? 'avg' : 'tot'};
   (lstatSeason(year) || []).forEach(a=>{
     if(!saPosOk(r, a.pos) || !saWhoOk(r, a) || a.gp < Math.max(1, +r.min || 1)) return;
-    const v = dpValue(dp, a, f, null);
-    if(saMeets(r, v)) out.push({id:String(a.id), a, v});
+    const vs = dps.map(dp=> dpValue(dp, a, f, null));
+    if(saMeetsAll(r, vs)) out.push({id:String(a.id), a, v:vs[0], vs});
   });
   return out;
 }
-function saWeekMatches(r, dp, year, w){
+function saWeekMatches(r, dps, year, w){
   const out = [], f = {year, mode:'tot'};
   (lstatSeason(year) || []).forEach(a=>{
     if(!a.wk[w] || !saPosOk(r, a.pos) || !saWhoOk(r, a)) return;
-    const v = dpValue(dp, a, f, w);
-    if(saMeets(r, v)) out.push({id:String(a.id), a, v, w});
+    const vs = dps.map(dp=> dpValue(dp, a, f, w));
+    if(saMeetsAll(r, vs)) out.push({id:String(a.id), a, v:vs[0], vs, w});
   });
   return out;
 }
@@ -29338,20 +29406,22 @@ function saGameState(a, w){
   const g = club ? gameCardFor({nfl:club}, w) : null;
   return g ? (g.status === 'final' ? 'final' : g.status === 'live' ? 'live' : 'pre') : null;
 }
-function saNowList(r, dp, year){
-  if(r.scope === 'game' && dp.kind !== 'info'){
+function saNowList(r, dps, year){
+  if(r.scope === 'game' && !saAllInfo(dps)){
     const w = saLastWeek(year);
     if(!w) return {list:[], label:'No games yet this season'};
-    return {list: saWeekMatches(r, dp, year, w), label:'In week '+w};
+    return {list: saWeekMatches(r, dps, year, w), label:'In week '+w};
   }
-  return {list: saSeasonMatches(r, dp, year), label: dp.kind === 'info' ? 'Right now' : 'This season so far'};
+  return {list: saSeasonMatches(r, dps, year), label: saAllInfo(dps) ? 'Right now' : 'This season so far'};
 }
+/* Best first, by the first figure. */
+function saSortList(r, list){ const op = (saLines(r)[0] || r).op; return list.sort((x, y)=> op === 'le' ? x.v - y.v : y.v - x.v); }
 /* ---- telling ------------------------------------------------------------------ */
 function saTell(r, h){
   const p = h.a && h.a.p;
   const held = p && p.contract && p.contract.teamId ? 'on '+teamName(p.contract.teamId) : 'free agent';
   const msg = saMsg(r, {name: h.a.n || (p && p.name) || '', pos: h.a.pos, club: h.a.t || (p && p.nfl) || '',
-    v: h.v, week: h.w, gp: h.a.gp, held});
+    v: h.v, vs: h.vs, week: h.w, gp: h.a.gp, held});
   const m = saStore();
   m.hits.unshift({at: Date.now(), rule: r.id, title: msg.title, body: msg.body});
   if(m.hits.length > 40) m.hits.length = 40;
@@ -29368,28 +29438,30 @@ function saEvaluate(){
   const m = saStore(), cur = clamp(+S.live.week || 1, 1, 18);
   const fresh = [];
   rules.forEach(r=>{
-    const dp = dpFind(r.stat, year); if(!dp) return;
-    if(dp.kind !== 'info' && !saDataReady(year)) return;
+    const dps = saDps(r, year); if(!dps) return;
+    const info = saAllInfo(dps);
+    if(!info && !saDataReady(year)) return;
     let T = m.told[r.id];
     if(!T || T.y !== year) T = m.told[r.id] = {y:year, s:{}, g:{}};
     const quiet = !T.seeded;
-    if(r.scope === 'game' && dp.kind !== 'info'){
+    if(r.scope === 'game' && !info){
       [cur - 1, cur].forEach(w=>{
         if(w < 1) return;
         const done = T.g[w] = T.g[w] || {};
-        saWeekMatches(r, dp, year, w).forEach(h=>{
+        saWeekMatches(r, dps, year, w).forEach(h=>{
           if(done[h.id]) return;
-          if(!quiet && !saMono(r) && saGameState(h.a, w) !== 'final') return;
+          if(!quiet && !saMonoAll(r) && saGameState(h.a, w) !== 'final') return;
           done[h.id] = 1;
           if(!quiet) fresh.push({r, h});
         });
       });
       Object.keys(T.g).forEach(k=>{ if(+k < cur - 2) delete T.g[k]; });
     } else {
-      saSeasonMatches(r, dp, year).forEach(h=>{
+      const settles = dps.some(d=> d.kind !== 'info' && d.kind !== 'proj');
+      saSeasonMatches(r, dps, year).forEach(h=>{
         if(T.s[h.id]) return;
         /* A season figure is settled once his game is over. */
-        if(!quiet && dp.kind !== 'info' && dp.kind !== 'proj' && saGameState(h.a, cur) === 'live') return;
+        if(!quiet && settles && saGameState(h.a, cur) === 'live') return;
         T.s[h.id] = 1;
         if(!quiet) fresh.push({r, h});
       });
@@ -29403,9 +29475,13 @@ function saEvaluate(){
 }
 /* ---- with the server: your lines, in a table only you can read ---------------- */
 function saRuleData(r){
-  return {stat:r.stat, label:r.label, fmt:r.fmt || null, kind:r.kind, op:r.op, value:+r.value, scope:r.scope,
+  const o = {stat:r.stat, label:r.label, fmt:r.fmt || null, kind:r.kind, op:r.op, value:+r.value, scope:r.scope,
     pos:r.pos || 'ALL', who:r.who || 'all', min:+r.min || 1, at:r.at || Date.now()};
+  if(r.stat === SA_MULTI) o.lines = (r.lines || []).map(l=> ({stat:l.stat, label:l.label, fmt:l.fmt || null, kind:l.kind, op:l.op, value:+l.value}));
+  return o;
 }
+/* What an alert is, for telling whether it has changed. */
+const saSigOf = (r)=> [r.id, r.on !== false, r.value, r.op, r.scope, r.pos, r.who, r.min, r.stat, JSON.stringify(r.lines || null)];
 const SaSync = {
   state:'', err:null, pulledFor:'', pullAt:0, busy:false,
   ready(){
@@ -29430,12 +29506,12 @@ const SaSync = {
       /* Made here before the table was there, or while offline: sent up now. A
          line deleted on another device is gone here too. */
       const mineOnly = m.rules.filter(r=> !have[r.id] && !r.synced);
-      const before = JSON.stringify(m.rules.map(r=> [r.id, r.on !== false, r.value, r.op, r.scope, r.pos, r.who, r.min, r.stat]));
+      const before = JSON.stringify(m.rules.map(saSigOf));
       m.rules = theirs.concat(mineOnly);
       Object.keys(m.told).forEach(id=>{ if(!m.rules.some(r=> r.id === id)) delete m.told[id]; });
       saSave();
       for(const r of mineOnly) await this.put(r, true);
-      if(JSON.stringify(m.rules.map(r=> [r.id, r.on !== false, r.value, r.op, r.scope, r.pos, r.who, r.min, r.stat])) !== before){
+      if(JSON.stringify(m.rules.map(saSigOf)) !== before){
         try{ saRedraw(); }catch(e){}
         if(route === 'find') render();
       }
@@ -29478,21 +29554,35 @@ function saTick(){
   const sig = (L ? Object.keys(L.weeks).map(w=> w+':'+(L.weeks[w].at||0)).join(',') + (L.busy ? 'b' : '') : '-') + '|' +
     ((S.trend||{}).at||0) + '|' + ((S.meta||{}).depthAt||0) + '|' + (S.rev||'') + '|' + clamp(+S.live.week || 1, 1, 18) + '|' +
     JSON.stringify(((S.live.nfl||{})[+S.live.week||1]||[]).map(g=> g.status)) + '|' +
-    rules.map(r=> r.id+':'+r.value+':'+r.op+':'+r.scope).join(',');
+    rules.map(r=> r.id+':'+r.value+':'+r.op+':'+r.scope+':'+JSON.stringify(r.lines || '')).join(',');
   if(sig === saSig) return;
   saAt = now;
   if(saEvaluate() >= 0) saSig = sig;
 }
 /* ---- in Find a player: a cell that meets one of your lines is lit -------------- */
-function saCell(dp, v, a, scope, html){
+/* year and w: the season of the table, and the week of the cell (a game). */
+function saCell(dp, v, a, scope, html, year, w){
   try{
     if(!dp || viewAsTeam()) return html;
-    const rs = saLive().filter(r=> r.stat === dp.id && (dp.kind === 'info' || r.scope === scope ||
-      (dp.kind !== 'sum' && r.scope !== 'game' && scope !== 'game')));
+    const fits = (l)=> l.stat === dp.id && (dp.kind === 'info' || l.scope === scope ||
+      (dp.kind !== 'sum' && l.scope !== 'game' && scope !== 'game'));
+    const rs = saLive().filter(r=> saLines(r).some(fits));
     if(!rs.length) return html;
-    const hit = rs.find(r=> saMeets(r, v) && saPosOk(r, a && a.pos) && saWhoOk(r, a) &&
-      (scope === 'game' || dp.kind === 'info' || (+((a && a.gp) || 0)) >= Math.max(1, +r.min || 1)));
-    return hit ? '<span class="sahit" title="'+esc('Meets your alert: '+(hit.label || dp.label)+' '+saLineText(hit))+'">'+html+'</span>' : html;
+    const gpOk = (r)=> scope === 'game' || dp.kind === 'info' || (+((a && a.gp) || 0)) >= Math.max(1, +r.min || 1);
+    const hit = rs.find(r=>{
+      if(!saPosOk(r, a && a.pos) || !saWhoOk(r, a) || !gpOk(r)) return false;
+      const L = saLines(r);
+      if(L.length < 2) return saMeets(r, v);
+      /* Several figures: the others worked out the way the alert reads them. */
+      if(r.scope === 'game' && !w) return false;
+      const yr = +year || +S.league.season, f = {year: yr, mode: r.scope === 'avg' ? 'avg' : 'tot'};
+      return saMeetsAll(r, L.map(l=>{
+        if(fits(l)) return v;
+        const d = dpFind(l.stat, yr);
+        return d ? dpValue(d, a, f, r.scope === 'game' ? w : null) : null;
+      }));
+    });
+    return hit ? '<span class="sahit" title="'+esc('Meets your alert: '+(saLines(hit).length > 1 ? saLinesText(hit) : (hit.label || dp.label)+' '+saLineText(hit)))+'">'+html+'</span>' : html;
   }catch(e){ return html; }
 }
 /* ---- the screens ---------------------------------------------------------------- */
@@ -29531,29 +29621,29 @@ function saListHTML(){
   const ready = saDataReady(year);
   if(!ready) try{ lstatWant(year); }catch(e){}
   const cards = rules.map(r=>{
-    const dp = dpFind(r.stat, year);
+    const dps = saDps(r, year), multi = saLines(r).length > 1;
     let now = '';
-    if(!dp) now = '<span class="tiny dim">That figure is not in this season’s feed.</span>';
-    else if(dp.kind !== 'info' && !ready) now = '<span class="tiny dim">Getting this season from Sleeper…</span>';
+    if(!dps) now = '<span class="tiny dim">'+(multi ? 'One of those figures is' : 'That figure is')+' not in this season’s feed.</span>';
+    else if(!saAllInfo(dps) && !ready) now = '<span class="tiny dim">Getting this season from Sleeper…</span>';
     else {
-      const {list, label} = saNowList(r, dp, year);
-      list.sort((x, y)=> r.op === 'le' ? x.v - y.v : y.v - x.v);
+      const {list, label} = saNowList(r, dps, year);
+      saSortList(r, list);
       const open = sa.open === r.id, show = open ? list : list.slice(0, 4);
       now = '<div class="tiny">'+esc(label)+': <b>'+list.length+'</b> meet'+(list.length === 1 ? 's' : '')+' it'+
-        (list.length ? ' — '+show.map(h=> '<span class="sahit">'+esc(h.a.n || '')+' '+esc(saValText(r, h.v))+'</span>').join(' ') +
+        (list.length ? ' — '+show.map(h=> '<span class="sahit">'+esc(h.a.n || '')+' '+esc(saValsText(r, h.vs))+'</span>').join(' ') +
           (list.length > 4 ? ' <button class="btn sm ghost" data-a="saWho" data-id="'+esc(r.id)+'">'+(open ? 'Fewer' : 'All '+list.length)+'</button>' : '') : '')+'</div>';
     }
     return '<div class="sacard'+(r.on === false ? ' off' : '')+'">'+
       '<label class="satog" title="'+(r.on === false ? 'Off — tap to turn it on' : 'On — tap to turn it off')+'"><input type="checkbox" data-a="saTog" data-id="'+esc(r.id)+'"'+(r.on !== false ? ' checked' : '')+'></label>'+
-      '<div class="satext"><b>'+esc(r.label || r.stat)+' '+esc(saLineText(r))+'</b>'+
-        '<div class="tiny dim">'+esc(saDesc(r))+(dp && !saServerCan(dp) ? ' · checked while the app is open' : '')+'</div>'+now+'</div>'+
+      '<div class="satext"><b>'+esc(multi ? saLinesText(r) : (r.label || r.stat)+' '+saLineText(r))+'</b>'+
+        '<div class="tiny dim">'+esc(saDesc(r))+(dps && dps.some(d=> !saServerCan(d)) ? ' · checked while the app is open' : '')+'</div>'+now+'</div>'+
       '<div class="saact"><button class="btn sm ghost" data-a="saEdit" data-id="'+esc(r.id)+'">Edit</button>'+
         '<button class="btn sm ghost" data-a="saDel" data-id="'+esc(r.id)+'" aria-label="Delete this alert">Delete</button></div></div>';
   }).join('');
   const m = saStore();
   const recent = m.hits.slice(0, 12).map(h=> '<div class="sarecent'+(h.at > (m.seenAt||0) ? ' new' : '')+'"><b>'+esc(h.title)+'</b>'+
     '<div class="tiny dim">'+esc(h.body)+' · '+esc(agoWords(h.at))+'</div></div>').join('');
-  return '<div class="hint" style="margin-top:0">Set a line on any figure in Advanced data. Players who reach it are highlighted '+
+  return '<div class="hint" style="margin-top:0">Set a line on any figure in Advanced data — or on up to four at once, all of which he has to meet. Players who reach it are highlighted '+
       'in Find a player, and you are told when one does — once a game, or once a season. <b>Only you</b> can see these or '+
       'get them; they are not part of the league.</div>'+
     saStatusHTML()+
@@ -29568,45 +29658,82 @@ function saStatOptions(cur){
     return ds.length ? '<optgroup label="'+esc(g)+'">'+ds.map(d=> '<option value="'+esc(d.id)+'"'+(d.id === cur ? ' selected' : '')+'>'+esc(d.label)+'</option>').join('')+'</optgroup>' : '';
   }).join('');
 }
+/* The form's figures: the first in f.stat / f.op / f.value, as it always was,
+   and any more in f.more. */
+function saFormLines(){
+  const f = ui.tmp.sa.f;
+  if(!Array.isArray(f.more)) f.more = [];
+  return [{stat:f.stat, op:f.op, value:f.value}].concat(f.more);
+}
+function saFormLine(i){ const f = ui.tmp.sa.f; return i > 0 ? (f.more || [])[i - 1] : f; }
+/* After a figure changes: a timeframe every figure can be watched over. */
+function saFixScope(){
+  const f = ui.tmp.sa.f, year = +S.league.season;
+  const dps = saFormLines().map(l=> dpFind(l.stat, year));
+  if(dps.some(d=> !d)) return;
+  if(saScopesAll(dps).indexOf(f.scope) < 0) f.scope = saDefaultScopeAll(dps);
+}
 function saFormHTML(){
-  const f = ui.tmp.sa.f, year = +S.league.season, dp = dpFind(f.stat, year);
-  const sc = saScopes(dp);
+  const f = ui.tmp.sa.f, year = +S.league.season, L = saFormLines();
+  const dps = L.map(l=> dpFind(l.stat, year)), dp = dps[0];
+  const sc = saScopesAll(dps), multi = L.length > 1;
+  const info = dps.every(d=> d && d.kind === 'info');
   const opt = (list, v)=> list.map(([k, l])=> '<option value="'+esc(k)+'"'+(String(k) === String(v) ? ' selected' : '')+'>'+esc(l)+'</option>').join('');
-  const unit = dp && dp.fmt === 'pct' ? '%' : dp && dp.fmt === 'draft' ? 'pick' : dp && dp.fmt === 'money' ? ((S.settings.cap||{}).symbol || '$') : '';
-  return '<label class="f"><span>Figure</span><select data-oninput="saF" data-f="stat">'+saStatOptions(f.stat)+'</select></label>'+
-    (dp ? '<div class="tiny dim" style="margin:-2px 0 8px">'+esc(dp.help || '')+'</div>' : '')+
+  const lineHTML = (l, i)=>{
+    const d = dps[i], di = i ? ' data-i="'+i+'"' : '';
+    const unit = d && d.fmt === 'pct' ? '%' : d && d.fmt === 'draft' ? 'pick' : d && d.fmt === 'money' ? ((S.settings.cap||{}).symbol || '$') : '';
+    return (multi ? '<div class="saline"><div class="salinehead"><b>Figure '+(i + 1)+'</b>'+
+        '<button class="btn sm ghost" data-a="saLineDrop" data-i="'+i+'" aria-label="Take figure '+(i + 1)+' out">✕</button></div>' : '')+
+      '<label class="f">'+(multi ? '' : '<span>Figure</span>')+'<select data-oninput="saF" data-f="stat"'+di+(multi ? ' aria-label="Figure '+(i + 1)+'"' : '')+'>'+saStatOptions(l.stat)+'</select></label>'+
+      (d ? '<div class="tiny dim" style="margin:-2px 0 8px">'+esc(d.help || '')+'</div>' : '')+
+      '<div class="grid g2">'+
+        '<label class="f"><span>Tell me when a player is</span><select data-oninput="saF" data-f="op"'+di+'>'+opt([['ge','at or above'], ['le','at or below']], l.op)+'</select></label>'+
+        '<label class="f"><span>This line'+(unit ? ' <span class="dim">('+esc(unit)+')</span>' : '')+'</span>'+
+          '<input type="number" inputmode="decimal" step="any" data-oninput="saF" data-f="value"'+di+' value="'+esc(l.value === '' || l.value == null ? '' : String(l.value))+'" placeholder="e.g. '+(d && d.fmt === 'pct' ? '25' : '10')+'"></label>'+
+      '</div>'+(multi ? '</div>' : '');
+  };
+  return L.map(lineHTML).join('')+
+    '<div class="row saadd">'+(L.length < SA_LINES_MAX ? '<button class="btn sm ghost" data-a="saLineAdd">+ Add another figure</button>' : '')+
+      (multi ? '<span class="tiny dim">A player has to meet every one at once'+(L.length >= SA_LINES_MAX ? ' — four is the most one alert can watch' : '')+'.</span>' : '')+'</div>'+
     '<div class="grid g2">'+
-      (dp && dp.kind === 'info' ? '' : '<label class="f"><span>When</span>'+(sc.length > 1
+      (info ? '' : '<label class="f"><span>When</span>'+(sc.length > 1
         ? '<select data-oninput="saF" data-f="scope">'+opt(sc.map(k=> [k, SA_SCOPE[k]]), f.scope)+'</select>'
         : '<input type="text" readonly value="'+esc(SA_SCOPE[sc[0]] || '')+'">')+'</label>')+
-      '<label class="f"><span>Tell me when a player is</span><select data-oninput="saF" data-f="op">'+opt([['ge','at or above'], ['le','at or below']], f.op)+'</select></label>'+
-      '<label class="f"><span>This line'+(unit ? ' <span class="dim">('+esc(unit)+')</span>' : '')+'</span>'+
-        '<input type="number" inputmode="decimal" step="any" data-oninput="saF" data-f="value" value="'+esc(f.value === '' || f.value == null ? '' : String(f.value))+'" placeholder="e.g. '+(dp && dp.fmt === 'pct' ? '25' : '10')+'"></label>'+
       '<label class="f"><span>Position</span><select data-oninput="saF" data-f="pos">'+opt(SA_POSES, f.pos)+'</select></label>'+
       '<label class="f"><span>Players</span><select data-oninput="saF" data-f="who">'+opt(SA_WHO, f.who)+'</select></label>'+
-      (f.scope !== 'game' && dp && dp.kind !== 'info' ? '<label class="f"><span>Only after at least</span><select data-oninput="saF" data-f="min">'+
+      (f.scope !== 'game' && dp && !info ? '<label class="f"><span>Only after at least</span><select data-oninput="saF" data-f="min">'+
         opt([1,2,3,4,5,6,8].map(n=> [n, n+' game'+(n === 1 ? '' : 's')]), +f.min || 1)+'</select></label>' : '')+
     '</div>'+
     '<div id="saPrev" class="sapreview">'+saPreviewHTML()+'</div>'+
-    (dp && !saServerCan(dp) ? '<div class="hint">This one is worked out by the app, so it is checked while the app is open on one of your devices rather than on a locked phone.</div>' : '');
+    (dps.some(d=> d && !saServerCan(d)) ? '<div class="hint">'+(multi ? 'One of these is' : 'This one is')+' worked out by the app, so it is checked while the app is open on one of your devices rather than on a locked phone.</div>' : '');
 }
 function saFormRule(){
-  const f = ui.tmp.sa.f, year = +S.league.season, dp = dpFind(f.stat, year);
-  return {id: f.id || null, stat: f.stat, label: dp ? dp.label : f.stat, fmt: dp ? (dp.fmt || null) : null, kind: dp ? dp.kind : 'sum',
-    op: f.op === 'le' ? 'le' : 'ge', value: +f.value, scope: dp && dp.kind === 'info' ? 'season' : f.scope,
-    pos: f.pos || 'ALL', who: f.who || 'all', min: Math.max(1, +f.min || 1), on: true};
+  const f = ui.tmp.sa.f, year = +S.league.season;
+  const lines = saFormLines().map(l=>{
+    const dp = dpFind(l.stat, year);
+    return {stat: l.stat, label: dp ? dp.label : l.stat, fmt: dp ? (dp.fmt || null) : null, kind: dp ? dp.kind : 'sum',
+      op: l.op === 'le' ? 'le' : 'ge', value: +l.value};
+  });
+  const info = lines.every(l=> l.kind === 'info');
+  const base = {id: f.id || null, scope: info ? 'season' : f.scope, pos: f.pos || 'ALL', who: f.who || 'all',
+    min: Math.max(1, +f.min || 1), on: true};
+  if(lines.length === 1) return Object.assign(lines[0], base);
+  return Object.assign({stat: SA_MULTI, label: lines.map(l=> l.label).join(' + '), fmt: null, kind: info ? 'info' : 'multi',
+    op: lines[0].op, value: lines[0].value, lines}, base);
 }
 function saPreviewHTML(){
-  const f = ui.tmp.sa.f, year = +S.league.season, dp = dpFind(f.stat, year);
-  if(!dp) return '';
-  if(f.value === '' || f.value == null || !isFinite(+f.value)) return '<span class="tiny dim">Type a number to see who meets it.</span>';
-  if(dp.kind !== 'info' && !saDataReady(year)){ try{ lstatWant(year); }catch(e){} return '<span class="tiny dim">Getting this season from Sleeper…</span>'; }
+  const year = +S.league.season, L = saFormLines();
+  const dps = L.map(l=> dpFind(l.stat, year));
+  if(dps.some(d=> !d)) return '';
+  if(L.some(l=> l.value === '' || l.value == null || !isFinite(+l.value)))
+    return '<span class="tiny dim">Type '+(L.length > 1 ? 'a number for each figure' : 'a number')+' to see who meets it.</span>';
+  if(!saAllInfo(dps) && !saDataReady(year)){ try{ lstatWant(year); }catch(e){} return '<span class="tiny dim">Getting this season from Sleeper…</span>'; }
   const r = saFormRule();
-  const {list, label} = saNowList(r, dp, year);
-  list.sort((x, y)=> r.op === 'le' ? x.v - y.v : y.v - x.v);
+  const {list, label} = saNowList(r, dps, year);
+  saSortList(r, list);
   return '<div class="tiny"><b>'+esc(label)+': '+list.length+' meet'+(list.length === 1 ? 's' : '')+' it.</b> '+
     (list.length ? 'They are taken as read — you are told about the next ones to get there.' : 'You are told when one gets there.')+'</div>'+
-    (list.length ? '<div class="saprevlist">'+list.slice(0, 12).map(h=> '<span class="sahit">'+esc(h.a.n || '')+' '+esc(saValText(r, h.v))+'</span>').join(' ')+
+    (list.length ? '<div class="saprevlist">'+list.slice(0, 12).map(h=> '<span class="sahit">'+esc(h.a.n || '')+' '+esc(saValsText(r, h.vs))+'</span>').join(' ')+
       (list.length > 12 ? ' <span class="tiny dim">+'+(list.length - 12)+' more</span>' : '')+'</div>' : '');
 }
 function saRedraw(){
@@ -29649,14 +29776,17 @@ ACT.saNew = (d)=>{
   const pick = (d && d.id && dpFind(d.id, year)) ? d.id : ((dpPicked({year}) || [])[0] || {}).id || 'rec_tgt';
   const dp = dpFind(pick, year);
   const f = fsState();
-  ui.tmp.sa = {view:'form', f:{stat:pick, scope:saDefaultScope(dp), op: dp && dp.low ? 'le' : 'ge', value:'',
+  ui.tmp.sa = {view:'form', f:{stat:pick, scope:saDefaultScope(dp), op: dp && dp.low ? 'le' : 'ge', value:'', more:[],
     pos: f && f.pos && f.pos !== 'ALL' ? f.pos : 'ALL', who: f && f.who ? f.who : 'all', min: 1}};
   saShow();
 };
 ACT.saEdit = (d)=>{
   if(!saGuard()) return;
   const r = saRules().find(x=> x.id === d.id); if(!r) return;
-  ui.tmp.sa = {view:'form', f:{id:r.id, stat:r.stat, scope:r.scope, op:r.op, value:r.value, pos:r.pos || 'ALL', who:r.who || 'all', min:+r.min || 1}};
+  const L = saLines(r);
+  ui.tmp.sa = {view:'form', f:{id:r.id, stat:L[0].stat, scope:r.scope, op:L[0].op, value:L[0].value, opTouched:true,
+    more: L.slice(1).map(l=> ({stat:l.stat, op:l.op, value:l.value, opTouched:true})),
+    pos:r.pos || 'ALL', who:r.who || 'all', min:+r.min || 1}};
   saRedraw(); if(!$('#modalBox [data-sa]')) saShow();
 };
 ACT.saBack = ()=>{ ui.tmp.sa = {view:'list'}; saRedraw(); };
@@ -29664,29 +29794,56 @@ ACT.saWho = (d)=>{ const s = ui.tmp.sa || {}; s.open = s.open === d.id ? null : 
 ACT.saF = (d, el)=>{
   const s = ui.tmp.sa; if(!s || !s.f || !el) return;
   const k = d.f;
-  if(k === 'value') s.f.value = el.value === '' ? '' : +el.value;
+  /* stat, op and value belong to one figure: the first (no data-i) or one of the others. */
+  const l = (k === 'stat' || k === 'op' || k === 'value') ? saFormLine(+d.i || 0) : s.f;
+  if(!l) return;
+  if(k === 'value') l.value = el.value === '' ? '' : +el.value;
   else if(k === 'min') s.f.min = +el.value || 1;
-  else s.f[k] = el.value;
+  else l[k] = el.value;
   if(k === 'stat'){
-    const dp = dpFind(el.value, +S.league.season), sc = saScopes(dp);
-    if(sc.indexOf(s.f.scope) < 0) s.f.scope = saDefaultScope(dp);
-    if(!s.f.opTouched) s.f.op = dp && dp.low ? 'le' : 'ge';
+    const dp = dpFind(el.value, +S.league.season);
+    if(!l.opTouched) l.op = dp && dp.low ? 'le' : 'ge';
+    saFixScope();
     return saRedraw();
   }
-  if(k === 'op') s.f.opTouched = true;
+  if(k === 'op') l.opTouched = true;
   if(k === 'scope') return saRedraw();
   const pv = document.getElementById('saPrev'); if(pv) pv.innerHTML = saPreviewHTML();
+};
+/* Another figure the player has to meet as well, up to four. */
+ACT.saLineAdd = ()=>{
+  const s = ui.tmp.sa; if(!s || !s.f) return;
+  const L = saFormLines();
+  if(L.length >= SA_LINES_MAX) return toast('Four is the most one alert can watch','warn');
+  const year = +S.league.season, used = {}; L.forEach(l=> used[l.stat] = 1);
+  const pick = ((dpPicked({year}) || []).find(d=> !used[d.id]) || dpCatalog(year).find(d=> !used[d.id] && saServerCan(d)) || {}).id || 'rec_yd';
+  const dp = dpFind(pick, year);
+  s.f.more.push({stat:pick, op: dp && dp.low ? 'le' : 'ge', value:''});
+  saFixScope();
+  saRedraw();
+};
+ACT.saLineDrop = (d)=>{
+  const s = ui.tmp.sa; if(!s || !s.f) return;
+  const i = +d.i || 0, L = saFormLines();
+  if(L.length < 2 || !L[i]) return;
+  if(i === 0){ const n = s.f.more.shift(); s.f.stat = n.stat; s.f.op = n.op; s.f.value = n.value; s.f.opTouched = n.opTouched; }
+  else s.f.more.splice(i - 1, 1);
+  saFixScope();
+  saRedraw();
 };
 ACT.saSaveForm = ()=>{
   if(!saGuard()) return;
   const s = ui.tmp.sa; if(!s || !s.f) return;
-  const year = +S.league.season, dp = dpFind(s.f.stat, year);
-  if(!dp) return toast('Pick a figure','bad');
-  if(s.f.value === '' || s.f.value == null || !isFinite(+s.f.value)) return toast('Type the number for your line','bad');
+  const year = +S.league.season, L = saFormLines();
+  if(L.some(l=> !dpFind(l.stat, year))) return toast('Pick a figure','bad');
+  if(L.some(l=> l.value === '' || l.value == null || !isFinite(+l.value))) return toast(L.length > 1 ? 'Type the number for each line' : 'Type the number for your line','bad');
   const m = saStore();
   const r = saFormRule();
   const old = r.id ? m.rules.find(x=> x.id === r.id) : null;
-  if(old){ Object.assign(old, r, {on:true, synced:false, at: old.at || Date.now()}); delete m.told[old.id]; }
+  if(old){
+    Object.assign(old, r, {on:true, synced:false, at: old.at || Date.now()}); delete m.told[old.id];
+    if(old.stat !== SA_MULTI) delete old.lines;
+  }
   else {
     if(m.rules.length >= SA_MAX) return toast('That is the most alerts one person can keep','warn');
     r.id = 'sa_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -46037,7 +46194,7 @@ init();
 /* Which version of this function is running. It changes whenever the function
    does, and the app's "Check everything" compares it with the one it carries,
    so a stale copy in Supabase shows up as out of date. */
-const FO_FN_BUILD = '2026-12-04c';
+const FO_FN_BUILD = '2026-12-06a';
 
 /* ------------------------------------------------------------------ setup */
 const env = (k) => {
@@ -46829,6 +46986,19 @@ function dpValue(dp, a, f, w){
 function dpProjValue(){ return null; }
 function dpRank(){ return null; }
 /* ---- Stat alerts: the rules, read the same way by the app and the alert server ---- */
+/* An alert can watch up to four figures at once — "10 or more targets and 100
+   or more yards" — and a player has to meet every one of them. Such an alert
+   keeps its figures in lines[], and its own stat is SA_MULTI: a figure no
+   older app or alert server knows, so an older one leaves it alone rather
+   than tell on the first figure only. An alert on one figure is kept exactly
+   as before. */
+const SA_MULTI = '+lines', SA_LINES_MAX = 4;
+function saLines(r){
+  if(r && r.stat === SA_MULTI && Array.isArray(r.lines) && r.lines.length)
+    return r.lines.map(l => ({stat: l.stat, label: l.label, fmt: l.fmt, kind: l.kind, op: l.op, value: l.value,
+      scope: r.scope, pos: r.pos, who: r.who, min: r.min}));
+  return r ? [r] : [];
+}
 function saPosOk(r, pos){
   const p = String(pos || '').toUpperCase(), want = String((r && r.pos) || 'ALL').toUpperCase();
   return want === 'ALL' || (want === 'FLEX' ? ['RB','WR','TE'].indexOf(p) >= 0 : p === want);
@@ -46843,6 +47013,9 @@ function saMeets(r, v){
    moment it reaches the line. Anything else — a rate, a share, a line from
    below — can still move back, so it waits for the game to be over. */
 function saMono(r){ return (r.kind === 'sum' || r.kind === 'max') && r.op !== 'le'; }
+/* Every figure of an alert, with a value for each in the same order. */
+function saMeetsAll(r, vs){ const L = saLines(r); return L.length > 0 && L.every((l, i) => saMeets(l, (vs || [])[i])); }
+function saMonoAll(r){ return saLines(r).every(saMono); }
 /* What the alert server can work out from Sleeper's stats on its own. The rest
    (a player's deal, Sleeper's projections, rank in the league) are read by the
    app while it is open. */
@@ -46864,6 +47037,13 @@ function saFmtText(v, fmt, perGame){
 }
 function saValText(r, v){ return saFmtText(v, r.fmt, r.scope === 'avg' && r.kind === 'sum'); }
 function saLineText(r){ return (r.op === 'le' ? 'at or below ' : 'at or above ') + saValText(r, +r.value); }
+/* "Tgt at or above 8 and Rec yd at or above 100" — or, for one figure, as before. */
+function saLinesText(r){
+  const L = saLines(r);
+  return L.length > 1 ? L.map(l => (l.label || l.stat) + ' ' + saLineText(l)).join(' and ') : saLineText(L[0] || r);
+}
+function saRuleLabel(r){ return saLines(r).map(l => l.label || l.stat).join(' + '); }
+function saValsText(r, vs){ const L = saLines(r); return L.map((l, i) => (L.length > 1 ? (l.label || l.stat) + ' ' : '') + saValText(l, (vs || [])[i])).join(' · '); }
 function saWhenText(r, h){
   if(r.kind === 'info') return '';
   const g = +h.gp || 0, gs = g + ' game' + (g === 1 ? '' : 's');
@@ -46873,8 +47053,14 @@ function saWhenText(r, h){
 }
 /* The words of one alert, wherever it is raised. */
 function saMsg(r, h){
-  return {title: h.name + ': ' + (r.label || r.stat) + ' ' + saValText(r, h.v),
-    body: [saWhenText(r, h), 'your line: ' + saLineText(r), [h.pos, h.club].filter(Boolean).join(', '), h.held]
+  const L = saLines(r), where = [h.pos, h.club].filter(Boolean).join(', ');
+  if(L.length > 1){
+    const vs = h.vs || [h.v];
+    return {title: h.name + ': ' + L.map((l, i) => (l.label || l.stat) + ' ' + saValText(l, vs[i])).join(' · '),
+      body: [saWhenText(r, h), 'your lines: ' + saLinesText(r), where, h.held].filter(Boolean).join(' · ')};
+  }
+  return {title: h.name + ': ' + (r.label || r.stat) + ' ' + saValText(r, h.vs ? h.vs[0] : h.v),
+    body: [saWhenText(r, h), 'your line: ' + saLineText(r), where, h.held]
       .filter(Boolean).join(' · ')};
 }
 /* The same tag from the app and from the server, so an alert that arrives both
@@ -46894,6 +47080,7 @@ function saTag(r, ruleId, sid, week){
        numbers have had ten minutes to settle
      • a season line once his game is over, the first time this season it puts
        him there
+   An alert on several figures is told when a player meets every one of them.
    A line already met when it was set up is taken as read, not announced. Each
    alert goes to the phones of the member who set it, and to nobody else. */
 const SA_URL = 'https://api.sleeper.com/stats/nfl/';
@@ -46984,7 +47171,8 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
   catch (e) { return dirty; }
   const per = {};
   const rules = (rows || []).filter(row => (per[row.user_id] = (per[row.user_id] || 0) + 1) <= SA_PER_MEMBER)
-    .map(row => ({ row, r: row.rule || {}, dp: saDp(row.rule || {}) })).filter(x => x.dp && saServerCan(x.dp));
+    .map(row => ({ row, r: row.rule || {}, dps: saLines(row.rule || {}).map(l => saDp(l)) }))
+    .filter(x => x.dps.length && x.dps.every(d => d && saServerCan(d)));
   const game = rules.filter(x => x.r.scope === 'game'), season = rules.filter(x => x.r.scope !== 'game');
   const doGame = wantGame && game.length > 0, doSeason = wantSeason && season.length > 0;
   if (!doGame && !doSeason) { markDone(wantGame, wantSeason); return true; }
@@ -47001,19 +47189,19 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
   const owner = {};
   Object.keys(data.rost || {}).forEach(t => (data.rost[t] || []).forEach(sid => { owner[String(sid)] = t; }));
   const tname = (t) => (((data.teams || {})[t]) || {}).name || 'a team in your league';
-  const say = (row, r, a, v) => {
+  const say = (row, r, a, vs) => {
     const held = owner[String(a.id)] ? 'on ' + tname(owner[String(a.id)]) : 'free agent';
-    const m = saMsg(r, { name: a.n || '', pos: a.pos, club: a.t, v, week: wk, gp: a.gp, held });
+    const m = saMsg(r, { name: a.n || '', pos: a.pos, club: a.t, v: vs[0], vs, week: wk, gp: a.gp, held });
     out.push({ users: [row.user_id], kind: 'stat', ttl: 43200, tag: saTag(r, row.id, a.id, wk), title: m.title, body: m.body });
   };
   for (const x of rules) {
-    const { row, r, dp } = x;
+    const { row, r, dps } = x;
     if (r.scope === 'game' ? !doGame : !doSeason) continue;
     const told = (row.told && row.told.y === year) ? row.told : { y: year, s: {}, g: {}, n: {} };
     told.s = told.s || {}; told.g = told.g || {}; told.n = told.n || {};
     let changed = !row.told || row.told.y !== year;
     let n = +told.n[wk] || 0;
-    const tell = (a, v) => { if (n < SA_WEEK_CAP) { say(row, r, a, v); n++; } };
+    const tell = (a, vs) => { if (n < SA_WEEK_CAP) { say(row, r, a, vs); n++; } };
     /* Resting from an earlier week: back to work. */
     if (told.full && told.full !== wk) { delete told.full; changed = true; }
     if (r.scope === 'game') {
@@ -47025,10 +47213,10 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
         Object.keys(by).forEach(sid => {
           const a = by[sid];
           if (!a.wk[wk] || done[sid] || !saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id)) return;
-          const v = dpValue(dp, a, { year, mode: 'tot' }, wk);
-          if (!saMeets(r, v)) return;
-          if (!quiet && !saMono(r) && !settled(clubCode(a.t))) return;
-          fresh.push([sid, a, v]);
+          const vs = dps.map(dp => dpValue(dp, a, { year, mode: 'tot' }, wk));
+          if (!saMeetsAll(r, vs)) return;
+          if (!quiet && !saMonoAll(r) && !settled(clubCode(a.t))) return;
+          fresh.push([sid, a, vs]);
         });
         if (fresh.length) changed = true;
         if (quiet && fresh.length > SA_SEED_MAX) told.full = wk;
@@ -47048,12 +47236,12 @@ async function statAlertsRun(cfg, w, data, states, st, out) {
         const a = by[sid];
         if (told.s[sid] || !a.wk[wk] || readyS.indexOf(clubCode(a.t)) < 0) return;
         if (!saPosOk(r, a.pos) || !saWhoSrv(r, sid, owner, row.team_id) || a.gp < min) return;
-        const v = dpValue(dp, a, { year, mode }, null);
-        if (!saMeets(r, v)) return;
+        const vs = dps.map(dp => dpValue(dp, a, { year, mode }, null));
+        if (!saMeetsAll(r, vs)) return;
         const b = before[sid];
-        if (b && b.gp >= min && saMeets(r, dpValue(dp, b, { year, mode }, null))) return;
+        if (b && b.gp >= min && saMeetsAll(r, dps.map(dp => dpValue(dp, b, { year, mode }, null)))) return;
         told.s[sid] = wk; changed = true;
-        tell(a, v);
+        tell(a, vs);
       });
       if (n >= SA_WEEK_CAP) { told.full = wk; changed = true; }
     }
