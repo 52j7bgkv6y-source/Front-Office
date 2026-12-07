@@ -1932,6 +1932,16 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .cfbsigrow .cfbsig{flex:none;margin:0}
 .cfbtable tr.cfbbo td{box-shadow:inset 0 0 0 999px rgba(127,170,120,.10)}
 .cfbhead{gap:8px;align-items:center;flex-wrap:wrap}
+/* ── extensions left ── */
+.xlteam{margin-bottom:12px}
+.xlteam .ph{gap:8px;flex-wrap:wrap}
+.xllist{display:flex;flex-direction:column;gap:0;padding-top:4px;padding-bottom:4px}
+.xlrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--rule-soft)}
+.xlrow:last-child{border-bottom:0}
+.xlwho{flex:1 1 220px;min-width:0}
+.xlwho a{color:inherit;text-decoration:none}
+.xlprice{flex:none;text-align:right}
+.xlwhy{flex:1 1 100%}
 </style>
 </head>
 <body>
@@ -1954,7 +1964,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-07a · Rookie scouting: college stats and the signs of a breakout for every rookie class';
+const APP_BUILD = '2026-12-07d · Extensions left: each owner’s list goes to his inbox before the deadline; the league chat is untouched';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -10219,6 +10229,7 @@ ACT.dmType = (d, el)=>{ ui.tmp.dmDraft = el.value; };
 ACT.dmSend = ()=>{
   const me = actingTeam(), to = ui.tmp.dmWith;
   if(!to) return toast('Nobody to write to','bad');
+  if(to === DM_OFFICE) return toast('The Front Office does not read replies','warn');
   const box = $('#dmText');
   const text = (box && box.value) || ui.tmp.dmDraft || '';
   if(!text.trim()) return;
@@ -10849,6 +10860,7 @@ VIEWS.teams = function(){
       <button class="${sub==='squads'?'on':''}" data-a="sub" data-s="squads">Squads${(S.taxiClaims||[]).filter(c=>c.status==='open'&&(c.fromTeam===tid||c.toTeam===tid)).length?' ·':''}</button>
       <button class="${sub==='values'?'on':''}" data-a="sub" data-s="values">Values & extensions</button>
       <button class="${sub==='offseason'?'on':''}" data-a="sub" data-s="offseason">Coming free</button>
+      <button class="${sub==='extleft'?'on':''}" data-a="sub" data-s="extleft">Extensions left</button>
       <button class="${sub==='dead'?'on':''}" data-a="sub" data-s="dead">Dead cap & adjustments</button>
       <button class="${sub==='fa'?'on':''}" data-a="sub" data-s="fa">Free agents (${fa.length})</button>
       <button class="${sub==='picks'?'on':''}" data-a="sub" data-s="picks">Draft picks</button>
@@ -11318,6 +11330,8 @@ VIEWS.teams = function(){
           <td class="right">${isCommish()?'<button class="btn sm ghost" data-a="unretire" data-id="'+p.id+'">Bring him back</button>':'<span class="pill">retired</span>'}</td></tr>`).join('')}
         </tbody></table></div></div>`:''}`;
     })() : ''}
+
+    ${sub==='extleft' ? extLeftHTML() : ''}
 
     ${sub==='offseason' ? (()=>{
       const yr = +ui.tmp.offYear || (S.league.season+1);
@@ -19487,6 +19501,167 @@ function engInSync(){
   }catch(e){}
   return true;
 }
+/* ---- Extensions left ---------------------------------------------------------------------
+   Everyone on the last year of his deal, team by team: the extensions still to
+   be decided before they close. Each team's list copies as plain text, ready
+   to send to its manager, or goes straight to a phone's share sheet. And the
+   Front Office sends each owner his own list, to his inbox, twice — two weeks
+   before extensions close, and again a week before — so nobody is caught out.
+   Once a man is extended he has more than a year left and drops off. */
+const XL_DAY = 86400000;
+/* His deal ends this season. */
+function extLeftRows(tid){
+  return teamPlayers(tid).filter(p=> !p.retired && p.contract && yearsLeft(p.contract) === 1).map(p=>{
+    let x = null; try{ x = extTodayFor(p); }catch(e){}
+    let barred = '';
+    try{ if(waiverBarsExtension(p)) barred = 'He came in at '+money(+S.settings.waivers.salary || 1)+' off the wire, so he cannot be extended while the tag is on.'; }catch(e){}
+    return {p, price: x && !barred ? x.price : null, now: !!(x && x.now) && !barred, barred: !!barred, why: barred || (x && !x.now ? x.why || '' : '')};
+  }).sort((a,b)=> (a.barred - b.barred) || ((b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price)) || String(a.p.name).localeCompare(String(b.p.name)));
+}
+/* When extensions close: the first kickoff of the deadline week, or — while
+   that week's games are not out yet — worked out from this week's first
+   kickoff, seven days a week on. */
+function extLeftCloseAt(){
+  const W = extDeadlineWeek(); if(!W) return null;
+  const at = extDeadlineAt(); if(at) return {at, est:false};
+  const w = +S.live.week || 1;
+  const k = realCard(w).map(g=> +g.at).filter(Boolean).sort((a,b)=> a - b);
+  return k.length ? {at: k[0] + (W - w) * 7 * XL_DAY, est:true} : null;
+}
+function extLeftWhen(c){
+  const W = extDeadlineWeek();
+  return 'the first kickoff of week '+W+(c ? ', '+(c.est ? 'about ' : '')+whenText(c.at) : '');
+}
+/* Shut for this season? */
+function extLeftShut(){
+  const W = extDeadlineWeek(); if(!W) return false;
+  try{ return !extWindowOpen().ok; }catch(e){ return false; }
+}
+/* One line of a list, as plain text. */
+function extLeftLine(r){
+  return '• '+r.p.name+', '+r.p.pos+(r.p.nfl ? ' '+r.p.nfl : '')+
+    (r.barred ? ' — cannot be extended (off the wire)' : r.price != null ? ' — '+money(r.price)+' a season today' : '');
+}
+/* One team's list as plain text, to send to its manager. */
+function extLeftText(tid){
+  const t = byId(S.teams, tid); if(!t) return '';
+  const rows = extLeftRows(tid), W = extDeadlineWeek(), c = extLeftCloseAt();
+  const head = t.name+' — extensions left'+(W ? (extLeftShut() ? ' (extensions have closed for '+S.league.season+')' : ' before they close at '+extLeftWhen(c)) : '')+':';
+  if(!rows.length) return head+'\nNobody on the last year of a deal.';
+  return head+'\n'+rows.map(extLeftLine).join('\n')+
+    '\n'+rows.length+' player'+(rows.length === 1 ? '' : 's')+' on the last year of '+(rows.length === 1 ? 'his deal' : 'their deals')+'.';
+}
+function extLeftOrder(){
+  const me = actingTeam();
+  return S.teams.slice().sort((a,b)=> (a.id === me ? -1 : 0) - (b.id === me ? -1 : 0));
+}
+/* ---- Teams › Extensions left ---- */
+function extLeftHTML(){
+  const W = extDeadlineWeek(), c = extLeftCloseAt(), me = actingTeam();
+  const shut = extLeftShut();
+  const share = typeof navigator !== 'undefined' && !!navigator.share;
+  const total = S.teams.reduce((a, t)=> a + extLeftRows(t.id).length, 0);
+  const posts = ((S.settings||{}).contracts||{}).extListPost !== false;
+  const blocks = extLeftOrder().map(t=>{
+    const rows = extLeftRows(t.id);
+    return '<div class="panel xlteam" data-xl="'+esc(t.id)+'"><div class="ph"><h3>'+esc(t.name)+(t.id === me ? ' <span class="tiny dim">· yours</span>' : '')+'</h3>'+
+      '<span class="tiny dim">'+rows.length+' left</span><div class="spacer"></div>'+
+      '<button class="btn sm" data-a="xlCopy" data-t="'+esc(t.id)+'">Copy</button>'+
+      (share ? '<button class="btn sm ghost" data-a="xlShare" data-t="'+esc(t.id)+'">Share</button>' : '')+'</div>'+
+      '<div class="pb xllist">'+(rows.length ? rows.map(r=> '<div class="xlrow"><div class="xlwho">'+
+          '<a href="#" data-a="playerCard" data-id="'+esc(r.p.id)+'"><b>'+esc(r.p.name)+'</b></a> '+posTag(r.p.pos)+
+          (r.p.nfl ? ' <span class="tiny dim">'+esc(r.p.nfl)+'</span>' : '')+'</div>'+
+          '<div class="xlprice">'+(r.barred ? '<span class="tiny warn">cannot be extended</span>' : r.price != null ? '<b class="num">'+money(r.price)+'</b> <span class="tiny dim">a season today</span>' : '<span class="tiny dim">no price yet</span>')+'</div>'+
+          (r.why ? '<div class="tiny dim xlwhy">'+esc(r.why)+'</div>' : '')+'</div>').join('')
+        : '<div class="tiny dim">Nobody on the last year of a deal.</div>')+'</div></div>';
+  }).join('');
+  const when = !W ? 'There is no extension deadline, so a man can be extended whenever he qualifies.'
+    : shut ? 'Extensions have closed for '+S.league.season+' — these deals run out when the season does.'
+    : 'Extensions close at '+extLeftWhen(c)+(c ? ' — '+untilText(c.at) : '')+'.';
+  return '<div class="panel" style="margin-bottom:14px" data-xltop><div class="ph"><h3>Extensions left</h3><div class="spacer"></div>'+
+      '<button class="btn sm ghost" data-a="xlCopyAll">Copy all</button></div><div class="pb stack">'+
+      '<p class="muted" style="margin:0">Everyone on the last year of his deal, team by team — '+total+' in all. '+esc(when)+
+        ' Once a man is extended he drops off the list.</p>'+
+      '<div class="hint" style="margin:0">Copy a team’s list and send it to its manager'+(share ? ', or Share it straight to a message' : '')+'. '+
+        (W && posts ? 'The Front Office sends each owner his own list, to his inbox, two weeks before extensions close and again a week before.'
+          : W ? 'Sending each owner his list before the deadline is switched off in Settings › Contracts.' : '')+'</div>'+
+    '</div></div>'+blocks;
+}
+ACT.xlCopy = (d)=>{ const t = extLeftText(d.t); if(t) copyText(t); };
+ACT.xlCopyAll = ()=>{ copyText(extLeftOrder().map(t=> extLeftText(t.id)).filter(Boolean).join('\n\n')); };
+ACT.xlShare = async (d)=>{
+  const text = extLeftText(d.t); if(!text) return;
+  if(navigator.share){
+    try{ await navigator.share({title: teamName(d.t)+' — extensions left', text}); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  copyText(text);
+};
+/* ---- The Front Office, in each owner's inbox ----
+   Two weeks before extensions close, and again a week before, each owner is
+   sent his own list: his players still on the last year of their deals. An
+   owner with nobody on it is sent nothing. Each goes once, from whichever
+   phone is open first (the same message from two phones is one message); one
+   that was missed is not sent late. */
+const DM_OFFICE = '_office';
+function dmName(id){ return id === DM_OFFICE ? 'The Front Office' : teamName(id); }
+function extLeftMsg(tid, k, c, now){
+  const rows = extLeftRows(tid); if(!rows.length) return '';
+  /* The days left where the kickoff is known; otherwise the weeks. */
+  const days = c ? Math.max(1, Math.ceil((c.at - now) / XL_DAY)) : 0;
+  const left = days ? days+' day'+(days === 1 ? '' : 's') : (k === 2 ? 'Two weeks' : 'One week');
+  return left+' until extensions close: '+extLeftWhen(c)+'.\nYour players still on the last year of their deals:\n'+
+    rows.map(extLeftLine).join('\n')+
+    '\nOnce a man is extended he comes off this list. Every team’s list, with today’s prices, is under Teams › Extensions left.';
+}
+function extLeftRun(at){
+  if(((S.settings||{}).contracts||{}).extListPost === false) return 0;
+  const W = extDeadlineWeek(); if(!W) return 0;
+  if(typeof seasonOver === 'function' && seasonOver()) return 0;
+  const now = at || Date.now(), c = extLeftCloseAt();
+  const E = eng(), season = S.league.season;
+  /* The build before this one put the list in the league chat, under these two
+     keys. Marked as done, so a phone still open on that build never posts it. */
+  let n = 0;
+  ['xl:'+season+':1', 'xl:'+season+':2'].forEach(x=>{ if(!E.posted[x]){ E.posted[x] = now; n = 1; } });
+  let k = 0;
+  if(c){
+    const d = c.at - now;
+    if(d <= 0) return n;
+    k = d <= 7 * XL_DAY ? 1 : d <= 14 * XL_DAY ? 2 : 0;
+  } else {
+    /* No kickoff times to go on: by the week instead. */
+    const ahead = W - (+S.live.week || 1);
+    k = ahead === 1 ? 1 : ahead === 2 ? 2 : 0;
+  }
+  if(!k || extLeftShut()) return n;
+  /* The inbox rounds keep their own record, so a round the old build already
+     put in the chat still reaches every inbox. */
+  const key = 'xlm:'+season+':'+k;
+  if(E.posted[key]) return n;
+  /* In the last week, the two-week one is past: it is not sent late. */
+  if(k === 1 && !E.posted['xlm:'+season+':2']) E.posted['xlm:'+season+':2'] = now;
+  E.posted[key] = now;
+  const to = [];
+  S.teams.forEach(t=>{
+    const text = extLeftMsg(t.id, k, c, now); if(!text) return;
+    const id = 'xl-'+season+'-'+k+'-'+t.id;
+    if(dmStore().some(m=> m && m.id === id)) return;
+    dmStore().unshift({id, from:DM_OFFICE, to:t.id, text:text.slice(0, 4000), at:now, read:false});
+    to.push(t.id);
+  });
+  if(S.dms.length > 2000) S.dms.length = 2000;
+  /* One notice for all of them, as any message would bring — and on to their
+     locked phones, if they want messages there. */
+  if(to.length && !(S.notices||[]).some(n=> n && n.id === key)){
+    S.notices.unshift({id:key, at:now, title:'Message from The Front Office',
+      body:'Your players still on the last year of their deals, before extensions close.', kind:'info', teams:to, read:false, by:null});
+    try{ if(typeof Push === 'object' && !viewAsTeam() && !tradeSimming) Push.relay(S.notices[0]); }catch(e){}
+    if(S.notices.length > 200) S.notices.length = 200;
+  }
+  return 1;
+}
+
 function engTick(){
   if(!S || !Array.isArray(S.teams) || S.teams.length < 2) return 0;
   if(typeof viewAsTeam === 'function' && viewAsTeam()) return 0;
@@ -19496,7 +19671,7 @@ function engTick(){
   engTickAt = now;
   if(!engHistAsked){ engHistAsked = true; try{ histFromCache().then(()=>{}, ()=>{}); }catch(e){} }
   let n = 0;
-  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun].forEach(fn=>{
+  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun].forEach(fn=>{
     try{ n += +fn() || 0; }catch(e){ try{ console.warn('engTick', fn.name, e); }catch(e2){} }
   });
   if(n) save();
@@ -25921,7 +26096,7 @@ function gifPanel(){
 /* Every private conversation, and whichever one is open. */
 function inboxView(me){
   const threads = dmThreads(me);
-  const open = ui.tmp.dmWith && byId(S.teams, ui.tmp.dmWith) ? ui.tmp.dmWith : null;
+  const open = ui.tmp.dmWith && (byId(S.teams, ui.tmp.dmWith) || ui.tmp.dmWith === DM_OFFICE) ? ui.tmp.dmWith : null;
   if(open) dmMarkRead(me, open);
   const un = dmUnread(me);
   return `
@@ -25941,7 +26116,7 @@ function inboxView(me){
           ${threads.length ? threads.map(th=>`
             <div class="dmrow ${open===th.other?'on':''}" data-a="dmOpen" data-id="${th.other}">
               <div class="row" style="gap:8px;align-items:baseline">
-                <b>${esc(teamName(th.other))}</b>
+                <b>${esc(dmName(th.other))}</b>
                 ${th.unread?'<span class="badge">'+th.unread+'</span>':''}
                 <div class="spacer"></div>
                 <span class="tiny dim">${dstr(th.last)}</span>
@@ -25955,26 +26130,26 @@ function inboxView(me){
       <div class="panel dmthread">${open ? `
         <div class="ph">
           <button class="btn sm ghost dmback" data-a="dmClose" title="Back to conversations">‹ All</button>
-          <h3>${esc(teamName(open))}</h3><div class="spacer"></div>
-          <button class="btn sm ghost" data-a="go" data-r="teams" data-t="${open}">Their roster</button></div>
+          <h3>${esc(dmName(open))}</h3><div class="spacer"></div>
+          ${open === DM_OFFICE ? '' : '<button class="btn sm ghost" data-a="go" data-r="teams" data-t="'+open+'">Their roster</button>'}</div>
         <div class="pb tight dmscroll" id="dmScroll" style="max-height:52vh;overflow:auto">
           ${dmWith(me, open).map(mm=>`
             <div class="chatrow ${mm.from===me?'me':''}">
               <div class="chatbub">
-                <div class="chathead"><b>${esc(teamName(mm.from))}</b>
+                <div class="chathead"><b>${esc(dmName(mm.from))}</b>
                   <span class="dim tiny">${dstr(mm.at)}</span></div>
                 <div class="chattext">${esc(mm.text)}</div>
               </div></div>`).join('')
             || '<div class="hint">No messages yet. Say something.</div>'}
         </div>
-        <div class="pb dmcompose">
+        ${open === DM_OFFICE ? '<div class="pb"><div class="hint" style="margin:0">Sent by the app for the league. There is nobody here to reply to.</div></div>' : `<div class="pb dmcompose">
           <div class="row" style="gap:6px">
             <input type="text" id="dmText" data-k="dmtext" placeholder="Write to ${esc(teamName(open))}…"
               style="flex:1" data-oninput="dmType" enterkeyhint="send"
               autocomplete="off" autocapitalize="sentences" value="${esc(ui.tmp.dmDraft||'')}">
             <button class="btn pri" data-a="dmSend">Send</button>
           </div>
-        </div>`
+        </div>`}`
         : '<div class="pb"><div class="empty-state"><h3>No conversation open</h3>'+
           '<p>Choose one from the list.</p></div></div>'}
       </div>
@@ -41189,6 +41364,8 @@ VIEWS.settings = function(){
                   ? (at? 'That is '+dstr(at)+'.' : 'It is week '+(+S.live.week||1)+', so the window is open.')
                   : '<b class="bad">'+esc(g2.why)+'</b>');
             })()}</div>
+            ${extDeadlineWeek() ? `<label class="check" style="grid-column:1/-1"><input type="checkbox" data-set="settings.contracts.extListPost" ${ct.extListPost !== false ? 'checked' : ''}>
+              <span>Send each owner his extensions still left, to his inbox <span class="dim">— two weeks before they close, and again a week before</span></span></label>` : ''}
             <label class="f"><span>No extensions while games are on, from week
               <span class="dim">— Thursday's first kickoff until the last game is final; 1 for every week</span></span>
               <input type="number" min="1" max="18" data-set="settings.contracts.extFreezeFrom" value="${extFreezeFrom()}"></label>
