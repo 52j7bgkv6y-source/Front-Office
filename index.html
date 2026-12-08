@@ -2026,7 +2026,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08f · Extensions: years are extra years past the deal, one to start, with buttons and arrow keys (Jalen Coker: $19 for 2027 and 2028)';
+const APP_BUILD = '2026-12-08j · Signing week: runs a week from the last pick, then on to the next midnight (Central)';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -3927,6 +3927,50 @@ function bigsbyBack(){
   clearCapCache(); save();
   return 1;
 }
+/* ---- Two extensions that only re-priced a year, put right (2026-12-08g) ------
+   Signed on 15 Oct 2026 under the old rule, each took over 2027 and added no
+   season: Courtland Sutton ($17 to $8) and the Bills D/ST ($1 to $2). An
+   extension now always reaches a season further than the deal did, so each is
+   made what it would be if it were signed today: the same price for 2027 and
+   for 2028. Once, on the commissioner's own copy and nowhere else, and only
+   while each deal still reads exactly as it was found — a deal changed since is
+   left alone and named in the flag. */
+const EXT_ONE_FIX = [
+  {pid:'p_fiv9m7v', name:'Courtland Sutton', at:1792093062832, start:2026, was:[17, 8], aav:8},
+  {pid:'p_kre47ks', name:'Bills D/ST',       at:1792093671466, start:2026, was:[1, 2],  aav:2}
+];
+function extOneYearFix(){
+  if(!S || !S.league || S.league.extOneYearFix) return 0;
+  if(!isHomeCopy(S) || !reallyCommish() || viewAsTeam()) return 0;
+  if(+S.league.season !== 2026) return 0;
+  const done = [], left = [];
+  EXT_ONE_FIX.forEach(f=>{
+    const p = byId(S.players, f.pid), c = p && p.contract;
+    const e = c && (c.extensions||[]).find(x=> Math.abs(+x.at - f.at) < 1000);
+    const same = !!(c && c.teamId && e && p.name === f.name && +c.startYear === f.start && Array.isArray(c.salaries) &&
+      +c.years === f.was.length && c.salaries.length === f.was.length &&
+      f.was.every((v, i)=> Math.abs((+c.salaries[i]||0) - v) < 0.011));
+    if(!same){ left.push(f.name); return; }
+    c.salaries = c.salaries.concat([f.aav]);
+    c.years = c.salaries.length;
+    c.total = fixInc(sum(c.salaries));
+    e.years = (+e.years||1) + 1;
+    e.extra = 1;
+    e.putRight = {at:Date.now(), was:f.was.slice(), why:'it only re-priced 2027'};
+    done.push({p, c, f});
+  });
+  S.league.extOneYearFix = '2026-12-08' + (left.length ? ' — left alone, changed since: '+left.join(', ') : '');
+  done.forEach(({p, c, f})=>{
+    logIt(teamName(c.teamId)+': '+p.name+'’s extension put right — signed on 15 Oct, it only re-priced 2027. '+
+      'An extension now always adds a season, so it runs through 2028: '+money(f.aav)+' in 2027 and '+money(f.aav)+' in 2028',
+      {type:'contract', teams:[c.teamId], players:[p.id], id:'extonefix:'+p.id});
+    notify('Extension put right', p.name+'’s extension now runs through 2028: '+money(f.aav)+' in 2027 and '+money(f.aav)+' in 2028. '+
+      'Signed on 15 Oct, it had only re-priced 2027, and an extension now always adds a season.', 'info', [c.teamId]);
+  });
+  clearCapCache(); save();
+  if(done.length) toast(done.map(x=> x.p.name).join(' and ')+' put right through 2028 — see Transactions', 'good', 7000);
+  return done.length;
+}
 function keptDealsBack(){
   if(!S || !S.league || S.league.keptDealsBack) return 0;
   if(!isHomeCopy(S) || !reallyCommish()) return 0;
@@ -5103,15 +5147,80 @@ function powerOn(k){
 /* ---- The rookie window -----------------------------------------------------
    A player taken in the rookie draft — or picked up within a week of it ending —
    can only be held on short deals for three seasons. Inside that window the
-   whole contract, extensions and all, cannot run past three years. Reaching the
-   free agency draft ends the restriction entirely. */
+   whole contract, extensions and all, cannot run past three years. Being signed
+   out of free agency — the free agency draft, the week after it, or off the
+   waiver wire — ends the restriction entirely (ticked on its own, 2026-12-08h). */
 function rookieRules(){ return S.settings.rookie || {}; }
 function rookieWindowOn(){ return rookieRules().windowOn !== false; }
-/* When the rookie draft finished, as a date. */
+/* When this season's rookie draft finished: the date in Settings, or, until it
+   is there, the moment a phone saw the last pick made on Sleeper (2026-12-08i).
+   Written in from Sleeper, the date carries the exact time of the last pick,
+   which is used while the date still says that day. A date left from an
+   earlier season is not this season's. */
 function rookieDraftEnd(){
-  const d = rookieRules().draftEnd;
-  const t = d ? Date.parse(d) : NaN;
-  return isNaN(t) ? null : t;
+  const r = rookieRules(), d = String(r.draftEnd || '');
+  const t = d ? ctDayStart(d) : NaN;
+  if(!isNaN(t) && +d.slice(0,4) === +S.league.season){
+    if(+r.draftEndAt && rdDay(+r.draftEndAt) === d.slice(0,10)) return +r.draftEndAt;
+    return t;
+  }
+  const seen = rdSeen();
+  return seen ? +seen : null;
+}
+/* ---- Central time (2026-12-08j) ----------------------------------------------
+   The league keeps Central time. The wall clock in Chicago for a moment, and
+   the moment for a Chicago wall clock — summer time and all. */
+function ctParts(t){
+  const f = ctParts.f || (ctParts.f = new Intl.DateTimeFormat('en-US', {timeZone:'America/Chicago', hourCycle:'h23',
+    year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric', second:'numeric'}));
+  const o = {};
+  f.formatToParts(new Date(t)).forEach(x=>{ if(x.type !== 'literal') o[x.type] = +x.value; });
+  if(o.hour === 24) o.hour = 0;
+  return o;
+}
+function ctAt(y, mo, d, hh, mm){
+  const wall = Date.UTC(y, mo - 1, d, hh || 0, mm || 0);
+  let t = wall + 6*3600000;
+  for(let i = 0; i < 3; i++){
+    const q = ctParts(t);
+    const diff = wall - Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second);
+    if(!diff) break;
+    t += diff;
+  }
+  return t;
+}
+/* The start of a YYYY-MM-DD day in Chicago, or NaN. */
+function ctDayStart(day){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(day || ''));
+  return m ? ctAt(+m[1], +m[2], +m[3], 0, 0) : NaN;
+}
+/* The first midnight in Chicago after a moment. */
+function ctNextMidnight(t){
+  const q = ctParts(t);
+  const n = new Date(Date.UTC(q.year, q.month - 1, q.day) + 86400000);
+  return ctAt(n.getUTCFullYear(), n.getUTCMonth() + 1, n.getUTCDate(), 0, 0);
+}
+/* ---- The week after a draft ends at midnight (2026-12-08j) ---------------------
+   From the moment the draft ended, for the league's number of days, and then on
+   to the first midnight after that: a draft that ends at 9:14 on a Tuesday night
+   leaves the week open until midnight at the end of the next Tuesday. */
+function signWeekShut(end, days){ return end == null || isNaN(end) ? null : ctNextMidnight(end + (days || 7)*86400000); }
+function rookieSignShut(){ return signWeekShut(rookieDraftEnd(), +rookieRules().signWindowDays || 7); }
+function faWindowShut(){ return signWeekShut(faDraftEnd(), faWindowDays()); }
+/* "midnight at the end of Tue, Aug 27" */
+function shutSay(t){
+  if(t == null) return '—';
+  let d = '';
+  try{ d = new Date(t - 60000).toLocaleDateString('en-US', {timeZone:'America/Chicago', weekday:'short', month:'short', day:'numeric'}); }catch(e){ d = dstr(t); }
+  return 'midnight at the end of '+d;
+}
+/* A moment as the day it fell on in Central time, YYYY-MM-DD. */
+const RD_DAY = {};
+function rdDay(ms){
+  if(RD_DAY[ms]) return RD_DAY[ms];
+  let v = '';
+  try{ v = new Date(ms).toLocaleDateString('en-CA', {timeZone:'America/Chicago'}); }catch(e){ v = ''; }
+  return (RD_DAY[ms] = v);
 }
 /* Is this the week after the draft, when anyone signed counts as a rookie and
    comes in at the minimum? */
@@ -5125,7 +5234,7 @@ function rookieDraftEnd(){
    signed is what you have. */
 function faDraftEnd(){
   const r = S.settings.rookie || {};
-  const fa = r.faDraftEnd ? Date.parse(r.faDraftEnd) : null;
+  const fa = r.faDraftEnd ? ctDayStart(r.faDraftEnd) : null;
   const rk = rookieDraftEnd();
   /* Whichever of the two drafts finished later. */
   const both = [fa, rk].filter(v=> v != null && !isNaN(v));
@@ -5137,16 +5246,15 @@ function inFAWindow(at){
   const end = faDraftEnd();
   if(end == null) return true;        /* no drafts recorded — nothing to close */
   const when = at == null ? Date.now() : at;
-  return when <= end + faWindowDays()*86400000;
+  return when < faWindowShut();
 }
 /* A contract that came out of free agency, and whether it may still be changed. */
 function fromFreeAgency(p){ return !!(p && p.contract && p.contract.faSigned); }
 function faLocked(p){ return fromFreeAgency(p) && !inFAWindow(); }
 function inRookieSignWindow(at){
   const end = rookieDraftEnd(); if(end==null) return false;
-  const days = +rookieRules().signWindowDays || 7;
   const when = at==null ? Date.now() : at;
-  return when >= end && when <= end + days*86400000;
+  return when >= end && when < rookieSignShut();
 }
 /* The season he was taken, or picked up in that week. Nothing else counts. */
 function rookieFrom(p){
@@ -5156,6 +5264,31 @@ function rookieFrom(p){
 }
 /* Has he been through the free agency draft? That lifts the restriction. */
 function rookieFreed(p){ return !!(p && p.rookie && p.rookie.hitFA); }
+/* ---- Out of free agency, out of the rookie rule (2026-12-08h) ----------------
+   A rookie signed out of free agency — in the free agency draft, in the week
+   after it, or picked up off the waiver wire at any time — is no longer held by
+   the rookie rule: no short-deal limit and no draft-price floor. This is the
+   "signed out of free agency" tick on his contract, set here on its own; a
+   commissioner can still take it off in Edit contract.
+   The one exception is this season's class in the signing week after the
+   rookie draft: a rookie picked up then is one of the class and stays held.
+   priorOnly: a pull from Sleeper, or a deal the commissioner writes, cannot
+   tell a draft pick from a pickup, so there only an earlier class is ticked. */
+function rookieOutOfFA(p, how, opts){
+  if(!p || !p.rookie || !p.rookie.year || rookieFreed(p)) return false;
+  const o = opts || {};
+  if(+p.rookie.year >= +S.league.season){
+    if(o.priorOnly) return false;
+    if(inRookieSignWindow()) return false;
+  }
+  p.rookie.hitFA = true;
+  p.rookie.hitFAAt = Date.now();
+  p.rookie.hitFAHow = String(how || 'out of free agency');
+  const tid = p.contract && p.contract.teamId;
+  logIt(p.name+' was signed out of free agency ('+p.rookie.hitFAHow+'), so the rookie rule no longer holds him — '+
+    'he can be signed and extended like anybody else', {type:'admin', teams: tid ? [tid] : [], players:[p.id]});
+  return true;
+}
 /* ---- The rookie years ---------------------------------------------------------
    A rookie's deal runs three seasons counting the draft's own — 2025, 2026 and
    2027 for a 2025 pick. Until the last of them no deal of his, signed, edited or
@@ -5230,7 +5363,8 @@ function rookieStatusText(p){
   const from = rookieFrom(p);
   if(from == null) return '';
   const f = rookieFinalYear(p), lim = rookieEndLimit(p);
-  if(rookieFreed(p)) return 'Taken in the '+from+' rookie draft. He has been through the free agency draft, so the rookie rule no longer holds him.';
+  if(rookieFreed(p)) return 'Taken in the '+from+' rookie draft. He has been signed out of free agency'+
+    (p.rookie && p.rookie.hitFAHow ? ' ('+p.rookie.hitFAHow+')' : '')+', so the rookie rule no longer holds him.';
   if(!rookieWindowOn()) return 'Taken in the '+from+' rookie draft. The rookie rule is switched off in Settings.';
   if(lim == null) return 'Taken in the '+from+' rookie draft. '+(S.league.season === f
       ? f+' is his last rookie year, so the normal rules apply \u2014 he can be extended past it.'
@@ -5241,10 +5375,12 @@ function rookieStatusText(p){
     (rd != null ? ' A round '+rd+' pick, so a deal of at most '+rookieMaxYearsForRound(rd)+' year'+(rookieMaxYearsForRound(rd)===1?'':'s')+'.' : '');
 }
 /* ---- A rookie's extension cannot undercut his draft price --------------------
-   For his three rookie seasons — unless he has been through the free agency
-   draft — an extension is signed at the ladder's price or the base salary he
-   was drafted at, whichever is more. A rookie the ladder prices above his draft
-   price simply pays the ladder. */
+   An extension that starts inside his three rookie seasons — unless he has
+   been through the free agency draft — is signed at the ladder's price or the
+   base salary he was drafted at, whichever is more. A rookie the ladder prices
+   above his draft price simply pays the ladder. An extension always starts next
+   season, so one signed in his last rookie season starts after them: from then
+   on he is signed for whatever he costs, however much he was drafted at. */
 function rookieFloorOn(){ return rookieRules().extFloor !== false; }
 /* The base of the deal he was drafted on: his deal as it stood before any
    extension was laid on top of it. */
@@ -5255,10 +5391,12 @@ function rookieDraftBase(p){
   const b = contractBase(Object.assign({}, orig, {extensions:[]}), orig.startYear);
   return b > 0 ? b : null;
 }
-/* Does the floor apply to him this season? */
+/* Does the floor apply to an extension signed now? Only to one that starts
+   inside his rookie seasons (2026-12-08g) — a 2024 pick extended in 2026
+   starts in 2027, after his three, and goes at whatever he costs. */
 function rookieFloorApplies(p){
   if(!rookieFloorOn() || rookieFrom(p) == null || rookieFreed(p)) return false;
-  return S.league.season <= rookieFinalYear(p);
+  return extFirstYear() <= rookieFinalYear(p);
 }
 /* The least an extension of his may cost a year, or null when nothing holds it up. */
 function rookieExtFloor(p){
@@ -5278,10 +5416,10 @@ function rookieFloorNote(p, ladder){
   const f = rookieFinalYear(p);
   return x.raised
     ? '<div class="hint warn" data-rkfloor="raised"><b>He would be extended at '+money(x.price)+' a year, not '+money(x.ladder)+'.</b> '+
-      'He was drafted at a base salary of '+money(x.floor)+', and through '+f+' — his three rookie seasons — a rookie cannot be '+
-      'extended for less than he was drafted at, unless he has been through the free agency draft.</div>'
+      'He was drafted at a base salary of '+money(x.floor)+', and an extension that starts inside his three rookie seasons (through '+f+') '+
+      'cannot be cheaper than he was drafted at, unless he has been signed out of free agency.</div>'
     : '<div class="tiny dim" data-rkfloor="met" style="margin-top:6px">Drafted at a base salary of '+money(x.floor)+
-      '. Through '+f+' his extension cannot be cheaper than that — the ladder’s '+money(x.ladder)+' is not, so the ladder’s price stands.</div>';
+      '. An extension that starts by '+f+' cannot be cheaper than that — the ladder’s '+money(x.ladder)+' is not, so the ladder’s price stands.</div>';
 }
 /* A rookie whose deal already reaches his last allowed year cannot be extended
    at all yet — so nowhere offers to. */
@@ -12184,6 +12322,7 @@ ACT.claimPlayer = (d)=>{
       p.contract.faSigned = Date.now();
     }
     delete p.droppedAt;
+    rookieOutOfFA(p, 'picked up off the wire');
     logIt(teamName(tid)+' picked up '+p.name+
       (waiversOpenNow() ? ' off the open wire' : ' (no waiver day set)'),
       {type:'waiver', teams:[tid], players:[p.id]});
@@ -12217,7 +12356,7 @@ function bidForm(){
       : '<div class="hint">He comes in at <b>'+money(faPrice(p))+' for one year</b>. That is what a free '+
         'agent costs — there is nothing to negotiate.'+
         (inFAWindow()
-          ? ' You can still adjust it until '+dstr(faDraftEnd() ? faDraftEnd()+faWindowDays()*86400000 : 0)+'.'
+          ? (faDraftEnd() ? ' You can still adjust it until '+shutSay(faWindowShut())+'.' : '')
           : ' The window after the drafts has closed, so it cannot be changed afterwards.')+
         '</div>'}
     ${true ? '' : `<label class="f"><span>Sign him for</span>
@@ -12315,6 +12454,7 @@ ACT.assignGo = (d)=>{
     p.contract.faSigned = Date.now();
   }
   delete p.droppedAt;
+  rookieOutOfFA(p, 'put on '+teamName(tid)+' off the wire');
   if(a.charge && cost > 0) faabSpend(tid, cost);
   /* Taking a man off the wire uses a claim, the same as winning one. */
   waiverUsed(tid);
@@ -16251,7 +16391,7 @@ ACT.rookieFree = (d)=>{
   if(!isCommish()) return toast('Commissioners only','bad');
   const p = byId(S.players, d.id); if(!p || !p.rookie) return;
   p.rookie.hitFA = !p.rookie.hitFA;
-  logIt(p.name+(p.rookie.hitFA?' reached the free agency draft — rookie limit lifted'
+  logIt(p.name+(p.rookie.hitFA?' marked as signed out of free agency — rookie rule lifted'
                               :' put back under the rookie limit'), {type:'admin', players:[p.id]});
   save(); render(); rookieCardRefresh();
 };
@@ -18088,6 +18228,7 @@ function drNote(d){
     E.draft[s] = Object.assign({}, cur, {id:d.draft_id, start, status:d.status, at:Date.now()});
     changed = true;
   }
+  if(d.status === 'complete' && rdNoteEnd(d)){ rdFillSetting(); changed = true; }
   if(d.status === 'complete' && !cur.done){
     const g = drGraded();
     const cls = drClasses(g);
@@ -18104,6 +18245,95 @@ function drNote(d){
     }
   }
   if(changed) save();
+}
+/* ---- When the rookie draft ended, from Sleeper (2026-12-08i) -----------------
+   The "Rookie draft ended" date decides the signing week after the draft (a
+   rookie of the class picked up then is one of the class), when extension
+   prices are fixed, and when deals signed out of free agency stop being
+   adjustable. Front Office fills it in itself: the first time any phone sees
+   this season's rookie draft finished on Sleeper, it notes when the last pick
+   was made, and the commissioner's own copy writes that date into Settings.
+   A date already in Settings for this season is never touched. A draft that
+   finished more than a month before anybody looked is left to the
+   commissioner. Sleeper is asked at most every 20 minutes while the draft is
+   on or near, every few hours otherwise, and not again once it is settled. */
+const RD_RECENT_MS = 30*86400000;
+let rdBusy = false, rdNext = 0;
+/* This season's rookie draft among the league's drafts: the one Sleeper calls
+   rookies-only, else the one named for rookies, else the season's only draft. */
+function rdSeasonDraft(list, season){
+  const mine = (list||[]).filter(d=> d && d.draft_id && String(d.season) === String(season));
+  return mine.find(d=> drPlayerType(d) === 1) ||
+    mine.find(d=> /rookie/i.test(String((d.metadata||{}).name || ''))) ||
+    (mine.length === 1 ? mine[0] : null);
+}
+/* What a phone saw: when this season's last pick was made, or null. */
+function rdSeen(){
+  const E = S && S.eng && S.eng.draft;
+  const v = E && E[String(S.league.season)];
+  return v && +v.end ? +v.end : null;
+}
+function rdSettingThisSeason(){
+  const d = String(rookieRules().draftEnd || '');
+  return !!d && !isNaN(Date.parse(d)) && +d.slice(0,4) === +S.league.season;
+}
+/* Note it, once, when this season's rookie draft is seen finished. */
+function rdNoteEnd(d){
+  if(!d || d.status !== 'complete') return false;
+  if(String(d.season) !== String(S.league.season)) return false;
+  const end = +d.last_picked || 0;
+  if(!end || Date.now() - end > RD_RECENT_MS || end > Date.now() + 60000) return false;
+  const E = eng(), k = String(S.league.season);
+  E.draft = E.draft || {};
+  const cur = E.draft[k] || {};
+  if(+cur.end) return false;
+  E.draft[k] = Object.assign({}, cur, {end, endId: d.draft_id});
+  return true;
+}
+/* The commissioner's own copy puts the date into Settings. */
+function rdFillSetting(){
+  const end = rdSeen();
+  if(!end || rdSettingThisSeason()) return false;
+  if(!isHomeCopy(S) || !reallyCommish() || viewAsTeam()) return false;
+  S.settings.rookie = S.settings.rookie || {};
+  S.settings.rookie.draftEnd = rdDay(end);
+  S.settings.rookie.draftEndAt = end;
+  logIt('The '+S.league.season+' rookie draft is over on Sleeper (last pick '+dstr(end)+'), so "Rookie draft ended" is filled in — '+
+    'the signing week runs until '+shutSay(rookieSignShut()),
+    {type:'admin', id:'rdend:'+S.league.season});
+  return true;
+}
+async function rdCheck(){
+  if(rdBusy || Date.now() < rdNext) return 0;
+  if(!S || !S.league || (S.meta && S.meta.demo) || viewAsTeam()) return 0;
+  /* Seen already: only the commissioner's Settings may still need it. */
+  if(rdSettingThisSeason()){ rdNext = Date.now() + 12*3600000; return 0; }
+  if(rdSeen()){
+    rdNext = Date.now() + 20*60000;
+    if(rdFillSetting()){ clearCapCache(); save(); return 1; }
+    return 0;
+  }
+  const lg = sleeperLeague(); if(!lg){ rdNext = Date.now() + 6*3600000; return 0; }
+  rdBusy = true;
+  let wrote = 0;
+  try{
+    const list = (await getJSON(SLEEPER+'/league/'+lg+'/drafts')) || [];
+    let d = rdSeasonDraft(list, S.league.season);
+    if(d && d.status === 'complete' && !+d.last_picked){
+      try{ d = Object.assign({}, d, (await getJSON(SLEEPER+'/draft/'+d.draft_id)) || {}); }catch(e){}
+    }
+    const now = Date.now(), start = d ? +d.start_time || 0 : 0;
+    if(!d) rdNext = now + 6*3600000;                                   /* no draft for this season yet */
+    else if(d.status === 'complete'){
+      if(rdNoteEnd(d)){ rdFillSetting(); clearCapCache(); save(); wrote = 1; }
+      rdNext = now + 24*3600000;                                         /* settled, or too long ago to note */
+    }
+    else if(d.status === 'drafting' || d.status === 'paused' || (start && start - now < 6*3600000)) rdNext = now + 20*60000;
+    else rdNext = now + 6*3600000;
+  }catch(e){ rdNext = Date.now() + 30*60000; }
+  rdBusy = false;
+  if(wrote){ try{ render(); }catch(e){} }
+  return wrote;
 }
 function drPickLabel(pk, teams){
   const n = +pk.pick_no || 0, t = Math.max(1, +teams || 12);
@@ -21662,9 +21892,9 @@ function cdRookieHTML(p){
           Array.from({length:rookieRounds()},(_,i)=> '<option value="'+(i+1)+'"'+(String(i+1)===String(r.round)?' selected':'')+'>round '+(i+1)+'</option>').join('')}</select></label>
     </div>
     <label class="check" style="margin-top:6px"><input type="checkbox" data-a="cdRookie" data-f="hitFA" ${r.hitFA?'checked':''}${r.year?'':' disabled'}>
-      <span>He has been through the free agency draft <span class="dim">— that lifts the rookie rule</span></span></label>
+      <span>He has been signed out of free agency <span class="dim">— the free agency draft, the week after it, or off the waiver wire. That lifts the rookie rule, and it is ticked on its own when he is signed that way.</span></span></label>
     <div class="hint" data-cdrookie>${say}${(()=>{ const fl = rookieFloorApplies(pv) ? rookieDraftBase(pv) : null;
-      return fl != null ? ' Drafted at a base salary of '+money(fl)+', so through '+rookieFinalYear(pv)+' an extension cannot be cheaper than that.' : ''; })()}</div>`;
+      return fl != null ? ' Drafted at a base salary of '+money(fl)+', so an extension that starts by '+rookieFinalYear(pv)+' cannot be cheaper than that.' : ''; })()}</div>`;
 }
 /* The player as the editor has him — with the rookie marking it is holding,
    saved or not, so the deal is checked against what is about to be true. */
@@ -21706,7 +21936,7 @@ function cdApplyRookie(p, cd){
   const bits = [];
   if(was.year !== year) bits.push('marked as a '+year+' rookie');
   if(was.round !== round) bits.push(round == null ? 'no draft round recorded' : 'recorded as a round '+round+' pick');
-  if(was.hitFA !== hitFA) bits.push(hitFA ? 'through the free agency draft \u2014 rookie rule lifted' : 'back under the rookie rule');
+  if(was.hitFA !== hitFA) bits.push(hitFA ? 'signed out of free agency \u2014 rookie rule lifted' : 'back under the rookie rule');
   logIt(p.name+' '+bits.join(', '), {type:'admin', players:[p.id]});
 }
 ACT.cdWaiver = (d, el)=>{
@@ -21939,6 +22169,7 @@ ACT.claimOrphan = (d)=>{
   takeOrphan(p, tid);
   const cheap = !!p.contract.waiver;                // a one-year dollar deal is a waiver deal
   p.lastTeam = null;
+  rookieOutOfFA(p, 'picked up on the deal he was cut with');
   logIt(teamName(tid)+' picked up '+p.name+' on his existing deal — '+money(hit)+' for '+y+
     (cheap?', as a waiver player':''), {type:'add', teams:[tid], players:[p.id]});
   notify('Picked up', p.name+' goes to '+teamName(tid)+' on the deal he was cut with.','good');
@@ -21949,6 +22180,7 @@ ACT.claimWaiver = (d)=>{
   if(isOrphan(p)) takeOrphan(p, d.team); else
   p.contract = makeWaiverContract(d.team);
   p.lastTeam = null;                                    // a waiver move breaks the chain
+  rookieOutOfFA(p, 'claimed off waivers');
   logIt(teamName(d.team)+' claimed '+p.name+' off waivers at '+money(S.settings.waivers.salary),
     {type:'waiver', teams:[d.team], players:[p.id]});
   notify('Waiver claim', teamName(d.team)+' picked up '+p.name+'.');
@@ -22027,6 +22259,9 @@ ACT.saveContract = ()=>{
   }
   /* The rookie marking from the editor goes on with the deal. */
   cdApplyRookie(p, cd);
+  /* Signed while he had no team: out of free agency (an earlier class only —
+     the editor is also how a draft class can be signed). */
+  if(!(before && before.teamId) && c.teamId) rookieOutOfFA(p, 'signed out of free agency by the commissioner', {priorOnly:true});
   const who = currentActorName();
   const editVerb = before ? 'edited '+p.name+"'s contract" : 'signed '+p.name;
   logIt(teamName(cd.teamId)+' '+editVerb+' — '+money(c.total)+' over '+c.years+' yr ('+
@@ -33307,9 +33542,9 @@ function ladderLockTake(why){
 /* When this season's prices are due to be fixed, as a time; null when that is
    not known yet (the rookie draft has no end date for this season). */
 function ladderLockWhen(){
-  const d = String(rookieRules().draftEnd || ''), end = rookieDraftEnd();
-  if(end == null || +d.slice(0,4) !== +S.league.season) return null;
-  return end + LADDER_LOCK_DAYS*86400000;
+  const end = rookieDraftEnd();                    /* this season's only */
+  if(end == null) return null;
+  return signWeekShut(end, LADDER_LOCK_DAYS);      /* when the signing week shuts, at midnight */
 }
 function ladderLockDue(){
   const L = ladderCfg(), lk = L.lock;
@@ -35111,6 +35346,7 @@ function runWaivers(now){
       p.contract.faSigned = Date.now();
     }
     delete p.droppedAt;                     /* the hold is spent */
+    rookieOutOfFA(p, 'won on waivers');
     if(faabOn() && win.bid > 0) faabSpend(win.teamId, win.bid);
     win.status='won'; win.wonAt=Date.now();
     list.slice(1).forEach(b=>{ b.status='lost'; });
@@ -35801,6 +36037,7 @@ function awardContract(playerId, teamId, aav, opts){
   const o = opts || {};
   const p = byId(S.players, playerId);
   if(!p) return null;
+  rookieOutOfFA(p, o.source ? 'in the '+o.source : 'out of free agency');
   const maxY = clamp(+o.maxYears || +S.settings.contracts.maxYears || 1, 1, +S.settings.contracts.maxYears||10);
   const defY = clamp(+o.years || +S.settings.contracts.defaultYears || 1, 1, maxY);
   if(decideMs() <= 0 || o.now){
@@ -40962,8 +41199,14 @@ ACT.sleeperGo = async ()=>{
         if(c){
           if(c.teamId !== teamId){
             /* Cut, and picked up before the next free agency draft: his deal goes with him. */
-            if(!c.teamId && (c.freedBy || c.freedAt)) takeOrphan(p, teamId);
-            else c.teamId = teamId;                /* moved, terms untouched */
+            if(!c.teamId && (c.freedBy || c.freedAt)){
+              takeOrphan(p, teamId);
+              rookieOutOfFA(p, 'picked up in Sleeper on the deal he was cut with', {priorOnly:true});
+            } else {
+              const wasFree = !c.teamId;
+              c.teamId = teamId;                   /* moved, terms untouched */
+              if(wasFree) rookieOutOfFA(p, 'picked up in Sleeper', {priorOnly:true});
+            }
           }
           kept++;
         } else if(giveDeals){
@@ -40973,6 +41216,7 @@ ACT.sleeperGo = async ()=>{
              the waiver tag. A man who already has a contract is never touched. */
           p.contract = makeContract(teamId, +S.settings.waivers.salary||+S.settings.contracts.minSalary||1, 1, 'ev', season);
           p.contract.waiver = true;
+          rookieOutOfFA(p, 'picked up in Sleeper', {priorOnly:true});
           freshDeals++; signedNow.push(p.name+' ('+teamName(teamId)+')');
         } else noDeal++;
       };
@@ -43036,14 +43280,20 @@ VIEWS.settings = function(){
           <span>Hold drafted rookies to short deals</span></label>
         <label class="check"><input type="checkbox" data-set="settings.rookie.extFloor" ${rookieFloorOn()?'checked':''}>
           <span>A rookie’s extension cannot be cheaper than the base salary he was drafted at
-            <span class="dim">— for his rookie seasons, unless he has been through the free agency draft. If the ladder asks more, he pays the ladder.</span></span></label>
+            <span class="dim">— for an extension that starts inside his rookie seasons, unless he has been signed out of free agency. If the ladder asks more, he pays the ladder. One signed in his last rookie season starts after them, so he goes at whatever he costs.</span></span></label>
         <div class="grid g2">
           <label class="f"><span>Window (seasons from the draft)</span>
             <input type="number" min="1" max="6" data-set="settings.rookie.windowYears" value="${+rookieRules().windowYears||3}"></label>
           <label class="f"><span>Longest deal inside it (years)</span>
             <input type="number" min="1" max="6" data-set="settings.rookie.windowMaxDeal" value="${+rookieRules().windowMaxDeal||3}"></label>
           <label class="f"><span>Rookie draft ended</span>
-            <input type="date" data-norender data-set="settings.rookie.draftEnd" value="${esc(rookieRules().draftEnd||'')}"></label>
+            <input type="date" data-norender data-set="settings.rookie.draftEnd" value="${esc(rookieRules().draftEnd||'')}">
+            <small class="tiny dim" data-rdend="1" style="display:block;margin-top:4px">${
+              rdSettingThisSeason() && +rookieRules().draftEndAt && rdDay(+rookieRules().draftEndAt) === String(rookieRules().draftEnd).slice(0,10)
+                ? 'Filled in from Sleeper: the last pick was made '+esc(dstr(+rookieRules().draftEndAt))+'.'
+                : rdSeen() && !rdSettingThisSeason()
+                ? 'Sleeper shows it finished '+esc(dstr(rdSeen()))+' — it goes in here the next time the commissioner opens the app.'
+                : 'Filled in on its own when this season’s rookie draft finishes on Sleeper.'}</small></label>
             <label class="f"><span>Free agent draft ended</span>
               <input type="date" data-norender data-set="settings.rookie.faDraftEnd"
                 value="${esc((S.settings.rookie||{}).faDraftEnd||'')}"></label>
@@ -43051,10 +43301,10 @@ VIEWS.settings = function(){
               const end = faDraftEnd();
               if(end == null) return 'Neither draft has an end date, so free agency contracts can still be '+
                 'adjusted. Put the dates in and the window closes on its own.';
-              const shut = end + faWindowDays()*86400000;
+              const shut = faWindowShut();
               return inFAWindow()
-                ? 'Contracts signed out of free agency can be adjusted until <b>'+dstr(shut)+'</b>.'
-                : 'That window shut on '+dstr(shut)+'. A free agency signing is '+
+                ? 'Contracts signed out of free agency can be adjusted until <b>'+shutSay(shut)+'</b>.'
+                : 'That window shut at '+shutSay(shut)+'. A free agency signing is '+
                   money(+S.settings.waivers.salary||1)+' for one year and cannot be changed now.';
             })()}</div>
           <label class="f"><span>This season's draft is</span>
@@ -43068,14 +43318,14 @@ VIEWS.settings = function(){
           <label class="f"><span>Signing window after it (days)</span>
             <input type="number" min="0" max="30" data-set="settings.rookie.signWindowDays" value="${+rookieRules().signWindowDays||7}"></label>
         </div>
-        <div class="hint">A player taken in the rookie draft, or picked up within ${+rookieRules().signWindowDays||7} days of it
-          ending, is held to his rookie years: ${+rookieRules().windowYears||3} seasons counting the draft's own. Until the last
+        <div class="hint">A player taken in the rookie draft, or picked up in the signing week after it — ${+rookieRules().signWindowDays||7} days
+          from the last pick, then on to midnight — is held to his rookie years: ${+rookieRules().windowYears||3} seasons counting the draft's own. Until the last
           of them no deal of his — signed, edited or extended — can run past it: a ${S.league.season-1} pick's deal cannot run past
           ${S.league.season-1+(+rookieRules().windowYears||3)-1} until ${S.league.season-1+(+rookieRules().windowYears||3)-1}.
           In that last season the normal rules apply, extensions included. Reaching the free agency draft lifts it altogether.
           A commissioner marks who is a rookie, and of which draft, on the player's card or in Edit contract.
           Anyone signed inside that week comes in at ${money(+S.settings.contracts.minSalary||1)} a year.
-          ${inRookieSignWindow()?'<br><b>The signing week is open now.</b>':''}</div>
+          ${inRookieSignWindow()?'<br><b>The signing week is open now, until '+shutSay(rookieSignShut())+'.</b>':''}</div>
       </div></div>
       <div class="grid g2" style="margin-bottom:14px">
         <div class="panel"><div class="ph"><h3>The scale</h3></div><div class="pb stack">
@@ -48069,6 +48319,10 @@ function tickBody(){
   /* Once: deals torn up by a cut before every cut kept them, put back. */
   try{ if(keptDealsBack()) needsRender = true; }catch(e){}
   try{ if(bigsbyBack()) needsRender = true; }catch(e){}
+  /* Once: the two extensions that only re-priced 2027, run through 2028. */
+  try{ if(extOneYearFix()) needsRender = true; }catch(e){}
+  /* When this season's rookie draft ends on Sleeper, its date goes in on its own. */
+  try{ rdCheck(); }catch(e){}
   /* Injury listings, through the day, on whichever phone is open. */
   try{ injAutoRun(); }catch(e){}
   try{ if(weeklyReportRun()) needsRender = true; }catch(e){}
