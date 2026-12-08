@@ -2023,7 +2023,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08d · Extensions: still on a rookie deal goes to the draft price; no season and no draft price, the lowest tier';
+const APP_BUILD = '2026-12-08e · Extensions: a backload is judged on the base its own stretch was written at (Jalen Coker $19, not $36)';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -22087,11 +22087,14 @@ function finalYearPay(c){ const v = extNextYearPay(c); return v == null ? dealBa
    is chosen for it. Garrett Wilson at $50.40 in 2027 on a $24 base: $26.40 on
    top of the extension's 2027.
    Named apart from backloadOwed(), which is the cap-smoothing table. */
+/* The base that year was written at: the deal as first signed, or the
+   extension that took over from that season — each stretch has its own. */
+function extStretchBase(c){ return contractBase(c, extFirstYear()); }
 function extBackloadGap(c){
   if(!c) return 0;
   const pay = extNextYearPay(c);
   if(pay == null) return 0;
-  const gap = pay - dealBase(c);
+  const gap = pay - extStretchBase(c);
   return gap > 0.005 ? Math.round(gap * 100) / 100 : 0;
 }
 /* What he would be paid, year by year, from next season: the structure the
@@ -22213,7 +22216,7 @@ function undoExtension(p){
   let sal = (c.salaries||[]).slice(0, Math.max(0, c.salaries.length - n));
   if(e.replaced){
     /* The year it bought out paid his base plus the backload difference. */
-    const baseThen = (c.base != null && c.base !== '') ? +c.base : contractBase(c);
+    const baseThen = contractBase(Object.assign({}, c, {extensions: rest}), +e.from);
     sal = sal.concat([Math.round((baseThen + (+e.backload||0))*100)/100]);
   }
   c.salaries = sal;
@@ -22520,12 +22523,13 @@ function extModal(){
           '<dt>'+r.year+' <span class="dim tiny">replaced</span></dt><dd>'+money(r.salary)+'</dd>').join('')}</div>` : ''}
       ${owed ? `<div class="hr"></div><div class="flabel">Backloaded, so there is a difference to settle</div>
         <div class="kv" data-extowed="1">
-          <dt>His base</dt><dd>${money(dealBase(c))}</dd>
+          <dt>His ${firstYear} base <span class="dim tiny">${esc(baseHow(c, firstYear))}</span></dt><dd>${money(extStretchBase(c))}</dd>
           <dt>His ${firstYear} as written</dt><dd>${money(nextPay)}</dd>
           <dt class="bad">Added to ${firstYear}</dt><dd class="bad">${money(owed, {plus:true})}</dd>
         </div>
         <div class="tiny dim" style="margin-top:4px">Added on top of the extension’s ${firstYear}, whichever structure is chosen.</div>`
-        : (replaces ? '<div class="hint">His '+firstYear+' is not above his '+money(dealBase(c))+' base, so nothing extra is owed.</div>' : '')}
+        : (replaces ? '<div class="hint" data-extnoowed="1">His '+firstYear+' is not above the '+money(extStretchBase(c))+' base it was written at'+
+            (baseHow(c, firstYear).indexOf('extension') === 0 ? ' ('+esc(baseHow(c, firstYear))+')' : '')+', so nothing extra is owed.</div>' : '')}
     </div>
     <div class="grid g2" style="margin-bottom:12px">
       <div class="assetbox"><div class="flabel">Where the number comes from</div>
@@ -22668,7 +22672,7 @@ function mextBody(){
         '<label class="f" style="flex:1 1 160px;margin:0"><span>Structure</span><select data-oninput="mextField" data-f="structId" data-pid="'+p.id+'">'+
           S.settings.contracts.structures.map(x=> '<option value="'+x.id+'"'+(x.id===r.structId?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div>'+
         '<div class="tiny" style="margin-top:6px">'+pay.map((v,i)=> '<span style="white-space:nowrap">'+(from+i)+' <b class="num">'+money(v)+'</b></span>').join(' · ')+'</div>'+
-        (owed ? '<div class="tiny bad" style="margin-top:2px">includes '+money(owed)+' backload on '+from+' (his '+from+' is '+money(extNextYearPay(c))+' on a '+money(dealBase(c))+' base)</div>' : '')
+        (owed ? '<div class="tiny bad" style="margin-top:2px">includes '+money(owed)+' backload on '+from+' (his '+from+' is '+money(extNextYearPay(c))+' on a '+money(extStretchBase(c))+' base)</div>' : '')
         : '')+
     '</div>';
   }).join('');
