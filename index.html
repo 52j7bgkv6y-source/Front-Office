@@ -2001,6 +2001,9 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .clway{border-top:1px solid var(--rule-soft);padding-top:8px;margin-top:8px}
 .clway:first-of-type{border-top:0;margin-top:4px}
 .clwaytit{font-weight:600}
+.extstep{display:flex;gap:6px;align-items:stretch}
+.extstep input{flex:1 1 auto;min-width:0;text-align:center}
+.extstep .btn{flex:none;min-width:44px;padding-left:0;padding-right:0}
 </style>
 </head>
 <body>
@@ -2023,7 +2026,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08e · Extensions: a backload is judged on the base its own stretch was written at (Jalen Coker $19, not $36)';
+const APP_BUILD = '2026-12-08f · Extensions: years are extra years past the deal, one to start, with buttons and arrow keys (Jalen Coker: $19 for 2027 and 2028)';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -22044,7 +22047,10 @@ function dealBase(c){ return contractBase(c); }
    years are added and however long the deal has left. This season is his as
    written; every year of the deal from next season on is replaced by the new
    one. With one year left nothing is replaced and the new years simply follow
-   on; with two left, next season's year is the one bought out.
+   on; with two left, next season's year is the one bought out. The years asked
+   for are extra years, past the end of the deal as it stands, so an extension
+   always reaches at least one season further than the deal did: it takes over
+   the years already priced and adds the extra ones after them.
 
    It used to be worked out from the far end of the deal (its last year, and
    the length of the whole deal from the season it was signed), which put the
@@ -22068,7 +22074,21 @@ function extReplacedYears(c){
 function extKeptYears(c){ return c ? clamp(extFirstYear() - c.startYear, 0, c.years) : 0; }
 function extReplacesFinal(c){ return extReplacedYears(c).length > 0; }
 /* How long the whole deal runs, as stored, once the extension is on. */
-function extNewYears(c, add){ return extKeptYears(c) + add; }
+function extNewYears(c, add){ return extKeptYears(c) + extLen(c, add); }
+/* Years already priced from next season on: what an extension takes over. */
+function extPriced(c){ return extReplacedYears(c).length; }
+/* The years asked for are extra ones, past the end of the deal as it stands —
+   a season already priced cannot just be priced again. So the extension pays
+   every year it takes over and every extra year after them. */
+function extLen(c, extra){ return extPriced(c) + Math.max(0, +extra || 0); }
+/* The most extra years he can be given now: up to the league's longest, and
+   while the rookie rule holds him, no further than his rookie limit. */
+function extRoom(p){
+  const c = p && p.contract;
+  if(!c) return 0;
+  const rx = rookieExtRoom(p);
+  return Math.max(0, Math.min(extMaxAdd(c), rx != null ? rx - extPriced(c) : Infinity));
+}
 /* The most years an extension may add: a deal may run the league's longest
    plus the extension allowance from now — six with a four-year longest and two
    extra — counting the seasons he has left, this one included. Two left, so at
@@ -22100,7 +22120,8 @@ function extBackloadGap(c){
 /* What he would be paid, year by year, from next season: the structure the
    team chose, with any backload difference on the first year. */
 function extSalaries(c, add, aav, structId){
-  const ext = salariesFor(roundInc(aav*add), add, structId);
+  const n = extLen(c, add);
+  const ext = salariesFor(roundInc(aav*n), n, structId);
   const owed = extBackloadGap(c);
   if(owed > 0 && ext.length) ext[0] = Math.round((ext[0] + owed) * 100) / 100;
   return ext;
@@ -22165,10 +22186,10 @@ function extLimitProblem(p, add, aav, structId){
   if(add > most) return 'He has '+left+' year'+(left===1?'':'s')+' left, so he can be extended by '+most+' at most — '+
     'a deal can run '+maxTotal+' years from now, extensions included.';
   { const lim = rookieEndLimit(p);
-    if(lim != null && extFirstYear() + add - 1 > lim)
+    if(lim != null && extFirstYear() + extLen(c, add) - 1 > lim)
       return p.name+' was taken in the '+rookieFrom(p)+' rookie draft, so until '+rookieFinalYear(p)+
         ', his last rookie year, his deal cannot run past '+lim+'.'; }
-  const lp = limitProblemFor('extensions', c.teamId, extFirstYear() + add - S.league.season, p.id);
+  const lp = limitProblemFor('extensions', c.teamId, extFirstYear() + extLen(c, add) - S.league.season, p.id);
   if(lp) return teamName(c.teamId)+' would hold '+lp.have+' deals of '+lp.length+' years or longer, and the league allows '+lp.allow+
     '. Shorten it, or let another long deal run out first.';
   const cp = extCapProblem(p, add, aav, structId);
@@ -22184,6 +22205,7 @@ function applyExtension(p, addYears, aav, structId){
   const baseWasSet = !(c.base == null || c.base === '');
   /* The backload is judged on the deal as it stands, before anything changes. */
   const owed = extBackloadGap(c);
+  const len = extLen(c, addYears);
   const ext = extSalaries(c, addYears, aav, structId);
   /* Keep the base he signed at, and start the new one where the new years do. */
   if(c.base == null || c.base === '') c.base = contractBase(c);
@@ -22192,9 +22214,9 @@ function applyExtension(p, addYears, aav, structId){
      season the extension takes over. */
   c.salaries = (c.salaries||[]).slice(0, keep).concat(ext);
   if(keep === 0) c.startYear = extFrom;
-  c.years = keep + addYears;
+  c.years = keep + len;
   c.total = fixInc(sum(c.salaries));
-  c.extensions = (c.extensions||[]).concat([{at:Date.now(), years:addYears, aav:fixInc(aav),
+  c.extensions = (c.extensions||[]).concat([{at:Date.now(), years:len, extra:addYears, aav:fixInc(aav),
     structId, replaced:replace, replacedYears:replaced, backload:owed, from:extFrom, prev, baseWasSet}]);
 }
 /* Take the last extension back, leaving the deal as it was before it. Exact
@@ -22486,20 +22508,22 @@ ACT.extend = (d)=>{
     (!(S.settings.contracts.ladder||{}).on ? ' because the ladder is switched off in Settings › Contracts.' : '.')+'</p>'+extInfoPanel(p),
     '<button class="btn ghost" data-a="closeModal">Close</button>');
   const rx = rookieExtRoom(p);
-  ui.tmp.ext = {pid:p.id, years: Math.max(1, Math.min(2, extMaxAdd(c), rx != null ? rx : 2)), aav: lq.price,
+  ui.tmp.ext = {pid:p.id, years: 1, aav: lq.price,
     structId: (dealShape(c).st && dealShape(c).st.id) || c.structId, offset:1};
   extModal();
 };
 function extModal(){
   const e = ui.tmp.ext, p = byId(S.players,e.pid), c = p.contract;
   const b = valueBreakdown(p);
-  const q = extensionQuote(p, e.years, e.offset);
+  const q = extensionQuote(p, extLen(c, e.years), e.offset);
   const lq = ladderQuote(p);
   /* The base salary is the ladder's, always — whatever was held before. */
   if(lq) e.aav = lq.price;
   const rx = rookieExtRoom(p);
-  const roomYears = Math.max(0, Math.min(extMaxAdd(c), rx != null ? rx : Infinity));
+  const roomYears = extRoom(p);
   if(roomYears > 0) e.years = clamp(+e.years||1, 1, roomYears);
+  /* The years already priced from next season on, and the whole length. */
+  const priced = extPriced(c), nLen = extLen(c, +e.years||1);
   const lp = extLimitProblem(p, +e.years||0, e.aav, e.structId);
   /* The extension starts next season, always. Whatever the deal has from then
      on is what it replaces. */
@@ -22568,8 +22592,14 @@ function extModal(){
         </div></div>
     </div>
     <div class="grid g3">
-      <label class="f"><span>Extra years (up to ${roomYears})</span>
-        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${e.years}" data-oninput="extField" data-f="years" data-k="exty" data-selectall="1"></label>
+      <div class="f"><span class="flabel">Extra years (up to ${roomYears})</span>
+        <div class="extstep">
+          <button type="button" class="btn" data-a="extStep" data-d="-1" aria-label="One year fewer" title="One year fewer"${(+e.years||1) <= 1 ? ' disabled' : ''}>▼</button>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${e.years}" data-oninput="extField" data-f="years" data-k="exty" data-selectall="1" aria-label="Extra years">
+          <button type="button" class="btn" data-a="extStep" data-d="1" aria-label="One year more" title="One year more"${(+e.years||1) >= roomYears ? ' disabled' : ''}>▲</button>
+        </div>
+        ${priced ? '<div class="tiny dim" data-extpriced="1" style="margin-top:4px;line-height:1.4">'+(priced === 1 ? firstYear : firstYear+'–'+(firstYear + priced - 1))+
+          ' already has a price, so the extension takes '+(priced === 1 ? 'it' : 'them')+' over too: '+nLen+' year'+(nLen === 1 ? '' : 's')+' in all.</div>' : ''}</div>
       <div class="f"><span>Base salary a year <span class="dim">— ${lq && (lq.raised || lq.draft) ? 'his draft price, fixed' : 'the ladder’s, fixed'}</span></span>
         <div class="money" style="font-size:20px;padding:6px 0">${money(e.aav)}</div></div>
       <label class="f"><span>Structure for the new years</span>
@@ -22593,16 +22623,18 @@ function extModal(){
       </tbody></table></div>
     <div class="tiny dim" style="margin:2px 0 6px">${esc(teamName(c.teamId))}’s room in each of those years, as the cap ladder works it out — with what ${
       replaces ? 'his deal pays then taken off and ' : ''}this extension put on.</div>
-    <div class="tiny dim" style="margin:4px 0 8px">${e.years} year${e.years===1?'':'s'} × ${money(e.aav)} base = <b>${money(roundInc(e.aav*e.years))}</b>${owed?', plus the '+money(owed)+' backload difference on '+firstYear:''}. The structure only moves money between the years — the base salary, and the ladder price, stay ${money(e.aav)} a year.</div>
+    <div class="tiny dim" style="margin:4px 0 8px">${nLen} year${nLen===1?'':'s'} × ${money(e.aav)} base = <b>${money(roundInc(e.aav*nLen))}</b>${owed?', plus the '+money(owed)+' backload difference on '+firstYear:''}. The structure only moves money between the years — the base salary, and the ladder price, stay ${money(e.aav)} a year.</div>
     ${(()=>{ if(!S.settings.players.on) return '';
-      const w = willAccept(p, c.teamId, e.aav, e.years);
+      const w = willAccept(p, c.teamId, e.aav, nLen);
       return w.ok
-        ? '<div class="hint good">He would sign that. '+esc(askLabel(p, c.teamId, e.years))+'</div>'
-        : '<div class="hint bad">He turns that down. '+esc(askLabel(p, c.teamId, e.years))+
+        ? '<div class="hint good">He would sign that. '+esc(askLabel(p, c.teamId, nLen))+'</div>'
+        : '<div class="hint bad">He turns that down. '+esc(askLabel(p, c.teamId, nLen))+
           (S.settings.players.showAsk==='hidden'?'':' You are '+money(w.gap)+' a year short.')+'</div>';
     })()}
-    <div class="hint" data-extrun="1">His deal would then run through <b>${firstYear + e.years - 1}</b>: ${y0} as it is, then ${e.years} new year${e.years===1?'':'s'} from ${firstYear}
-      — ${1 + (+e.years||0)} seasons from now. With ${left} year${left===1?'':'s'} left he can add up to ${extMaxAdd(c)}${rx != null ? ' (fewer while the rookie rule holds him)' : ''}: a deal can run ${extMaxTotal()} years from now, extensions included.</div>
+    <div class="hint" data-extrun="1">His deal would then run through <b>${firstYear + nLen - 1}</b>: ${y0} as it is, then ${priced
+        ? (priced === 1 ? firstYear : firstYear+'–'+(firstYear + priced - 1))+' at the new price and '+e.years+' extra year'+(+e.years === 1 ? '' : 's')+' after '+(priced === 1 ? 'it' : 'them')
+        : e.years+' extra year'+(+e.years === 1 ? '' : 's')+' from '+firstYear} — ${nLen} year${nLen === 1 ? '' : 's'} at ${money(e.aav)}.
+      With ${left} year${left===1?'':'s'} left he can add up to ${roomYears} extra${rx != null ? ' (fewer while the rookie rule holds him)' : ''}: a deal can run ${extMaxTotal()} years from now, extensions included.</div>
     ${rx != null ? '<div class="hint warn">Taken in the '+rookieFrom(p)+' rookie draft, so until '+rookieFinalYear(p)+
       ' \u2014 his last rookie year \u2014 his deal cannot run past '+rookieEndLimit(p)+'.</div>' : ''}
     ${lp?'<div class="hint bad">'+esc(lp)+'</div>':''}
@@ -22621,17 +22653,18 @@ function mextEligible(tid){
     const g = canExtend(p); if(!g.ok) return false;
     if(!ladderQuote(p)) return false;
     const rx = rookieExtRoom(p);
-    return extMaxAdd(p.contract) > 0 && (rx == null || rx > 0);
+    return extRoom(p) > 0;
   }).sort((a,b)=> capHit(b, S.league.season) - capHit(a, S.league.season));
 }
-function mextRoom(p){ const rx = rookieExtRoom(p); return Math.max(0, Math.min(extMaxAdd(p.contract), rx != null ? rx : Infinity)); }
+function mextRoom(p){ return extRoom(p); }
 /* The extensions ticked, with what each is signed at. */
 function mextChosen(){
   const m = ui.tmp.mext; if(!m) return [];
   return Object.keys(m.rows).filter(pid=> m.rows[pid].on).map(pid=>{
     const p = byId(S.players, pid), r = m.rows[pid], lq = p && ladderQuote(p);
     if(!p || !lq) return null;
-    return {p, years:clamp(+r.years||1, 1, Math.max(1, mextRoom(p))), aav:lq.price, structId:r.structId};
+    const years = clamp(+r.years||1, 1, Math.max(1, mextRoom(p)));
+    return {p, years, len:extLen(p.contract, years), aav:lq.price, structId:r.structId};
   }).filter(Boolean);
 }
 /* Everything that stops the lot, checked one after another as if each were
@@ -22655,7 +22688,7 @@ function mextBody(){
   const list = mextChosen();
   const fz = extFreeze();
   const cards = elig.map(p=>{
-    const r = m.rows[p.id] = m.rows[p.id] || {on:false, years:Math.max(1, Math.min(2, mextRoom(p))), structId:p.contract.structId || S.settings.contracts.defaultStruct};
+    const r = m.rows[p.id] = m.rows[p.id] || {on:false, years:1, structId:p.contract.structId || S.settings.contracts.defaultStruct};
     r.years = clamp(+r.years||1, 1, Math.max(1, mextRoom(p)));
     const lq = ladderQuote(p), c = p.contract, owed = extBackloadGap(c);
     const pay = extSalaries(c, r.years, lq.price, r.structId);
@@ -22666,7 +22699,7 @@ function mextBody(){
         '<span class="dim tiny"> · '+yearsLeft(c)+' yr left · '+money(lq.price)+' a year'+(lq.raised || lq.draft ? ' (his draft price)'
           : lq.gate && !lq.gate.current && lq.gate.basis != null ? ' (off '+lq.gate.basis+')' : '')+'</span></span></label>'+
       (r.on ? '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">'+
-        '<label class="f" style="flex:0 0 110px;margin:0"><span>Years (up to '+mextRoom(p)+')</span>'+
+        '<label class="f" style="flex:0 0 130px;margin:0"><span>Extra years (up to '+mextRoom(p)+')</span>'+
           '<select data-oninput="mextField" data-f="years" data-pid="'+p.id+'">'+
           Array.from({length:mextRoom(p)}, (_,i)=> '<option value="'+(i+1)+'"'+(r.years===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label>'+
         '<label class="f" style="flex:1 1 160px;margin:0"><span>Structure</span><select data-oninput="mextField" data-f="structId" data-pid="'+p.id+'">'+
@@ -22677,7 +22710,7 @@ function mextBody(){
     '</div>';
   }).join('');
   /* The whole picture, every year any of them reaches. */
-  const last = list.length ? Math.max.apply(null, list.map(x=> from + x.years - 1)) : from;
+  const last = list.length ? Math.max.apply(null, list.map(x=> from + extLen(x.p.contract, x.years) - 1)) : from;
   const years = []; for(let y = from; y <= last; y++) years.push(y);
   const cap = list.length ? extCapPreview(tid, list, years) : null;
   const adds = years.map(y=> sum(list.map(x=>{ const pay = extSalaries(x.p.contract, x.years, x.aav, x.structId); const i = y - from; return i < pay.length ? pay[i] : 0; })));
@@ -22719,7 +22752,7 @@ ACT.mextOpen = (d)=>{
   ui.tmp.mext = {team:tid, rows:{}};
   if(d.pid){
     const p = byId(S.players, d.pid), e = ui.tmp.ext;
-    if(p) ui.tmp.mext.rows[p.id] = {on:true, years:(e && e.pid===p.id && +e.years) || Math.max(1, Math.min(2, mextRoom(p))),
+    if(p) ui.tmp.mext.rows[p.id] = {on:true, years:(e && e.pid===p.id && +e.years) || 1,
       structId:(e && e.pid===p.id && e.structId) || p.contract.structId || S.settings.contracts.defaultStruct};
   }
   mextShow();
@@ -22749,8 +22782,9 @@ ACT.mextReview = ()=>{
     '<p style="margin-top:0">For <b>'+esc(teamName(m.team))+'</b>, each starting in '+from+':</p>'+
     '<div class="stack" data-mextsum="1">'+list.map(x=>{
       const pay = extSalaries(x.p.contract, x.years, x.aav, x.structId);
-      return '<div class="assetbox"><b>'+esc(x.p.name)+'</b> — '+x.years+' year'+(x.years===1?'':'s')+' at '+money(x.aav)+' a year, '+
-        esc(structById(x.structId).name)+', through '+(from + x.years - 1)+
+      return '<div class="assetbox"><b>'+esc(x.p.name)+'</b> — '+x.years+' extra year'+(x.years===1?'':'s')+
+        (x.len > x.years ? ' ('+x.len+' at the new price)' : '')+' at '+money(x.aav)+' a year, '+
+        esc(structById(x.structId).name)+', through '+(from + x.len - 1)+
         '<div class="tiny dim">'+pay.map((v,i)=> (from+i)+' '+money(v)).join(' · ')+'</div></div>';
     }).join('')+'</div>'+
     '<div class="hint">Nothing has been signed yet. One more check comes after this.</div>',
@@ -22781,15 +22815,16 @@ ACT.mextGo = async ()=>{
   const probs = mextProblems(list);
   if(probs.length){ mextShow(); return toast(probs[0],'bad', 7000); }
   for(const x of list){
-    if(S.settings.players.on){ const w = willAccept(x.p, x.p.contract.teamId, x.aav, x.years);
-      if(!w.ok){ mextShow(); return toast(x.p.name+' turns it down. '+askLabel(x.p, x.p.contract.teamId, x.years),'bad'); } }
+    if(S.settings.players.on){ const w = willAccept(x.p, x.p.contract.teamId, x.aav, x.len);
+      if(!w.ok){ mextShow(); return toast(x.p.name+' turns it down. '+askLabel(x.p, x.p.contract.teamId, x.len),'bad'); } }
   }
   /* A copy of the league just before, kept until it is deleted. */
   try{ await keepCopyNow('before extending '+list.map(x=> x.p.name).join(', ')); }catch(e){}
   list.forEach(x=>{
     const lq = ladderQuote(x.p);
     applyExtension(x.p, x.years, x.aav, x.structId);
-    logIt(teamName(m.team)+' extended '+x.p.name+' — '+x.years+' more year'+(x.years>1?'s':'')+' at '+money(x.aav)+' a year'+
+    logIt(teamName(m.team)+' extended '+x.p.name+' — '+x.years+' more year'+(x.years>1?'s':'')+
+      (x.len > x.years ? ' ('+x.len+' at the new price, taking over what was already priced)' : '')+' at '+money(x.aav)+' a year'+
       (lq && lq.raised ? ' (his draft price; the ladder asked '+money(lq.ladder)+')' : '')+extBasisNote(lq),
       {type:'extend', teams:[m.team], players:[x.p.id]});
   });
@@ -22801,8 +22836,7 @@ ACT.mextGo = async ()=>{
 ACT.extField = (d,el)=>{
   const e = ui.tmp.ext, c = byId(S.players,e.pid).contract;
   if(d.f==='years'){
-    const rx = rookieExtRoom(byId(S.players,e.pid));
-    const max = Math.max(1, Math.min(extMaxAdd(c), rx != null ? rx : Infinity));
+    const max = Math.max(1, extRoom(byId(S.players,e.pid)));
     /* The number typed replaces the one that was there. Emptied, the box waits
        for a number instead of putting a 1 straight back. Typed after the one
        already there — a 3 after a 2 — it is the 3 that is meant, not 23. */
@@ -22819,7 +22853,7 @@ ACT.extField = (d,el)=>{
     /* On the ladder the price is a base salary — the same every year whatever
        the length — so changing the years does not change it. */
     const lq = ladderMode() ? ladderQuote(byId(S.players,e.pid)) : null;
-    e.aav = lq ? lq.price : extensionQuote(byId(S.players,e.pid), e.years, e.offset).aav;
+    e.aav = lq ? lq.price : extensionQuote(byId(S.players,e.pid), extLen(c, e.years), e.offset).aav;
   }
   else if(d.f==='aav'){ /* the ladder's price is not for changing */ }
   else e.structId = el.value;
@@ -22833,6 +22867,24 @@ ACT.extField = (d,el)=>{
   }
 };
 ACT.extUseQuote = ()=>{ extModal(); };
+/* One year more or fewer — the buttons, and the arrow keys in the box. */
+ACT.extStep = (d)=>{
+  const e = ui.tmp.ext; if(!e) return;
+  const p = byId(S.players, e.pid); if(!p || !p.contract) return;
+  e.years = clamp((+e.years||1) + (+d.d||0), 1, Math.max(1, extRoom(p)));
+  extModal();
+  if(d.keys){
+    const nb = document.querySelector('#modalBox [data-k="exty"]');
+    if(nb){ try{ nb.focus({preventScroll:true}); nb.select(); }catch(_){} }
+  }
+};
+document.addEventListener('keydown', (ev)=>{
+  const t = ev.target;
+  if(!t || !t.matches || !t.matches('#modalBox [data-k="exty"]')) return;
+  if(ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+  ev.preventDefault();
+  ACT.extStep({d: ev.key === 'ArrowUp' ? 1 : -1, keys:true});
+});
 ACT.ladderPos = (d,el)=>{ ui.tmp.ladPos = el.value; render(); };
 ACT.extUseLadder = ()=>{
   const e = ui.tmp.ext, lq = ladderQuote(byId(S.players,e.pid));
@@ -22902,15 +22954,17 @@ ACT.extGo = ()=>{
   { const lq = ladderQuote(p); if(!lq) { closeModal(); return toast('There is no ladder price for him, so he cannot be extended','bad'); } e.aav = lq.price;
     if(lq.raised) extRaised = lq; extBasis = extBasisNote(lq); }
   { const why = extLimitProblem(p, +e.years||0, e.aav, e.structId); if(why) return toast(why,'bad'); }
-  const w = willAccept(p, c.teamId, e.aav, e.years);
+  const w = willAccept(p, c.teamId, e.aav, extLen(c, e.years));
   if(!w.ok){
     logIt(p.name+' turned down '+money(e.aav)+' a year from '+teamName(c.teamId),
       {type:'admin', teams:[c.teamId], players:[p.id]});
-    return toast(p.name+' turns it down. '+askLabel(p, c.teamId, e.years),'bad');
+    return toast(p.name+' turns it down. '+askLabel(p, c.teamId, extLen(c, e.years)),'bad');
   }
   try{ keepBackup(deep(S), 'before extending '+p.name); }catch(e2){}
+  const extLenSigned = extLen(c, e.years);
   applyExtension(p, e.years, e.aav, e.structId);
-  logIt(teamName(c.teamId)+' extended '+p.name+' — '+e.years+' more year'+(e.years>1?'s':'')+' at '+money(e.aav)+' a year'+
+  logIt(teamName(c.teamId)+' extended '+p.name+' — '+e.years+' more year'+(e.years>1?'s':'')+
+    (extLenSigned > e.years ? ' ('+extLenSigned+' at the new price, taking over what was already priced)' : '')+' at '+money(e.aav)+' a year'+
     (extRaised ? ' (his draft price; the ladder asked '+money(extRaised.ladder)+')' : '')+extBasis,
     {type:'extend', teams:[c.teamId], players:[p.id]});
   notify('Extension', teamName(c.teamId)+' locked up '+p.name+' through '+(p.contract.startYear+p.contract.years-1)+'.','good');
