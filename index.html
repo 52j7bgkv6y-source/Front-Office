@@ -2023,7 +2023,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08c · Extensions: never 4 games in a season, priced off the last season he played at all';
+const APP_BUILD = '2026-12-08d · Extensions: still on a rookie deal goes to the draft price; no season and no draft price, the lowest tier';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -11489,7 +11489,7 @@ VIEWS.teams = function(){
             if(x.loading) return '<span class="tiny dim" title="'+esc(x.why || '')+'">getting '+(x.loadingYear || 'his seasons')+'\u2026</span>';
             return '<span class="money">'+money(x.price)+'</span>'+
               '<div class="tiny dim">'+(x.rank ? esc(p.pos)+x.rank : '')+(x.now && x.basis != null && x.basis !== S.league.season
-                ? ' <span title="'+esc(x.note || '')+'">\u00b7 '+(x.basis === 'draft' ? 'draft price' : 'off '+x.basis)+'</span>' : '')+
+                ? ' <span title="'+esc(x.note || '')+'">\u00b7 '+(x.basis === 'draft' ? 'draft price' : x.basis === 'tier' ? 'lowest tier' : 'off '+x.basis)+'</span>' : '')+
                 (x.now ? '' : ' \u00b7 <span title="'+esc(x.why || 'He cannot be extended right now')+'">not now</span>')+'</div>';
           })()}</td>
           <td class="right" data-offtag="${p.id}">${(S.settings.tag||{}).on === false
@@ -19582,7 +19582,7 @@ function extLeftRows(tid){
     try{ if(waiverBarsExtension(p)) barred = 'He came in at '+money(+S.settings.waivers.salary || 1)+' off the wire, so he cannot be extended while the tag is on.'; }catch(e){}
     /* Short of his games with no time left: priced off last season, or at his rookie draft price. */
     const tag = !barred && x && x.now && x.basis != null && x.basis !== S.league.season
-      ? (x.basis === 'draft' ? 'his rookie draft price' : 'priced off '+x.basis) : '';
+      ? (x.basis === 'draft' ? 'his rookie draft price' : x.basis === 'tier' ? 'the lowest '+p.pos+' tier' : 'priced off '+x.basis) : '';
     return {p, price: x && !barred ? x.price : null, now: !!(x && x.now) && !barred, barred: !!barred,
       loading: !barred && !!(x && x.loading), tag,
       why: barred || (x && !x.now ? x.why || '' : tag && x.note ? x.note : '')};
@@ -22332,7 +22332,7 @@ function extInfoPanel(p, noFloorNote){
      games with no time left to get them, the season he is priced off. */
   const brk = g.ok && g.rank && g.basis !== y ? g.rank : rk;
   const d = brk && ladderOn ? ladderDetail(p.pos, brk.rank) : null;
-  const draftP = g.ok && g.draftPrice != null ? roundInc(g.draftPrice) : null;
+  const draftP = g.ok && g.draftPrice != null ? roundInc(g.draftPrice) : g.ok && g.tierPrice != null ? g.tierPrice : null;
   const head = '<div class="row" style="gap:16px;align-items:baseline;flex-wrap:wrap">'+
     '<div><div class="eyebrow">Season average rank</div><div class="big">'+(rk ? esc(p.pos)+rk.rank : '—')+'</div>'+
       '<div class="tiny dim">'+(rk ? 'of '+rk.of+' '+esc(p.pos)+'s'+(ladderByFpts() ? ', by fantasy points per game played' : ', blend of fantasy and real-life per game') : 'no games yet')+'</div></div>'+
@@ -22340,7 +22340,7 @@ function extInfoPanel(p, noFloorNote){
       '<div class="tiny dim">fantasy points per game played</div></div>'+
     '<div><div class="eyebrow">'+(draftP != null ? 'His extension' : 'Extension ladder price')+'</div><div class="big money">'+
       (draftP != null ? money(draftP) : d ? money(d.price) : '—')+'</div>'+
-      '<div class="tiny dim">a year'+(draftP != null ? ' — his rookie draft price'
+      '<div class="tiny dim">a year'+(draftP != null ? (g.tierPrice != null ? ' — the lowest '+esc(p.pos)+' tier' : ' — his rookie draft price')
         : brk && brk !== rk ? ' — off his '+brk.year+' rank, '+esc(p.pos)+brk.rank : '')+'</div></div>'+
     (d && extPriceFor(p, d.price).raised
       ? '<div data-rkfloorbig="1"><div class="eyebrow">His extension</div><div class="big money">'+money(extPriceFor(p, d.price).price)+'</div>'+
@@ -22385,8 +22385,8 @@ function extInfoPanel(p, noFloorNote){
     (g.loading ? '<div class="hint" data-extbasis="loading">'+esc(g.why || '')+'</div>' : '')+
     (!met && g.preview ? '<div class="tiny" style="margin-top:4px" data-extshort="1">Short of '+need+', he waits while his club still has the games for him to get there — '+
       (g.left != null ? g.left : extGamesLeft(p).n)+' left before extensions close. Once it cannot, he is priced off the last season he played '+need+
-      ', where his average per game put him at his position that year — never that many, the last season he played at all — '+
-      'and with no NFL season, at his rookie draft price.</div>' : '')+
+      ', where his average per game put him at his position that year. Never that many: the last season he played at all — '+
+      'unless he is still on his rookie deal, then his rookie draft price. No NFL season: his rookie draft price, or with none, the lowest '+esc(p.pos)+' tier.</div>' : '')+
     '<div class="tiny dim" style="margin-top:4px">The games needed is set in <b>Settings › Contracts</b> — '+
       '“Games he must play before you can extend him”.'+
       (isCommish() ? ' <a href="#" data-a="goContracts">Change it</a>' : ' Your commissioner sets it.')+'</div>';
@@ -22428,7 +22428,8 @@ function extSeasonLine(p, g){
 /* Said in the log when the price did not come from this season. */
 function extBasisNote(lq){
   if(!lq || !lq.gate || lq.gate.current || lq.gate.basis == null) return '';
-  return lq.draft ? ' (his rookie draft price — short of his games, no NFL season)'
+  if(lq.tier) return ' (the lowest '+lq.gate.tier.pos+' tier — short of his games, no NFL season, no draft price)';
+  return lq.draft ? ' (his rookie draft price — short of his games'+(String(lq.gate.note || '').indexOf('rookie deal') >= 0 ? ', still on his rookie deal)' : ', no NFL season)')
     : ' (priced off '+lq.gate.basis+' — short of his games)';
 }
 function ladderQuote(p){
@@ -22438,6 +22439,10 @@ function ladderQuote(p){
   if(g.draftPrice != null){
     const pr = roundInc(g.draftPrice);
     return {price: pr, ladder: pr, floor: null, raised: false, gate: g, work: null, draft: true};
+  }
+  /* No season and no draft price: the lowest tier at his position, as the ladder has it. */
+  if(g.tierPrice != null){
+    return {price: g.tierPrice, ladder: g.tierPrice, floor: null, raised: false, gate: g, work: ladderWorking(g.tier.pos, g.tier.from), tier: true};
   }
   if(!g.rank) return null;
   const x = extPriceFor(p, ladderPrice(p.pos, g.rank.rank));
@@ -22527,6 +22532,9 @@ function extModal(){
         ${lq && lq.draft ? '<div class="kv"><dt>Priced at</dt><dd>his rookie draft price</dd><dt>Drafted at</dt><dd class="money">'+
             money(lq.gate.draftPrice)+' <span class="dim tiny">base</span></dd><dt><b>Extended at</b></dt><dd class="money"><b>'+money(lq.price)+'</b></dd></div>'+
             (lq.gate.note ? '<div class="tiny dim" style="margin-top:6px">'+esc(lq.gate.note)+'</div>' : '')
+        : lq && lq.tier ? '<div class="kv"><dt>Priced at</dt><dd>the lowest '+esc(p.pos)+' tier — '+esc(p.pos)+' '+esc(lq.gate.tier.label)+'</dd>'+
+            '<dt>Priced off</dt><dd>'+esc(lq.gate.tier.how)+'</dd><dt><b>Extended at</b></dt><dd class="money"><b>'+money(lq.price)+'</b></dd></div>'+
+            (lq.gate.note ? '<div class="tiny dim" style="margin-top:6px">'+esc(lq.gate.note)+'</div>' : '')
         : lq?`<div class="kv">
           <dt>Season used</dt><dd data-extseason="${lq.gate.rank.year}"><b>${lq.gate.rank.year}</b> <span class="dim tiny">${extSeasonLine(p, lq.gate)}</span></dd>
           <dt>${p.pos} rank</dt><dd><b>${lq.gate.rank.rank}</b> of ${lq.gate.rank.of} <span class="dim tiny">in ${lq.gate.rank.year}</span></dd>
@@ -22564,8 +22572,12 @@ function extModal(){
         <select data-oninput="extField" data-f="structId">${S.settings.contracts.structures.map(x=>
           '<option value="'+x.id+'"'+(x.id===e.structId?' selected':'')+'>'+esc(x.name)+'</option>').join('')}</select></label>
     </div>
-    <div class="tiny dim" style="margin:8px 0 12px">${lq && lq.draft
-      ? 'He cannot get to his games before extensions close and has no NFL season to price him off, so he is extended at his rookie draft price. It cannot be changed.'
+    <div class="tiny dim" style="margin:8px 0 12px">${lq && lq.tier
+      ? 'He cannot get to his games before extensions close and has no NFL season or draft price to go on, so he is extended at the lowest tier for his position. It cannot be changed.'
+      : lq && lq.draft
+      ? (String(lq.gate.note || '').indexOf('rookie deal') >= 0
+        ? 'He cannot get to his games before extensions close, has never played them in a season, and is still on his rookie deal, so he is extended at his rookie draft price. It cannot be changed.'
+        : 'He cannot get to his games before extensions close and has no NFL season to price him off, so he is extended at his rookie draft price. It cannot be changed.')
       : lq && lq.raised
       ? 'The ladder asks '+money(lq.ladder)+', but a rookie cannot be extended for less than the '+money(lq.floor)+' he was drafted at, so that is the price. It cannot be changed.'
       : 'The price is set by the extension ladder and cannot be changed.'} Choose how many years to add and how the money is spread across them.</div>
@@ -33613,8 +33625,10 @@ function extLastCallWeek(){ return extDeadlineWeek() || 16; }
    table uses, kept on this phone and never with the league, so it costs the
    league server nothing. Seasons are looked at newest first and only fetched
    as they are needed (about 2 MB a season, once), never before his first NFL
-   season. A man with no NFL season at all — a rookie — is priced at the base
-   salary he was drafted at. */
+   season. A man who has never played that many but is still on his rookie
+   deal, or has no NFL season at all, is priced at the base salary he was
+   drafted at; one with no NFL season and no draft price either, at the lowest
+   tier at his position (2026-12-08d). */
 function extPrevYear(){ return (+S.league.season || 0) - 1; }
 /* Every week of that season is on this phone. */
 function extPrevReady(year){
@@ -33795,6 +33809,14 @@ function extShortGate(p, need, here){
   if(pr.loading) return {ok:false, basis:null, rank:null, games:here, left:gl.n, loading:true, loadingYear:pr.year,
     why: short+', so he is priced off the last season he played '+need+'. '+
       (pr.failed ? 'Sleeper did not answer for '+pr.year+' — trying again.' : 'Getting '+pr.year+' from Sleeper…')};
+  /* Never 4 in a season but still on the deal he was drafted on: his rookie
+     draft price, not the season he barely played (2026-12-08d). */
+  if(pr.rank && pr.short && onRookieDeal(p)){
+    const dr = rookieDraftBase(p);
+    if(dr != null) return {ok:true, basis:'draft', rank:null, draftPrice:dr, games:here, left:gl.n, current:false,
+      note: short+', he has never played '+need+' games in a season, and he is still on his rookie deal, so he is priced at his rookie draft price: '+
+        money(dr)+' base.'};
+  }
   if(pr.rank) return {ok:true, basis:pr.year, games:here, left:gl.n, current:false, prev:true,
     rank:{rank:pr.rank, of:pr.of, year:pr.year, live:false, ppg:pr.ppg, gp:pr.gp, short:!!pr.short},
     note: pr.short
@@ -33806,8 +33828,28 @@ function extShortGate(p, need, here){
   const db = rookieDraftBase(p);
   if(db != null) return {ok:true, basis:'draft', rank:null, draftPrice:db, games:here, left:gl.n, current:false,
     note: short+', and he has no NFL season to price him off, so he is priced at his rookie draft price: '+money(db)+' base.'};
+  /* No NFL season and no draft price either: the lowest tier at his position (2026-12-08d). */
+  const tier = extLowestTier(p.pos);
+  if(tier) return {ok:true, basis:'tier', rank:null, tierPrice:tier.price, tier, games:here, left:gl.n, current:false,
+    note: short+'. He has no NFL season to price him off and no rookie draft price, so he is priced at the lowest '+p.pos+
+      ' tier ('+p.pos+' '+tier.label+'): '+money(tier.price)+' a year.'};
   return {ok:false, basis:null, rank:null, games:here, left:gl.n,
-    why: short+'. He has no NFL season to price him off and no rookie draft price, so there is nothing to price him on.'};
+    why: short+'. He has no NFL season to price him off, no rookie draft price, and there is no '+p.pos+' ladder to price him on.'};
+}
+/* Still on the deal he was drafted on: taken in (or picked up in the week of)
+   the league's rookie draft, not through the free agency draft since, and this
+   season is one of the years of that first deal. */
+function onRookieDeal(p){
+  if(!p || !p.contract || rookieFrom(p) == null || rookieFreed(p)) return false;
+  const c = p.contract, e0 = (c.extensions||[])[0], orig = e0 && e0.prev ? e0.prev : c;
+  const start = +orig.startYear || 0, end = start + Math.max(1, +orig.years || 1) - 1;
+  return S.league.season >= start && S.league.season <= end;
+}
+/* The lowest tier on a position's ladder: its last price step, "N and below". */
+function extLowestTier(pos){
+  const rows = ladderRows(pos);
+  const r = rows[rows.length - 1];
+  return r ? {pos, label: r.label, how: r.how, price: r.price, from: r.from} : null;
 }
 
 function canExtend(p){
@@ -42620,7 +42662,8 @@ VIEWS.settings = function(){
             <div class="hint">${ct.minGames>0
               ? 'Short of that, he waits while his club still has the games for him to get to '+ct.minGames+' before extensions close. '+
                 'Once it cannot, he is priced off the last season he played '+ct.minGames+' \u2014 where his average per game put him at his position '+
-                'that year, from Sleeper. Never that many: the last season he played at all. No NFL season: his rookie draft price.'
+                'that year, from Sleeper. Never that many: the last season he played at all, unless he is still on his rookie deal \u2014 then his rookie draft price. '+
+                'No NFL season: his rookie draft price, or with none, the lowest tier at his position.'
               : 'No gate — anyone can be extended at any time.'}</div>
             <div class="hr"></div>
             <label class="check"><input type="checkbox" data-set="settings.contracts.ladder.on" ${ct.ladder.on?'checked':''}>
