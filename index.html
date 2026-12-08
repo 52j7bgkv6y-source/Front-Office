@@ -1942,6 +1942,65 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .xlwho a{color:inherit;text-decoration:none}
 .xlprice{flex:none;text-align:right}
 .xlwhy{flex:1 1 100%}
+/* ── the playoff picture and clinch scenarios ── */
+.poffyou{margin-bottom:10px}
+.poffg{gap:14px}
+.poffl{display:flex;flex-direction:column}
+.poffr{display:flex;align-items:center;gap:8px;padding:5px 6px;border-bottom:1px solid var(--rule-soft);min-width:0;border-radius:6px}
+.poffr:last-child{border-bottom:0}
+.poffr.me{background:var(--chip)}
+.poffr .teampic.badge.sm{width:24px;height:24px;border-radius:6px;flex:none}
+.poffs{width:18px;text-align:right;color:var(--dim);flex:none}
+.poffn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poffr1{margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.clmark{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;font-size:11px;font-weight:700;
+  margin-left:5px;vertical-align:1px;border:1px solid var(--rule);line-height:1}
+.clmark.y{color:var(--brass);border-color:var(--warn-edge)}
+.clmark.x{color:var(--sage);border-color:var(--good-edge)}
+.clmark.e{color:var(--dim)}
+.clhead2{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.clhead2 .spacer,.clct .spacer{flex:1 1 auto}
+.cltoggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--dim);font-size:14px;user-select:none}
+.cltoggle input{position:absolute;opacity:0;width:1px;height:1px}
+.cltrack{position:relative;width:40px;height:22px;border-radius:11px;background:var(--well);border:1px solid var(--rule);transition:background .15s}
+.cltrack i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dim);transition:left .15s,background .15s}
+.cltoggle input:checked + .cltrack{background:var(--brass-deep);border-color:var(--brass)}
+.cltoggle input:checked + .cltrack i{left:20px;background:var(--bone)}
+.clcard{border:1px solid var(--rule);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--ink-2)}
+.clcard.me{border-color:var(--brass)}
+.clct{display:flex;align-items:center;gap:10px;min-width:0}
+.clctn{min-width:0}
+.clctn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clwhat{margin:10px 0 6px;font-size:14px;color:var(--dim)}
+.clwhat.good{color:var(--sage)}
+.clrow{display:flex;align-items:center;gap:8px;background:var(--well);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.clterms{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.clplus{color:var(--dim)}
+.clor{flex:none;color:var(--dim);font-size:12px;letter-spacing:.04em}
+.clwin{color:var(--brass)}
+.clms{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.clmatch{display:flex;align-items:center;gap:6px;border:1px solid var(--rule-soft);border-radius:10px;padding:8px}
+.clside{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px}
+.clside.r{flex-direction:row-reverse;text-align:right}
+.clsn{min-width:0}
+.clsn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clvs{flex:none;color:var(--dim);font-size:12px}
+.clchips{display:flex;flex-wrap:wrap;gap:6px}
+.clchip{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;font-size:13px;display:inline-flex;align-items:center}
+.clchip.me{border-color:var(--brass)}
+.cltabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--rule-soft)}
+.cltabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:8px 10px;font:inherit;cursor:pointer}
+.cltabs button.on{color:var(--bone);border-bottom-color:var(--brass)}
+.clseedpick{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.clseedpick select{flex:1 1 200px;min-width:0;max-width:100%}
+.clseeds{display:flex;gap:6px;flex-wrap:wrap}
+.clseed{width:38px;height:38px;border-radius:10px;border:1px solid var(--rule);background:var(--well);color:var(--bone);font:inherit;font-weight:600;cursor:pointer}
+.clseed.no{color:var(--dim);text-decoration:line-through;opacity:.7}
+.clseed.on{border-color:var(--brass);background:var(--brass-deep);color:var(--bone);text-decoration:none;opacity:1}
+.clsay{margin:6px 0 10px}
+.clway{border-top:1px solid var(--rule-soft);padding-top:8px;margin-top:8px}
+.clway:first-of-type{border-top:0;margin-top:4px}
+.clwaytit{font-weight:600}
 </style>
 </head>
 <body>
@@ -1964,7 +2023,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-07d · Extensions left: each owner’s list goes to his inbox before the deadline; the league chat is untouched';
+const APP_BUILD = '2026-12-08c · Extensions: never 4 games in a season, priced off the last season he played at all';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -6877,6 +6936,7 @@ VIEWS.dash = function(){
         <div class="s">${unpaid.length?esc(unpaid.length+' still owing'):'Everyone has paid'}</div></div>
     </div>
     ${gmDashStrip(t.id)}
+    ${(()=>{ try{ return playoffPictureHTML(t.id); }catch(e){ console.error(e); return ''; } })()}
   </div>
 
   ${(pend.length||mine.length||interestFor(t.id).length) ? `
@@ -11426,8 +11486,11 @@ VIEWS.teams = function(){
                ladder's price for where he ranks, marked as such. */
             const x = extTodayFor(p);
             if(!x) return '<span class="dim" title="No games this season to rank him on yet">\u2014</span>';
+            if(x.loading) return '<span class="tiny dim" title="'+esc(x.why || '')+'">getting '+(x.loadingYear || 'his seasons')+'\u2026</span>';
             return '<span class="money">'+money(x.price)+'</span>'+
-              '<div class="tiny dim">'+(x.rank ? esc(p.pos)+x.rank : '')+(x.now ? '' : ' \u00b7 <span title="'+esc(x.why || 'He cannot be extended right now')+'">not now</span>')+'</div>';
+              '<div class="tiny dim">'+(x.rank ? esc(p.pos)+x.rank : '')+(x.now && x.basis != null && x.basis !== S.league.season
+                ? ' <span title="'+esc(x.note || '')+'">\u00b7 '+(x.basis === 'draft' ? 'draft price' : 'off '+x.basis)+'</span>' : '')+
+                (x.now ? '' : ' \u00b7 <span title="'+esc(x.why || 'He cannot be extended right now')+'">not now</span>')+'</div>';
           })()}</td>
           <td class="right" data-offtag="${p.id}">${(S.settings.tag||{}).on === false
             ? '<span class="dim" title="This league has no franchise tag">\u2014</span>'
@@ -11864,7 +11927,7 @@ VIEWS.teams = function(){
           return `<tr class="${t.id===tid?'me':''}">
             <td class="num">${seed?'<span class="pill ok">'+seed+'</span>':'<span class="dim">'+(i+1)+'</span>'}</td>
             <td><div class="row" style="gap:7px;align-items:center;flex-wrap:nowrap">${teamBadge(t,'sm')}
-              <b style="font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</b>${honorsHTML(t.id)}${seed&&seed<=P.byes?' <span class="tiny good">bye</span>':''}</div>
+              <b style="font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</b>${clMarkHTML(t.id)}${honorsHTML(t.id)}${seed&&seed<=P.byes?' <span class="tiny good">bye</span>':''}</div>
               ${commishLabel(t.id)}
               ${phantomWins(t)?'<span class="pill warn" title="commissioner win — draft order only">+'+phantomWins(t)+' phantom</span>':''}
               ${t._why?'<div class="tiny dim">tie broken on '+esc(t._why)+'</div>':''}</td>
@@ -11895,7 +11958,9 @@ VIEWS.teams = function(){
             })()}</td></tr>`;
         }).join('')}
         </tbody></table></div>
-        <div class="pb"><div class="hint">Top ${P.teams} make the playoffs${P.byes?', top '+P.byes+' on a bye':''}.
+        <div class="pb"><div class="tiny dim" style="margin-bottom:4px">${clLegendHTML()} ·
+          <a href="#" data-a="clinchOpen" style="color:var(--brass)">clinch scenarios</a></div>
+          <div class="hint">Top ${P.teams} make the playoffs${P.byes?', top '+P.byes+' on a bye':''}.
           ${wildcardOn() ? 'The last place goes to whoever has scored the most points without earning one on record'+
             ((()=>{ const w = wildcardTeam(); return w ? ' — as things stand, <b>'+esc(w.name)+'</b>' : ''; })())+'. ' : ''}
           Points, points against, SOS and efficiency move as the games do. A win, a loss, the
@@ -19515,7 +19580,12 @@ function extLeftRows(tid){
     let x = null; try{ x = extTodayFor(p); }catch(e){}
     let barred = '';
     try{ if(waiverBarsExtension(p)) barred = 'He came in at '+money(+S.settings.waivers.salary || 1)+' off the wire, so he cannot be extended while the tag is on.'; }catch(e){}
-    return {p, price: x && !barred ? x.price : null, now: !!(x && x.now) && !barred, barred: !!barred, why: barred || (x && !x.now ? x.why || '' : '')};
+    /* Short of his games with no time left: priced off last season, or at his rookie draft price. */
+    const tag = !barred && x && x.now && x.basis != null && x.basis !== S.league.season
+      ? (x.basis === 'draft' ? 'his rookie draft price' : 'priced off '+x.basis) : '';
+    return {p, price: x && !barred ? x.price : null, now: !!(x && x.now) && !barred, barred: !!barred,
+      loading: !barred && !!(x && x.loading), tag,
+      why: barred || (x && !x.now ? x.why || '' : tag && x.note ? x.note : '')};
   }).sort((a,b)=> (a.barred - b.barred) || ((b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price)) || String(a.p.name).localeCompare(String(b.p.name)));
 }
 /* When extensions close: the first kickoff of the deadline week, or — while
@@ -19540,7 +19610,9 @@ function extLeftShut(){
 /* One line of a list, as plain text. */
 function extLeftLine(r){
   return '• '+r.p.name+', '+r.p.pos+(r.p.nfl ? ' '+r.p.nfl : '')+
-    (r.barred ? ' — cannot be extended (off the wire)' : r.price != null ? ' — '+money(r.price)+' a season today' : '');
+    (r.barred ? ' — cannot be extended (off the wire)'
+      : r.price != null ? ' — '+money(r.price)+' a season today'+(r.tag ? ', '+r.tag : '')
+      : r.loading ? ' — price not ready yet' : '');
 }
 /* One team's list as plain text, to send to its manager. */
 function extLeftText(tid){
@@ -19571,7 +19643,9 @@ function extLeftHTML(){
       '<div class="pb xllist">'+(rows.length ? rows.map(r=> '<div class="xlrow"><div class="xlwho">'+
           '<a href="#" data-a="playerCard" data-id="'+esc(r.p.id)+'"><b>'+esc(r.p.name)+'</b></a> '+posTag(r.p.pos)+
           (r.p.nfl ? ' <span class="tiny dim">'+esc(r.p.nfl)+'</span>' : '')+'</div>'+
-          '<div class="xlprice">'+(r.barred ? '<span class="tiny warn">cannot be extended</span>' : r.price != null ? '<b class="num">'+money(r.price)+'</b> <span class="tiny dim">a season today</span>' : '<span class="tiny dim">no price yet</span>')+'</div>'+
+          '<div class="xlprice">'+(r.barred ? '<span class="tiny warn">cannot be extended</span>'
+            : r.price != null ? '<b class="num">'+money(r.price)+'</b> <span class="tiny dim">a season today'+(r.tag ? ' · '+esc(r.tag) : '')+'</span>'
+            : r.loading ? '<span class="tiny dim">getting his seasons…</span>' : '<span class="tiny dim">no price yet</span>')+'</div>'+
           (r.why ? '<div class="tiny dim xlwhy">'+esc(r.why)+'</div>' : '')+'</div>').join('')
         : '<div class="tiny dim">Nobody on the last year of a deal.</div>')+'</div></div>';
   }).join('');
@@ -19639,6 +19713,9 @@ function extLeftRun(at){
      put in the chat still reaches every inbox. */
   const key = 'xlm:'+season+':'+k;
   if(E.posted[key]) return n;
+  /* Anyone short of his games is priced off last season, which has to be on
+     this phone before the lists go — they go on the next round once it is. */
+  if(S.teams.some(t=> extLeftRows(t.id).some(r=> r.loading))) return n;
   /* In the last week, the two-week one is past: it is not sent late. */
   if(k === 1 && !E.posted['xlm:'+season+':2']) E.posted['xlm:'+season+':2'] = now;
   E.posted[key] = now;
@@ -19662,6 +19739,936 @@ function extLeftRun(at){
   return 1;
 }
 
+/* ---- Who is in, who is out, and what it takes (2026-12-08a) -------------------
+   Every result still to come in the regular season is played out — this week's
+   undecided matchups and every week after it, the week played on the table
+   paired off the table as it would stand by then — and each team's place is
+   read off the end of every one of those seasons.
+   Level records go through the league's own tiebreak chain. Head to head and
+   SOS follow from who wins, so they are settled exactly. Points for, points
+   against and efficiency are not known until the games are played, so a tie
+   that comes down to one of those could go either way: for a clinch it is taken
+   as lost, for elimination as won.
+   When the last place goes on points, nobody is called in on it until the last
+   game is played; a team is only out of it once it is further behind on points
+   than the best week anyone has had this season could make up, for every game
+   it has left.
+   Played out in full while there are 14 or fewer results to come (about the
+   last two weeks); before that the marks come from simple counting, and there
+   are no week-by-week scenarios. Worked out on the phone, from the league as it
+   already is — nothing is fetched and nothing is saved. */
+const CL_MAX_GAMES = 14;
+function clCfg(){
+  const P = S.settings.playoffs || {};
+  const n = S.teams.length, size = clamp(+P.teams||0, 0, n);
+  const pts = wildcardOn() && size >= 2;
+  return {n, size, byes: clamp(+P.byes||0, 0, size), cut: pts ? size - 1 : size, pts,
+    R: lastRegularWeek(), chain: tiebreakChain()};
+}
+function clGames(list, ix){
+  return (list||[]).map(g=> [ix[g.home], ix[g.away]]).filter(p=> p[0] != null && p[1] != null && p[0] !== p[1]);
+}
+/* Everything the playing-out needs, as numbers. */
+function clState(){
+  const cfg = clCfg(), n = cfg.n, ix = {};
+  S.teams.forEach((t, i)=> ix[t.id] = i);
+  const z = ()=> Array.from({length:n}, ()=> new Float64Array(n));
+  const st = {cfg, n, ix, ids: S.teams.map(t=> t.id), names: S.teams.map(t=> String(t.name||'')),
+    wins: new Float64Array(n), pf: new Float64Array(n), left: new Int8Array(n),
+    hw: z(), hg: z(), oc: z(), weeks: [], unknown: false, decided: []};
+  S.teams.forEach((t, i)=>{ const r = liveRecord(t); st.wins[i] = (+r.w||0) + 0.5*(+r.t||0); st.pf[i] = +r.pf||0; });
+  Object.keys(S.h2h||{}).forEach(a=> Object.keys(S.h2h[a]||{}).forEach(b=>{
+    const i = ix[a], j = ix[b], r = S.h2h[a][b];
+    if(i == null || j == null || !r) return;
+    st.hw[i][j] += (+r.w||0) + 0.5*(+r.t||0);
+    st.hg[i][j] += (+r.w||0) + (+r.l||0) + (+r.t||0);
+  }));
+  (S.schedule||[]).forEach(g=>{
+    if(g.hp == null || g.ap == null) return;
+    const i = ix[g.home], j = ix[g.away];
+    if(i == null || j == null) return;
+    st.oc[i][j]++; st.oc[j][i]++;
+  });
+  const cur = +S.live.week || 1, R = cfg.R;
+  st.cur = cur;
+  if(cur > R) return st;
+  /* This week: a matchup already settled is a result like any other (it is in
+     the record, but not in head to head or SOS until the week is closed);
+     the rest are still to be decided. */
+  const und = [];
+  (S.live.matchups||[]).forEach(m=>{
+    const i = ix[m.home], j = ix[m.away];
+    if(i == null || j == null) return;
+    const closed = (S.schedule||[]).some(g=> +g.week === cur && g.hp != null && (g.home === m.home || g.away === m.home));
+    if(closed) return;
+    if(liveRecord(S.teams[i]).done){
+      const lw = liveWeek(m.home);
+      const a = lw ? +lw.got||0 : 0, b = lw ? +lw.oppGot||0 : 0;
+      const h = a > b ? 1 : a < b ? 0 : 0.5;
+      st.hw[i][j] += h; st.hw[j][i] += 1 - h; st.hg[i][j]++; st.hg[j][i]++;
+      st.oc[i][j]++; st.oc[j][i]++;
+      st.decided.push([i, j, h]);
+    } else und.push([i, j]);
+  });
+  if(und.length){ st.weeks.push({week:cur, games:und}); und.forEach(([i, j])=>{ st.left[i]++; st.left[j]++; }); }
+  for(let w = cur + 1; w <= R; w++){
+    for(let i = 0; i < n; i++) st.left[i]++;
+    if(st.unknown) continue;
+    if(w === seededWeek()){
+      /* Paired off the table: known now only if it is the next week to be played. */
+      if(!st.weeks.length){
+        const g = clGames(weekFixtures(w), ix);
+        if(g.length){ st.weeks.push({week:w, games:g}); continue; }
+      }
+      st.weeks.push({week:w, seeded:true});
+      continue;
+    }
+    const g = clGames(fixturesFor(w), ix);
+    if(!g.length){ st.unknown = true; continue; }
+    st.weeks.push({week:w, games:g});
+  }
+  return st;
+}
+function clPathGames(path, a, b){
+  let k = 0;
+  for(const e of path) if((e[0] === a && e[1] === b) || (e[0] === b && e[1] === a)) k++;
+  return k;
+}
+function clPathWins(path, a, b){
+  let k = 0;
+  for(const e of path) if(e[2] === a && (e[0] === b || e[1] === b)) k++;
+  return k;
+}
+/* SOS as the standings count it: the wins of every team you played, once for
+   each time you played them. */
+function clSos(st, a, wins, path){
+  let s = 0;
+  const row = st.oc[a];
+  for(let b = 0; b < st.n; b++) if(row[b]) s += row[b] * wins[b];
+  for(const e of path){
+    if(e[0] === a) s += wins[e[1]];
+    else if(e[1] === a) s += wins[e[0]];
+  }
+  return s;
+}
+/* A level group put in order, as far as the results alone can put it: a list of
+   blocks, each block still level. `approx` reads points and efficiency as they
+   stand now instead — only for pairing the week played on the table. */
+function clResolve(st, g, wins, path, approx){
+  if(g.length < 2) return [g];
+  for(const step of st.cfg.chain){
+    let vals;
+    if(step === 'h2h'){
+      let met = true;
+      for(let x = 0; x < g.length && met; x++)
+        for(let y = x + 1; y < g.length; y++)
+          if(st.hg[g[x]][g[y]] + clPathGames(path, g[x], g[y]) <= 0){ met = false; break; }
+      if(!met) continue;
+      vals = g.map(a=>{
+        let w = 0, m = 0;
+        g.forEach(b=>{ if(b === a) return; w += st.hw[a][b] + clPathWins(path, a, b); m += st.hg[a][b] + clPathGames(path, a, b); });
+        return m ? w / m : 0;
+      });
+    } else if(step === 'opp'){
+      vals = g.map(a=> clSos(st, a, wins, path));
+    } else if(approx){
+      const f = TIE_LIVE[step] || (TIEBREAKS[step] && TIEBREAKS[step].val);
+      vals = g.map(a=> f ? +f(S.teams[a]) || 0 : 0);
+    } else return [g];
+    vals = vals.map(v=> Math.round(v * 1e6) / 1e6);
+    const levels = Array.from(new Set(vals)).sort((x, y)=> y - x);
+    if(levels.length < 2) continue;
+    let out = [];
+    levels.forEach(v=>{ out = out.concat(clResolve(st, g.filter((a, i)=> vals[i] === v), wins, path, approx)); });
+    return out;
+  }
+  /* Nothing separates them: the coin toss, which the standings settle by name. */
+  return g.slice().sort((a, b)=> st.names[a].localeCompare(st.names[b])).map(a=> [a]);
+}
+/* Where each team could finish: best[] and worst[], 1-based. Level groups are
+   untangled wherever they reach into the playoff places, so every seed is read
+   exactly; below the places the order does not matter. */
+function clPlace(st, wins, path, best, worst){
+  const n = st.n, ord = st._ord || (st._ord = []);
+  ord.length = 0;
+  for(let i = 0; i < n; i++) ord.push(i);
+  ord.sort((a, b)=> wins[b] - wins[a]);
+  const top = Math.max(st.cfg.size, st.cfg.cut, st.cfg.byes);
+  let s = 0;
+  while(s < n){
+    let e = s;
+    while(e + 1 < n && wins[ord[e+1]] === wins[ord[s]]) e++;
+    const ps = s + 1, pe = e + 1;
+    if(e === s){ best[ord[s]] = worst[ord[s]] = ps; }
+    else if(ps <= top){
+      let p = ps;
+      clResolve(st, ord.slice(s, e + 1), wins, path, false).forEach(b=>{
+        b.forEach(i=>{ best[i] = p; worst[i] = p + b.length - 1; });
+        p += b.length;
+      });
+    } else for(let x = s; x <= e; x++){ best[ord[x]] = ps; worst[ord[x]] = pe; }
+    s = e + 1;
+  }
+}
+/* The week played on the table, paired as it would stand: first v second,
+   third v fourth, and on down. */
+function clPairs(st, wins, path){
+  const n = st.n, ord = [];
+  for(let i = 0; i < n; i++) ord.push(i);
+  ord.sort((a, b)=> wins[b] - wins[a]);
+  let order = [], s = 0;
+  while(s < n){
+    let e = s;
+    while(e + 1 < n && wins[ord[e+1]] === wins[ord[s]]) e++;
+    clResolve(st, ord.slice(s, e + 1), wins, path, true).forEach(b=>{ order = order.concat(b); });
+    s = e + 1;
+  }
+  const out = [];
+  for(let i = 0; i + 1 < order.length; i += 2) out.push([order[i], order[i+1]]);
+  return out;
+}
+/* Every way the rest of the regular season can go, grouped by how this week goes. */
+function clEnumerate(st){
+  const n = st.n, W = st.weeks, c = st.cfg;
+  const first = W[0];
+  const k = first.games.length, nO = 1 << k;
+  /* Seeds on record run 1..R0 (bit k); bit 0 is "outside them". */
+  const R0 = c.pts ? c.cut : c.size;
+  /* With one week after this one and no more than four ways this week can go,
+     each of those ways keeps its own breakdown of the week after. */
+  const branchy = W.length === 2 && nO <= 4;
+  const res = {k, byeAll: [], spotAll: [], spotAny: [], seedLock: [], seedPoss: [], branches: branchy ? [] : null, R0, evals: 0};
+  const wins = Float64Array.from(st.wins), path = [];
+  const best = new Int8Array(n), worst = new Int8Array(n);
+  let curX = 0, br = null;
+  for(let o = 0; o < nO; o++){
+    const bA = new Uint8Array(n).fill(1), sA = new Uint8Array(n).fill(1), sY = new Uint8Array(n);
+    const sl = new Uint16Array(n).fill(0xFFFF), sp = new Uint16Array(n);
+    first.games.forEach(([i, j], g)=>{ const w = (o >> g) & 1 ? j : i; wins[w] += 1; path.push([i, j, w]); });
+    br = null;
+    const leaf = ()=>{
+      res.evals++;
+      clPlace(st, wins, path, best, worst);
+      for(let t = 0; t < n; t++){
+        if(worst[t] > c.byes) bA[t] = 0;
+        if(worst[t] > c.cut) sA[t] = 0;
+        if(best[t] <= c.cut) sY[t] = 1;
+        const lo = best[t], hi = worst[t];
+        let cert = 0, poss = 0;
+        for(let q = lo; q <= Math.min(hi, R0); q++) poss |= 1 << q;
+        if(lo === hi && lo <= R0) cert |= 1 << lo;
+        if(hi > R0) poss |= 1;
+        if(lo > R0) cert |= 1;
+        sl[t] &= cert; sp[t] |= poss;
+        if(br){ br.cert[curX][t] = cert; br.poss[curX][t] = poss; }
+      }
+    };
+    const rec = (wi)=>{
+      if(wi === W.length) return leaf();
+      const wk = W[wi];
+      const games = wk.seeded ? clPairs(st, wins, path) : wk.games;
+      const m = games.length, base = path.length;
+      if(branchy && wi === 1){
+        br = {games: games.map(([i, j])=> ({home: st.ids[i], away: st.ids[j]})), k: m,
+          cert: Array.from({length: 1 << m}, ()=> new Uint16Array(n)), poss: Array.from({length: 1 << m}, ()=> new Uint16Array(n))};
+      }
+      for(let x = 0; x < (1 << m); x++){
+        if(wi === 1) curX = x;
+        for(let g = 0; g < m; g++){ const i = games[g][0], j = games[g][1], w = (x >> g) & 1 ? j : i; wins[w] += 1; path.push([i, j, w]); }
+        rec(wi + 1);
+        while(path.length > base){ const e = path.pop(); wins[e[2]] -= 1; }
+      }
+    };
+    if(W.length === 1){ curX = 0; leaf(); } else rec(1);
+    while(path.length){ const e = path.pop(); wins[e[2]] -= 1; }
+    res.byeAll.push(bA); res.spotAll.push(sA); res.spotAny.push(sY);
+    res.seedLock.push(sl); res.seedPoss.push(sp);
+    if(branchy) res.branches.push(br);
+  }
+  return res;
+}
+/* The fewest, shortest ways of putting a set of this week's results: each way a
+   list of [game, winner] that settles it whatever the other games do. */
+function clDnf(k, f){
+  const N = 1 << k, imps = [];
+  for(let care = 0; care < N; care++){
+    for(let v = care; ; v = (v - 1) & care){
+      let all = true;
+      for(let m = 0; m < N; m++) if((m & care) === v && !f[m]){ all = false; break; }
+      if(all) imps.push({care, v});
+      if(v === 0) break;
+    }
+  }
+  const primes = imps.filter(a=> !imps.some(b=> b !== a && b.care !== a.care && (b.care & a.care) === b.care && (a.v & b.care) === b.v));
+  const ones = [];
+  for(let m = 0; m < N; m++) if(f[m]) ones.push(m);
+  if(!ones.length) return [];
+  const cov = primes.map(p=> ones.filter(m=> (m & p.care) === p.v));
+  const bits = (x)=>{ let b = 0; while(x){ b += x & 1; x >>= 1; } return b; };
+  let pick = null;
+  if(primes.length <= 16){
+    /* Exact: the fewest ways, then the fewest conditions. */
+    let bestN = 1e9, bestL = 1e9;
+    for(let mask = 1; mask < (1 << primes.length); mask++){
+      const cnt = bits(mask);
+      if(cnt > bestN) continue;
+      const seen = new Set();
+      let lits = 0;
+      for(let p = 0; p < primes.length; p++) if(mask & (1 << p)){ cov[p].forEach(m=> seen.add(m)); lits += bits(primes[p].care); }
+      if(seen.size !== ones.length) continue;
+      if(cnt < bestN || (cnt === bestN && lits < bestL)){ bestN = cnt; bestL = lits; pick = mask; }
+    }
+    pick = primes.filter((p, i)=> pick & (1 << i));
+  } else {
+    const left = new Set(ones);
+    pick = [];
+    while(left.size){
+      let bi = -1, bc = -1;
+      primes.forEach((p, i)=>{ const c = cov[i].filter(m=> left.has(m)).length - bits(p.care) * 0.01; if(c > bc){ bc = c; bi = i; } });
+      pick.push(primes[bi]); cov[bi].forEach(m=> left.delete(m));
+    }
+  }
+  return pick.map(p=>{
+    const t = [];
+    for(let g = 0; g < k; g++) if(p.care & (1 << g)) t.push([g, (p.v >> g) & 1]);
+    return t;
+  });
+}
+/* Kept between draws; worked out again only when a result or a fixture changes. */
+let CL_CACHE = {key:'', base:null};
+function clBase(){
+  const st = clState(), c = st.cfg, n = st.n;
+  const seededAhead = st.weeks.some(w=> w.seeded);
+  const key = JSON.stringify([c, st.cur, Array.from(st.wins), st.weeks.map(w=> w.seeded ? 's' : w.games), st.decided,
+    st.hw.map(r=> Array.from(r)), st.unknown, Array.from(st.left), S.teams.map(t=> t.id+'|'+t.name),
+    seededAhead ? S.teams.map((t, i)=> i).sort((a, b)=> st.pf[b] - st.pf[a]) : 0]);
+  if(CL_CACHE.key === key) return Object.assign({}, CL_CACHE.base, {st});
+  const total = st.weeks.reduce((a, w)=> a + (w.seeded ? Math.floor(n / 2) : w.games.length), 0);
+  const base = {cfg:c, cur:st.cur, mode:'', week:null, games:[], k:0, bye:[], spot:[], recOut:[], byeDnf:[], spotDnf:[], evals:0,
+    seedLock:null, seedPoss:null, branches:null, m:0, R0: c.pts ? c.cut : c.size, lo:[], hi:[]};
+  if(!c.size){ base.mode = 'none'; }
+  else if(!st.weeks.length && !st.unknown){
+    /* The regular season is played: the field is what it is. */
+    base.mode = 'final';
+    const field = playoffField(), at = {};
+    field.forEach((t, i)=> at[t.id] = i + 1);
+    S.teams.forEach((t, i)=>{
+      base.bye[i] = !!at[t.id] && at[t.id] <= c.byes;
+      base.spot[i] = !!at[t.id];
+      base.recOut[i] = !at[t.id];
+    });
+  } else if(st.unknown || total > CL_MAX_GAMES || (st.weeks[0] && st.weeks[0].seeded)){
+    /* Too far out to play every week through: simple counting. */
+    base.mode = 'count';
+    for(let t = 0; t < n; t++){
+      let ahead = 0, sure = 0;
+      for(let u = 0; u < n; u++){
+        if(u === t) continue;
+        if(st.wins[u] + st.left[u] >= st.wins[t]) ahead++;
+        if(st.wins[u] > st.wins[t] + st.left[t]) sure++;
+      }
+      base.bye[t] = c.byes > 0 && 1 + ahead <= c.byes;
+      base.spot[t] = 1 + ahead <= c.cut;
+      base.recOut[t] = 1 + sure > c.cut;
+      base.lo[t] = 1 + sure; base.hi[t] = 1 + ahead;
+    }
+  } else {
+    base.mode = 'exact';
+    const r = clEnumerate(st), nO = 1 << r.k;
+    base.week = st.weeks[0].week; base.k = r.k; base.evals = r.evals;
+    base.seedLock = r.seedLock; base.seedPoss = r.seedPoss; base.branches = r.branches; base.m = st.weeks.length - 1;
+    base.nextWeek = st.weeks[1] ? st.weeks[1].week : null;
+    base.games = st.weeks[0].games.map(([i, j])=> ({home: st.ids[i], away: st.ids[j]}));
+    for(let t = 0; t < n; t++){
+      const fb = new Uint8Array(nO), fs = new Uint8Array(nO);
+      let anyRec = false;
+      for(let o = 0; o < nO; o++){ fb[o] = r.byeAll[o][t]; fs[o] = r.spotAll[o][t]; if(r.spotAny[o][t]) anyRec = true; }
+      const allB = fb.every(x=> x), allS = fs.every(x=> x);
+      base.bye[t] = c.byes > 0 && allB;
+      base.spot[t] = allS;
+      base.recOut[t] = !anyRec;
+      base.byeDnf[t] = c.byes > 0 && !allB && fb.some(x=> x) ? clDnf(r.k, fb) : null;
+      base.spotDnf[t] = !allS && fs.some(x=> x) ? clDnf(r.k, fs) : null;
+    }
+  }
+  CL_CACHE = {key, base};
+  return Object.assign({}, base, {st});
+}
+/* The best week anyone has had this season: as far as one team's points can
+   move in a week, for the points race. */
+function clCap(){
+  let hi = 0;
+  (S.schedule||[]).forEach(g=>{ if(g.hp != null) hi = Math.max(hi, +g.hp||0, +g.ap||0); });
+  return hi > 0 ? Math.round(hi * 100) / 100 : 200;
+}
+/* Everything the screens need: per team, and the points race. */
+function clinchInfo(){
+  if(!S || !Array.isArray(S.teams) || S.teams.length < 2 || !S.settings || !S.settings.playoffs) return null;
+  return memo('clinchInfo', ()=>{
+    const b = clBase(), st = b.st, c = b.cfg, n = st.n, cap = clCap();
+    const pfMax = (t)=> st.pf[t] + cap * st.left[t];
+    const teams = {};
+    for(let t = 0; t < n; t++){
+      let out = b.recOut[t];
+      if(out && c.pts && b.mode !== 'final'){
+        /* Still alive on points unless someone sure to miss out on record is
+           already out of reach — or enough teams are that one of them must. */
+        let reach = 0, deadBy = null;
+        for(let u = 0; u < n; u++){
+          if(u === t || !(st.pf[u] > pfMax(t))) continue;
+          reach++;
+          if(b.recOut[u] && deadBy == null) deadBy = u;
+        }
+        out = deadBy != null || reach >= c.size;
+      }
+      let ptsDead = !c.pts;
+      if(c.pts && b.mode !== 'final'){
+        let reach = 0, deadBy = false;
+        for(let u = 0; u < n; u++){ if(u === t || !(st.pf[u] > pfMax(t))) continue; reach++; if(b.recOut[u]) deadBy = true; }
+        ptsDead = deadBy || reach >= c.size;
+      }
+      teams[st.ids[t]] = {i:t, bye: !!b.bye[t], spot: !!b.spot[t] && !b.recOut[t], out: !!out, recOut: !!b.recOut[t], ptsDead,
+        lo: b.lo[t], hi: b.hi[t],
+        byeDnf: b.byeDnf[t] || null, spotDnf: b.spotDnf[t] || null, left: st.left[t], pf: st.pf[t], pfMax: pfMax(t)};
+    }
+    /* The points race: everybody not sure of a place on record, most points first. */
+    let race = null;
+    if(c.pts && b.mode !== 'none'){
+      const pool = S.teams.filter(t=> !teams[t.id].spot && !teams[t.id].bye)
+        .sort((x, y)=> (liveRecord(y).pf||0) - (liveRecord(x).pf||0));
+      const now = wildcardTeam();
+      race = {cap, pool: pool.map(t=> ({id:t.id, pf: liveRecord(t).pf||0, out: teams[t.id].out})), holder: now ? now.id : null};
+    }
+    return {mode:b.mode, cfg:c, week:b.week, games:b.games, k:b.k, teams, race, cur:b.cur, evals:b.evals, ids: st.ids,
+      seed: {R0: b.R0, m: b.m, lock: b.seedLock, poss: b.seedPoss, branches: b.branches, nextWeek: b.nextWeek || null}};
+  });
+}
+/* One team's mark: 'bye', 'in', 'out' or ''. */
+function clinchMark(teamId){
+  const I = clinchInfo();
+  const x = I && I.teams[teamId];
+  if(!x || I.mode === 'none') return '';
+  return x.bye ? 'bye' : x.spot ? 'in' : x.out ? 'out' : '';
+}
+/* ---- What it takes to finish as a given seed -----------------------------------
+   For one team and one seed: whether it can still happen, the results this week
+   that lock it in whatever comes after, and — when only this week is left — the
+   results that make it possible only if a tie comes down to points and goes his
+   way. With a week still to come after this one, the results this week that keep
+   it within reach; and, when this week has no more than two games left to
+   decide, what each of them would leave needing the week after. The last seed,
+   when it goes on points, is a points race and is said as one. */
+function clUncertainStep(){
+  const u = tiebreakChain().find(k=> k !== 'h2h' && k !== 'opp');
+  return u ? TIEBREAKS[u].label.toLowerCase() : 'a coin toss';
+}
+function clSeedPlan(teamId, k){
+  const I = clinchInfo();
+  if(!I || I.mode === 'none' || !byId(S.teams, teamId)) return null;
+  const c = I.cfg, x = I.teams[teamId], t = x.i, R0 = I.seed.R0;
+  const plan = {k, mode: I.mode, team: teamId, points: c.pts && k === c.size, seeds: [], outside: false,
+    possible: false, locked: false, lockDnf: null, keepDnf: null, keepAll: false, tieDnf: null, branches: [], games: I.games};
+  const bit = 1 << k;
+  if(I.mode === 'final'){
+    const at = playoffField().findIndex(z=> z.id === teamId) + 1;
+    plan.seeds = at ? [at] : []; plan.outside = !at;
+    plan.possible = plan.locked = at === k;
+    return plan;
+  }
+  if(I.mode === 'count'){
+    for(let q = Math.max(1, x.lo); q <= Math.min(R0, x.hi); q++) plan.seeds.push(q);
+    plan.outside = x.hi > R0;
+    if(plan.points) plan.possible = plan.outside && !x.ptsDead;
+    else plan.possible = plan.seeds.indexOf(k) >= 0;
+    return plan;
+  }
+  const nO = 1 << I.k, L = I.seed.lock, P = I.seed.poss;
+  let any = 0;
+  for(let o = 0; o < nO; o++) any |= P[o][t];
+  for(let q = 1; q <= R0; q++) if(any & (1 << q)) plan.seeds.push(q);
+  plan.outside = !!(any & 1);
+  if(plan.points){
+    /* Not won on record: finish outside the top R0, then have the most points of everyone there. */
+    plan.possible = plan.outside && !x.ptsDead;
+    return plan;
+  }
+  const lock = new Uint8Array(nO), poss = new Uint8Array(nO);
+  for(let o = 0; o < nO; o++){ lock[o] = L[o][t] & bit ? 1 : 0; poss[o] = P[o][t] & bit ? 1 : 0; }
+  plan.possible = poss.some(v=> v);
+  plan.locked = lock.every(v=> v);
+  if(!plan.possible || plan.locked) return plan;
+  if(lock.some(v=> v)) plan.lockDnf = clDnf(I.k, lock);
+  if(!I.seed.m){
+    const tie = lock.map((v, o)=> !v && poss[o] ? 1 : 0);
+    if(tie.some(v=> v)) plan.tieDnf = clDnf(I.k, tie);
+    return plan;
+  }
+  plan.keepAll = poss.every(v=> v);
+  if(!plan.keepAll) plan.keepDnf = clDnf(I.k, poss);
+  if(I.seed.branches){
+    /* Every way this week can go, and what each leaves. */
+    for(let o = 0; o < nO; o++){
+      const lits = Array.from({length: I.k}, (_, g)=> [g, (o >> g) & 1]);
+      if(lock[o]){ plan.branches.push({o, lits, state:'lock'}); continue; }
+      if(!poss[o]){ plan.branches.push({o, lits, state:'gone'}); continue; }
+      const brx = I.seed.branches[o];
+      if(!brx){ plan.branches.push({o, lits, state:'open'}); continue; }
+      const n2 = 1 << brx.k, l2 = new Uint8Array(n2), p2 = new Uint8Array(n2);
+      for(let y = 0; y < n2; y++){ l2[y] = brx.cert[y][t] & bit ? 1 : 0; p2[y] = brx.poss[y][t] & bit ? 1 : 0; }
+      const tie2 = Array.from(l2, (v, y)=> !v && p2[y] ? 1 : 0);
+      plan.branches.push({o, lits, state:'open', games: brx.games,
+        lockDnf: l2.some(v=> v) ? clDnf(brx.k, l2) : null, tieDnf: tie2.some(v=> v) ? clDnf(brx.k, tie2) : null});
+    }
+  }
+  return plan;
+}
+
+/* ---- The playoff picture (2026-12-08a) ---------------------------------------
+   On the Front Office: where everybody would be seeded if the season ended now
+   — the playoffs and the Toilet bowl — with what has been clinched, the points
+   race for the last place, and the way into the clinch scenarios. Once the
+   playoffs start it shows both brackets instead. */
+function poffRec(t){
+  const r = liveRecord(t);
+  return (+r.w||0)+'-'+(+r.l||0)+((+r.t||0) ? '-'+r.t : '');
+}
+/* The run a team is on: ['W', 3] — off the weeks on the books, this week too
+   once its matchup is settled. */
+function poffStreak(teamId){
+  const res = (S.schedule||[]).filter(g=> g.hp != null && g.ap != null && (g.home === teamId || g.away === teamId))
+    .sort((a, b)=> +a.week - +b.week)
+    .map(g=>{ const me = g.home === teamId ? +g.hp : +g.ap, op = g.home === teamId ? +g.ap : +g.hp; return me > op ? 'W' : me < op ? 'L' : 'T'; });
+  const t = byId(S.teams, teamId), lr = t ? liveRecord(t) : null;
+  const closed = (S.schedule||[]).some(g=> +g.week === (+S.live.week||1) && g.hp != null && (g.home === teamId || g.away === teamId));
+  if(lr && lr.done && !closed){ const lw = liveWeek(teamId); if(lw) res.push(lw.got > lw.oppGot ? 'W' : lw.got < lw.oppGot ? 'L' : 'T'); }
+  if(!res.length) return null;
+  const k = res[res.length-1];
+  let n = 0;
+  for(let i = res.length - 1; i >= 0 && res[i] === k; i--) n++;
+  return [k, n];
+}
+function poffStreakHTML(teamId){
+  const s = poffStreak(teamId);
+  if(!s) return '';
+  return ' <span class="'+(s[0] === 'W' ? 'good' : s[0] === 'L' ? 'bad' : 'dim')+'">'+(s[0] === 'W' ? '▲' : s[0] === 'L' ? '▼' : '•')+' '+s[1]+s[0]+'</span>';
+}
+/* The mark beside a name: y — bye clinched, x — playoff spot clinched, e — out. */
+function clMarkHTML(teamId){
+  const m = clinchMark(teamId);
+  if(!m) return '';
+  const L = loserOn() ? loserName() : '';
+  const [ch, cls, say] = m === 'bye' ? ['y', 'y', 'Bye clinched'] : m === 'in' ? ['x', 'x', 'Playoff spot clinched']
+    : ['e', 'e', 'Eliminated from the playoffs'+(L ? ' — into the '+L : '')];
+  return '<span class="clmark '+cls+'" title="'+esc(say)+'" aria-label="'+esc(say)+'">'+ch+'</span>';
+}
+function clLegendHTML(){
+  return '<span class="clmark y">y</span> bye clinched · <span class="clmark x">x</span> playoff spot clinched · '+
+    '<span class="clmark e">e</span> eliminated'+(loserOn() ? ' (into the '+esc(loserName())+')' : '');
+}
+/* Who leads the race for the last place, when it goes on points. */
+function poffRace(){
+  const c = clCfg();
+  if(!c.pts) return null;
+  const table = standings();
+  const rest = table.slice(c.cut).slice().sort((a, b)=> (liveRecord(b).pf||0) - (liveRecord(a).pf||0));
+  if(!rest.length) return null;
+  return {lead: rest[0], next: rest[1] || null, rest};
+}
+/* Round one of a bracket as it would stand: "3 Name v 6 Name". */
+function poffRoundOne(seeds, byes){
+  const b = clamp(+byes||0, 0, Math.max(0, seeds.length - 2));
+  const playing = seeds.map((t, i)=> ({seed:i+1, t})).slice(b);
+  const out = [];
+  for(let i = 0; i < Math.floor(playing.length / 2); i++) out.push([playing[i], playing[playing.length-1-i]]);
+  return out;
+}
+function poffListHTML(seeds, o){
+  const me = currentTeamId();
+  return '<div class="poffl">'+seeds.map((t, i)=>{
+    const seed = i + 1;
+    const tag = seed <= (o.byes||0) ? '<span class="tiny good">bye</span>'
+      : (o.pointsSeed && seed === seeds.length) ? '<span class="tiny dim" title="On points, not record">pts</span>' : '';
+    return '<div class="poffr'+(t.id === me ? ' me' : '')+'" data-poffteam="'+t.id+'">'+
+      '<span class="poffs num">'+seed+'</span>'+teamBadge(t, 'sm')+
+      '<span class="poffn">'+esc(t.name)+(o.marks ? clMarkHTML(t.id) : '')+'</span>'+
+      tag+'<span class="tiny dim num">'+poffRec(t)+'</span></div>';
+  }).join('')+'</div>';
+}
+/* Where you stand, in a line. */
+function poffYouHTML(tid){
+  const t = byId(S.teams, tid); if(!t) return '';
+  const c = clCfg(), field = playoffField(), at = field.findIndex(x=> x.id === tid);
+  const m = clinchMark(tid);
+  if(at >= 0){
+    const seed = at + 1;
+    const how = m === 'bye' ? ' — bye clinched' : m === 'in' ? ' — playoff spot clinched'
+      : seed <= c.byes ? ' — with a bye, as things stand' : (c.pts && seed === field.length && wildcardTeam() && wildcardTeam().id === tid)
+        ? ' — on points, as things stand' : ' — as things stand';
+    return '<div class="poffyou"><b>You’re the '+seed+' seed</b>'+esc(how)+'.</div>';
+  }
+  if(loserOn()){
+    const lf = loserField(), li = lf.findIndex(x=> x.id === tid);
+    if(li >= 0) return '<div class="poffyou"><b>You’d be the '+(li + 1)+' seed in the '+esc(loserName())+'</b>'+
+      (m === 'out' ? ' — out of the playoffs.' : ' — still alive for the playoffs.')+'</div>';
+  }
+  return '<div class="poffyou">'+(m === 'out' ? '<b>Out of the playoffs.</b>' : '<b>Outside the playoff places</b> — still alive.')+'</div>';
+}
+function playoffPictureHTML(tid){
+  if(!S.settings.playoffs || !S.teams || S.teams.length < 2) return '';
+  const P = S.settings.playoffs, c = clCfg();
+  if(c.size < 2) return '';
+  const cur = +S.live.week || 1, R = c.R;
+  const played = (S.schedule||[]).some(g=> g.hp != null) || S.teams.some(t=> liveRecord(t).live);
+  if(!played) return '';
+  /* The playoffs are on: the brackets. */
+  if(cur > R){
+    const lb = loserOn() ? loserBracket() : [];
+    return '<div class="panel poff" style="margin-top:14px"><div class="ph"><h3>Playoffs</h3><div class="spacer"></div>'+
+      '<button class="btn ghost sm" data-a="go" data-r="teams" data-s="standings">Standings</button></div>'+
+      '<div class="pb"><div class="grid g2">'+
+      '<div><div class="flabel">Playoffs</div>'+(bracketHtml(playoffBracket(), {advance:'winner', twoWeekFinal:P.twoWeekFinal}) || '<div class="dim tiny">No bracket</div>')+'</div>'+
+      (lb.length ? '<div><div class="flabel">'+esc(loserName())+'</div>'+bracketHtml(lb, {advance:loserSettings().advance, twoWeekFinal:loserSettings().twoWeekFinal})+'</div>' : '')+
+      '</div></div></div>';
+  }
+  const I = clinchInfo();
+  const field = playoffField(), lf = loserOn() ? loserField() : [];
+  const race = poffRace();
+  const r1 = poffRoundOne(field, c.byes), lr1 = lf.length ? poffRoundOne(lf, loserSettings().byes) : [];
+  const vs = (pairs)=> pairs.map(([a, b])=> '<div class="tiny"><span class="dim">'+a.seed+'</span> '+esc(a.t.name)+' <span class="dim">v</span> <span class="dim">'+b.seed+'</span> '+esc(b.t.name)+'</div>').join('');
+  const L = loserSettings();
+  return '<div class="panel poff" style="margin-top:14px"><div class="ph"><h3>Playoff picture</h3><div class="spacer"></div>'+
+    '<span class="tiny dim">if it ended now · week '+cur+'</span></div>'+
+    '<div class="pb">'+poffYouHTML(tid)+
+    '<div class="grid g2 poffg">'+
+      '<div><div class="flabel">Playoffs · top '+c.size+(c.byes ? ', '+c.byes+' bye'+(c.byes === 1 ? '' : 's') : '')+'</div>'+
+        poffListHTML(field, {byes:c.byes, pointsSeed: c.pts && !!wildcardTeam(), marks:true})+
+        (r1.length ? '<div class="poffr1"><div class="tiny dim">Round one, week '+(+P.startWeek||R+1)+'</div>'+vs(r1)+'</div>' : '')+'</div>'+
+      (lf.length ? '<div><div class="flabel">'+esc(loserName())+(L.byes ? ' · '+L.byes+' bye'+(+L.byes === 1 ? '' : 's') : '')+'</div>'+
+        poffListHTML(lf, {byes:+L.byes||0, marks:true})+
+        (lr1.length ? '<div class="poffr1"><div class="tiny dim">Round one, week '+(+L.startWeek||R+1)+'</div>'+vs(lr1)+'</div>' : '')+'</div>' : '')+
+    '</div>'+
+    (race ? '<div class="hint">The last place goes on points: <b>'+esc(race.lead.name)+'</b> has the most of the teams outside the top '+c.cut+
+      ' on record, '+(liveRecord(race.lead).pf||0).toFixed(2)+(race.next ? ' — '+esc(race.next.name)+' is '+
+      ((liveRecord(race.lead).pf||0) - (liveRecord(race.next).pf||0)).toFixed(2)+' behind' : '')+'.</div>' : '')+
+    (loserOn() ? '<div class="hint">'+(loserPrizeOn()
+        ? 'The '+esc(loserName())+' winner takes the <b>first overall pick</b>.'+
+          (L.pickControl !== false ? ' Whoever holds a team’s '+(S.league.season + 1)+' first-rounder sets its lineup in it.' : '')
+        : 'The '+esc(loserName())+' winner does not get the first pick. '+
+          (isCommish() ? '<button class="btn sm" data-a="tbPrizeOn">Give the winner the first overall pick</button>' : 'A commissioner can change that.'))+'</div>' : '')+
+    '<div class="tiny dim" style="margin-top:6px">'+clLegendHTML()+'</div>'+
+    '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">'+
+      '<button class="btn pri" data-a="clinchOpen">Clinch scenarios</button>'+
+      '<button class="btn" data-a="clSeedOpen">Pick a seed</button>'+
+      '<button class="btn ghost" data-a="go" data-r="teams" data-s="standings">Standings</button></div>'+
+    '</div></div>';
+}
+ACT.tbPrizeOn = ()=>{
+  if(!isCommish()) return toast('Only a commissioner can change that','bad');
+  const L = S.settings.loser = S.settings.loser || {};
+  L.on = true; L.prize = true;
+  logIt('The '+loserName()+' winner now takes the first overall pick', {type:'admin'});
+  clearCapCache(); save(); render(); toast('The '+loserName()+' winner takes the first pick','good');
+};
+
+/* ---- Clinch scenarios ---------------------------------------------------------
+   For the week being played: what each team needs to clinch a bye or a playoff
+   spot whatever happens after it. Each line is one way — every result on it has
+   to happen; any one line will do. */
+function clLitText(teamId, games, lit){
+  const gm = games[lit[0]], win = lit[1] ? gm.away : gm.home, lose = lit[1] ? gm.home : gm.away;
+  if(gm.home === teamId || gm.away === teamId) return win === teamId ? '<b class="clwin">Win</b>' : '<b class="bad">Loss</b>';
+  return esc(teamName(lose))+' loss';
+}
+function clTermsHTML(teamId, terms, games){
+  /* Your own game first, then the shortest. */
+  const own = (t)=> t.some(l=>{ const g = games[l[0]]; return g.home === teamId || g.away === teamId; }) ? 0 : 1;
+  const list = terms.slice().sort((a, b)=> (own(a) - own(b)) || (a.length - b.length));
+  return list.map((t, i)=>{
+    const lits = t.slice().sort((a, b)=>{ const ga = games[a[0]], gb = games[b[0]];
+      const oa = (ga.home === teamId || ga.away === teamId) ? 0 : 1, ob = (gb.home === teamId || gb.away === teamId) ? 0 : 1; return oa - ob; });
+    return '<div class="clrow"><span class="clterms">'+lits.map(l=> '<span>'+clLitText(teamId, games, l)+'</span>').join('<span class="clplus">+</span>')+'</span>'+
+      (i < list.length - 1 ? '<span class="clor">OR</span>' : '')+'</div>';
+  }).join('');
+}
+/* The games a team's lines turn on, its own first. */
+function clGamesFor(teamId, terms, games){
+  const used = new Set();
+  games.forEach((g, i)=>{ if(g.home === teamId || g.away === teamId) used.add(i); });
+  (terms||[]).forEach(t=> t.forEach(l=> used.add(l[0])));
+  return Array.from(used).sort((a, b)=>{ const oa = (games[a].home === teamId || games[a].away === teamId) ? 0 : 1, ob = (games[b].home === teamId || games[b].away === teamId) ? 0 : 1; return oa - ob || a - b; });
+}
+function clMatchHTML(g, week){
+  const live = week === (+S.live.week||1);
+  const o = live ? winOdds(g.home, g.away) : null;
+  const side = (id, right)=>{
+    const t = byId(S.teams, id), ft = live ? fieldedTotal(id) : null;
+    const p = o ? (id === g.home ? o.a : o.b) : null, proj = o ? (id === g.home ? o.A.exp : o.B.exp) : null;
+    return '<div class="clside'+(right ? ' r' : '')+'">'+(t ? teamBadge(t, 'sm') : '')+
+      '<div class="clsn"><b>'+esc(teamName(id))+'</b>'+
+      (live ? '<div><b class="num">'+(ft ? ft.got.toFixed(2) : '0.00')+'</b>'+(proj != null ? ' <span class="tiny dim num">'+proj.toFixed(2)+'</span>' : '')+'</div>' : '')+
+      (p != null ? '<div class="tiny '+(p >= 0.5 ? 'good' : 'bad')+'">'+oddsPct(p)+' win</div>' : '')+'</div></div>';
+  };
+  return '<div class="clmatch">'+side(g.home, false)+'<div class="clvs">vs</div>'+side(g.away, true)+'</div>';
+}
+function clinchBodyHTML(){
+  const I = clinchInfo();
+  if(!I || I.mode === 'none') return '<div class="empty-state"><p>Set a playoff field of two or more under Settings › Playoffs.</p></div>';
+  const c = I.cfg, me = currentTeamId(), show = !!ui.tmp.clShow;
+  const T = (id)=> I.teams[id] || {};
+  const table = standings();
+  const chips = (list)=> list.map(t=> '<span class="clchip'+(t.id === me ? ' me' : '')+'">'+esc(t.name)+clMarkHTML(t.id)+'</span>').join('');
+  const inList = table.filter(t=> T(t.id).bye || T(t.id).spot);
+  const outList = table.filter(t=> T(t.id).out);
+  const week = I.week || (+S.live.week||1);
+  const tab = ui.tmp.clTab === 'seed' ? 'seed' : 'clinch';
+  let head = '<div class="clhead2"><h2 style="margin:0">Week '+week+'</h2><div class="spacer"></div>'+
+    (I.mode === 'exact' ? '<label class="cltoggle"><input type="checkbox" data-a="clinchToggle"'+(show ? ' checked' : '')+'><span class="cltrack"><i></i></span> Show matchups</label>' : '')+'</div>'+
+    '<div class="cltabs" role="tablist"><button class="'+(tab === 'clinch' ? 'on' : '')+'" data-a="clTab" data-t="clinch" role="tab">Clinching</button>'+
+    '<button class="'+(tab === 'seed' ? 'on' : '')+'" data-a="clTab" data-t="seed" role="tab">Pick a seed</button></div>';
+  if(tab === 'seed') return head + clSeedTabHTML(I, show);
+  if(I.mode === 'final') return head+'<div class="hint">The regular season is played — the field is set.</div>'+
+    '<div class="flabel" style="margin-top:10px">In</div><div class="clchips">'+chips(inList)+'</div>'+
+    (outList.length ? '<div class="flabel" style="margin-top:10px">Out</div><div class="clchips">'+chips(outList)+'</div>' : '');
+  let body = '';
+  if(I.mode === 'count'){
+    body += '<div class="hint">Clinch scenarios start when the last two weeks of the regular season are all that is left — week '+Math.max(1, c.R - 1)+
+      '. Until then, the marks below come from simple counting: a team is in once too few can catch it, out once it cannot catch enough.</div>';
+  } else {
+    const games = I.games;
+    const cards = table.filter(t=>{ const x = T(t.id); return (x.byeDnf && x.byeDnf.length) || (x.spotDnf && x.spotDnf.length && !x.spot); })
+      .sort((a, b)=> (a.id === me ? -1 : b.id === me ? 1 : 0));
+    if(!cards.length) body += '<div class="hint">Nobody can clinch anything this week.</div>';
+    cards.forEach(t=>{
+      const x = T(t.id);
+      let h = '<div class="clcard'+(t.id === me ? ' me' : '')+'" data-clteam="'+t.id+'"><div class="clct">'+teamBadge(t, 'sm')+
+        '<div class="clctn"><b>'+esc(t.name)+'</b><div class="tiny dim">'+poffRec(t)+poffStreakHTML(t.id)+'</div></div><div class="spacer"></div>'+
+        (t.id === me ? '<span class="pill ok">Your team</span>' : '')+'</div>';
+      if(x.bye) h += '<div class="clwhat good">✓ Bye clinched</div>';
+      else if(x.byeDnf && x.byeDnf.length) h += '<div class="clwhat">✓ Clinches a bye with</div>'+clTermsHTML(t.id, x.byeDnf, games);
+      if(!x.bye){
+        if(x.spot) h += '<div class="clwhat good">✓ Playoff spot clinched</div>';
+        else if(x.spotDnf && x.spotDnf.length) h += '<div class="clwhat">✓ Clinches a playoff spot with</div>'+clTermsHTML(t.id, x.spotDnf, games);
+      }
+      if(show) h += '<div class="clms">'+clGamesFor(t.id, [].concat(x.byeDnf||[], x.spotDnf||[]), games).map(i=> clMatchHTML(games[i], week)).join('')+'</div>';
+      body += h+'</div>';
+    });
+  }
+  const alive = table.filter(t=> !T(t.id).bye && !T(t.id).spot && !T(t.id).out &&
+    !(I.mode === 'exact' && ((T(t.id).spotDnf||[]).length || (T(t.id).byeDnf||[]).length)));
+  if(inList.length) body += '<div class="flabel" style="margin-top:12px">Already in</div><div class="clchips">'+chips(inList)+'</div>';
+  if(alive.length) body += '<div class="flabel" style="margin-top:12px">Still alive'+(I.mode === 'exact' ? ' — cannot clinch this week' : '')+'</div><div class="clchips">'+chips(alive)+'</div>';
+  if(outList.length) body += '<div class="flabel" style="margin-top:12px">Out'+(loserOn() ? ' — into the '+esc(loserName()) : '')+'</div><div class="clchips">'+chips(outList)+'</div>';
+  const race = poffRace();
+  if(race) body += '<div class="hint" style="margin-top:12px">The last place goes on points, to whoever has scored the most of the teams outside the top '+c.cut+
+    ' on record — <b>'+esc(race.lead.name)+'</b> as things stand, with '+(liveRecord(race.lead).pf||0).toFixed(2)+'. '+
+    'Nobody is shown as clinching it until the last game is played. A team is out of it only once it trails by more than the best week anyone has had this season ('+
+    clCap().toFixed(2)+') for every game it has left.</div>';
+  body += '<div class="tiny dim" style="margin-top:10px">A line here clinches whatever happens after this week. Records decide '+
+    (c.pts ? 'the top '+c.cut : 'the field')+'; level records go to '+tiebreakChain().map(k=> TIEBREAKS[k].label.toLowerCase()).join(', then ')+
+    '. Head to head and SOS follow from the results, so they count; points and efficiency are not known until the games are played, so a tie '+
+    'that comes down to them is taken as lost. '+clLegendHTML()+'</div>';
+  return head+body;
+}
+ACT.clinchOpen = (d)=>{
+  if(!(d && d.keep)) ui.tmp.clTab = (d && d.t) || 'clinch';
+  modal('Clinch scenarios', clinchBodyHTML(), '<button class="btn" data-a="closeModal">Close</button>');
+};
+function clinchRedraw(keepTop){
+  const mb = $('#modalBox .mb');
+  if(!mb) return;
+  const top = mb.scrollTop;
+  mb.innerHTML = clinchBodyHTML();
+  if(keepTop) mb.scrollTop = top;
+}
+ACT.clinchToggle = ()=>{ ui.tmp.clShow = !ui.tmp.clShow; clinchRedraw(true); };
+ACT.clTab = (d)=>{ ui.tmp.clTab = d.t === 'seed' ? 'seed' : 'clinch'; clinchRedraw(false); };
+ACT.clSeedTeam = (d, el)=>{ if(el && byId(S.teams, el.value)) ui.tmp.clSeedTeam = el.value; clinchRedraw(true); };
+ACT.clSeedK = (d)=>{ ui.tmp.clSeedK = +d.k || 1; clinchRedraw(true); };
+/* Straight to a seed: your team, or the one asked about. */
+ACT.clSeedOpen = (d)=>{
+  ui.tmp.clTab = 'seed';
+  ui.tmp.clSeedTeam = (d && d.team && byId(S.teams, d.team)) ? d.team : currentTeamId();
+  if(d && d.k) ui.tmp.clSeedK = +d.k;
+  ACT.clinchOpen({keep:true});
+};
+
+/* ---- Pick a seed: what it would take --------------------------------------- */
+function clSeedList(list){
+  if(!list.length) return '';
+  return list.length === 1 ? String(list[0]) : list.slice(0, -1).join(', ')+' or '+list[list.length-1];
+}
+/* "If Amon Coke wins and Cursed Team loses" — one way this week can go. */
+function clWayText(teamId, games, lits){
+  return lits.map(([g, b])=>{
+    const gm = games[g], win = b ? gm.away : gm.home, lose = b ? gm.home : gm.away;
+    if(gm.home === teamId || gm.away === teamId) return esc(teamName(teamId))+(win === teamId ? ' wins' : ' loses');
+    return esc(teamName(lose))+' loses';
+  }).join(' and ');
+}
+function clSeedTabHTML(I, show){
+  const c = I.cfg, me = currentTeamId();
+  const tid = ui.tmp.clSeedTeam && byId(S.teams, ui.tmp.clSeedTeam) ? ui.tmp.clSeedTeam : me;
+  const k = clamp(+ui.tmp.clSeedK || 1, 1, c.size);
+  const plan = clSeedPlan(tid, k);
+  if(!plan) return '';
+  const name = esc(teamName(tid));
+  const ptsOk = c.pts ? clSeedPlan(tid, c.size).possible : false;
+  const can = plan.seeds.slice();
+  if(ptsOk && can.indexOf(c.size) < 0) can.push(c.size);
+  const opts = standings().map(t=> '<option value="'+t.id+'"'+(t.id === tid ? ' selected' : '')+'>'+esc(t.name)+(t.id === me ? ' (you)' : '')+'</option>').join('');
+  let h = '<div class="clseedpick"><select data-a="clSeedTeam" aria-label="Team">'+opts+'</select>'+
+    '<div class="clseeds" role="group" aria-label="Seed">'+Array.from({length: c.size}, (_, i)=> i + 1).map(q=>
+      '<button class="clseed'+(q === k ? ' on' : '')+(can.indexOf(q) >= 0 ? '' : ' no')+'" data-a="clSeedK" data-k="'+q+'" aria-pressed="'+(q === k)+'"'+
+      ' title="'+(can.indexOf(q) >= 0 ? 'Still possible' : 'Out of reach')+'">'+q+'</button>').join('')+'</div></div>';
+  /* where he can still finish */
+  let say;
+  if(plan.mode === 'final') say = plan.seeds.length ? name+' is the '+plan.seeds[0]+' seed.' : name+' missed the playoffs.';
+  else if(!can.length) say = name+' is out of the playoffs.';
+  else say = name+' can still finish as the '+clSeedList(plan.seeds)+(plan.seeds.length ? ' seed' : '')+
+    (ptsOk ? (plan.seeds.length ? ', or ' : '')+'take the '+c.size+' seed on points' : '')+
+    (plan.outside ? ', or miss the playoffs' : '')+'.';
+  h += '<div class="hint clsay">'+say+'</div>';
+  /* the seed asked about */
+  h += '<div class="clcard" data-clseed="'+k+'"><div class="clct"><b>'+name+' as the '+k+' seed</b>'+
+    (plan.points ? '<span class="tiny dim" style="margin-left:6px">on points</span>' : '')+'</div>';
+  const used = [];
+  const rows = (what, terms, games, cls)=>{ (terms||[]).forEach(tm=> tm.forEach(l=>{ if(games === I.games) used.push(l[0]); }));
+    return '<div class="clwhat'+(cls ? ' '+cls : '')+'">'+what+'</div>'+clTermsHTML(tid, terms, games); };
+  if(plan.points){
+    const race = poffRace();
+    if(!plan.outside) h += '<div class="clwhat">'+name+' is sure to finish in the top '+c.cut+' on record, so the '+c.size+' seed — the points spot — is not open to it.</div>';
+    else if(!plan.possible) h += '<div class="clwhat bad">Out of reach: further behind on points than the best week anyone has had this season can make up.</div>';
+    else h += '<div class="clwhat">The '+c.size+' seed is not won on record. '+name+' would have to finish outside the top '+c.cut+
+      ' and have scored the most points of everyone who does.</div>'+
+      (race ? '<div class="tiny dim">'+(race.lead.id === tid ? name+' leads that race as things stand, with '+(liveRecord(race.lead).pf||0).toFixed(2)+'.'
+        : esc(race.lead.name)+' leads that race as things stand, with '+(liveRecord(race.lead).pf||0).toFixed(2)+' — '+name+' has '+
+          (liveRecord(byId(S.teams, tid)).pf||0).toFixed(2)+'.')+'</div>' : '');
+  } else if(plan.mode === 'count'){
+    h += '<div class="clwhat">Seed by seed, this is worked out once the last two weeks of the regular season are all that is left — week '+
+      Math.max(1, c.R - 1)+'. '+(plan.possible ? 'For now the '+k+' seed is still possible.' : 'Already, the '+k+' seed is out of reach.')+'</div>';
+  } else if(plan.locked){
+    h += '<div class="clwhat good">✓ Locked into the '+k+' seed.</div>';
+  } else if(!plan.possible){
+    h += '<div class="clwhat bad">Out of reach — '+name+' cannot finish as the '+k+' seed any more.</div>';
+  } else if(plan.branches.length){
+    const nextW = I.seed.nextWeek || (I.week + 1);
+    plan.branches.forEach(bx=>{
+      h += '<div class="clway"><div class="clwaytit">If '+clWayText(tid, I.games, bx.lits)+' this week</div>';
+      bx.lits.forEach(l=> used.push(l[0]));
+      if(bx.state === 'lock') h += '<div class="clwhat good">✓ the '+k+' seed is locked in.</div>';
+      else if(bx.state === 'gone') h += '<div class="clwhat bad">the '+k+' seed is gone.</div>';
+      else {
+        if(bx.lockDnf) h += '<div class="clwhat">then in week '+nextW+', gets it with</div>'+clTermsHTML(tid, bx.lockDnf, bx.games);
+        if(bx.tieDnf) h += '<div class="clwhat">'+(bx.lockDnf ? 'or could' : 'then in week '+nextW+', could')+' get it if a tie comes down to '+clUncertainStep()+' and goes its way, with</div>'+clTermsHTML(tid, bx.tieDnf, bx.games);
+        if(!bx.lockDnf && !bx.tieDnf) h += '<div class="clwhat">still possible in week '+nextW+'.</div>';
+      }
+      h += '</div>';
+    });
+  } else if(!I.seed.m){
+    if(plan.lockDnf) h += rows('Gets the '+k+' seed with', plan.lockDnf, I.games);
+    if(plan.tieDnf) h += rows((plan.lockDnf ? 'Or could' : 'Could')+' get it if a tie comes down to '+clUncertainStep()+' and goes its way, with', plan.tieDnf, I.games);
+  } else {
+    if(plan.lockDnf) h += rows('Locks up the '+k+' seed this week with', plan.lockDnf, I.games);
+    if(plan.keepAll) h += '<div class="clwhat">Still in reach whatever happens this week'+(I.seed.nextWeek ? ' — it comes down to week '+I.seed.nextWeek : '')+'.</div>';
+    else if(plan.keepDnf) h += rows('Stays in reach this week with', plan.keepDnf, I.games);
+  }
+  if(show && I.mode === 'exact' && !plan.points){
+    I.games.forEach((g, i)=>{ if(g.home === tid || g.away === tid) used.push(i); });
+    const idx = Array.from(new Set(used)).sort((a, b)=> a - b);
+    if(idx.length) h += '<div class="clms">'+idx.map(i=> clMatchHTML(I.games[i], I.week)).join('')+'</div>';
+  }
+  h += '</div>';
+  h += '<div class="tiny dim" style="margin-top:8px">Pick any team and any seed. A line here holds whatever else happens; '+
+    'head to head and SOS are settled by the results, so a tie that comes down to them counts — one that comes down to '+clUncertainStep()+' is shown apart.</div>';
+  return h;
+}
+
+/* ---- The Toilet bowl, for whoever holds a team's first-rounder ----------------
+   Once the bracket decides the first pick, the holder of a team's next
+   first-rounder sets that team's lineup in it (lineupBoss). He is told so in
+   his inbox: once when the team is out of the playoffs and bound for it, and at
+   the start of every week of it while the team can still win it — because if
+   it does, that pick is the first overall, and it is his. */
+function tbRemindOn(){
+  const L = loserSettings();
+  return loserOn() && loserPrizeOn() && L.pickControl !== false;
+}
+/* This week's round of the loser bracket, for one team: {round, opp, bye} or null. */
+function tbRoundFor(teamId, week){
+  const lb = loserBracket(), L = loserSettings();
+  for(const rd of lb){
+    const weeks = [rd.week].concat(rd.final && L.twoWeekFinal ? [rd.week + 1] : []);
+    if(weeks.indexOf(week) < 0) continue;
+    if((rd.byes||[]).some(b=> b.team && b.team.id === teamId)) return {round:rd, bye:true, opp:null};
+    for(const g of rd.games){
+      const a = g.a && g.a.team, b = g.b && g.b.team;
+      if(a && a.id === teamId) return {round:rd, bye:false, opp: b ? b.id : null};
+      if(b && b.id === teamId) return {round:rd, bye:false, opp: a ? a.id : null};
+    }
+    return null;
+  }
+  return null;
+}
+function tbSend(E, key, to, text, title, body){
+  if(E.posted[key]) return 0;
+  E.posted[key] = Date.now();
+  const id = key.replace(/[^\w-]+/g, '-');
+  if(!dmStore().some(m=> m && m.id === id)) dmStore().unshift({id, from:DM_OFFICE, to, text:String(text).slice(0, 4000), at:Date.now(), read:false});
+  if(S.dms.length > 2000) S.dms.length = 2000;
+  S.notices = S.notices || [];
+  if(!S.notices.some(n=> n && n.id === key)){
+    S.notices.unshift({id:key, at:Date.now(), title, body, kind:'info', teams:[to], read:false, by:null});
+    try{ if(typeof Push === 'object' && !viewAsTeam() && !tradeSimming) Push.relay(S.notices[0]); }catch(e){}
+    if(S.notices.length > 200) S.notices.length = 200;
+  }
+  return 1;
+}
+function tbRemindRun(){
+  if(!tbRemindOn() || !S.teams || S.teams.length < 2) return 0;
+  if(typeof seasonOver === 'function' && seasonOver()) return 0;
+  const E = eng(), season = S.league.season, next = season + 1, w = +S.live.week || 1;
+  const Ln = loserName(), L = loserSettings();
+  const R = lastRegularWeek(), start = +L.startWeek || R + 1;
+  const through = L.advance === 'loser' ? ' (in the '+Ln+', losing puts a team through)' : '';
+  let n = 0;
+  /* Before it starts: out of the playoffs, so into it (when everyone who misses
+     out goes into it — with only the bottom few, it is not known until the end). */
+  if(w <= R){
+    if(L.who === 'bottom') return 0;
+    const I = clinchInfo();
+    if(I && I.mode !== 'none'){
+      S.teams.forEach(t=>{
+        if(!(I.teams[t.id] && I.teams[t.id].out)) return;
+        const holder = pickHolderFor(t.id);
+        if(!holder) return;
+        n += tbSend(E, 'tbpre:'+season+':'+t.id+':'+holder, holder,
+          t.name+' is out of the playoffs and into the '+Ln+', which starts in week '+start+'.\n'+
+          'You hold '+t.name+'’s '+next+' first-round pick, so for the '+Ln+' you set its lineup.\n'+
+          'If '+t.name+' wins the '+Ln+through+', that pick becomes the first overall pick of the '+next+' rookie draft — and it is yours.',
+          'Message from The Front Office', 'You set '+t.name+'’s lineup in the '+Ln+'.');
+      });
+    }
+    return n;
+  }
+  /* Each week of it, while the team can still win it. */
+  if(!inLoserWeeks(w)) return 0;
+  loserField().forEach(t=>{
+    const holder = pickHolderFor(t.id);
+    if(!holder) return;
+    const r = tbRoundFor(t.id, w);
+    if(!r) return;
+    const rd = r.round, what = rd.final ? 'the final' : 'round '+rd.round;
+    const line = r.bye
+      ? t.name+' has a bye in '+what+' of the '+Ln+' — no lineup to set this week, but it is still in it.'
+      : 'Week '+w+', '+what+' of the '+Ln+': '+t.name+(r.opp ? ' plays '+teamName(r.opp) : ' plays')+'. You set its lineup — you hold its '+next+' first-round pick.';
+    n += tbSend(E, 'tb:'+season+':'+w+':'+t.id+':'+holder, holder,
+      line+'\nIf '+t.name+' wins the '+Ln+through+', that pick becomes the first overall pick of the '+next+' rookie draft — and it is yours.'+
+      (r.bye ? '' : '\nSet it under Teams › Standings, in the '+Ln+' table.'),
+      'Message from The Front Office', r.bye ? t.name+' has a bye in the '+Ln+'.' : 'Set '+t.name+'’s lineup for the '+Ln+'.');
+  });
+  return n;
+}
+
 function engTick(){
   if(!S || !Array.isArray(S.teams) || S.teams.length < 2) return 0;
   if(typeof viewAsTeam === 'function' && viewAsTeam()) return 0;
@@ -19671,7 +20678,7 @@ function engTick(){
   engTickAt = now;
   if(!engHistAsked){ engHistAsked = true; try{ histFromCache().then(()=>{}, ()=>{}); }catch(e){} }
   let n = 0;
-  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun].forEach(fn=>{
+  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun, tbRemindRun].forEach(fn=>{
     try{ n += +fn() || 0; }catch(e){ try{ console.warn('engTick', fn.name, e); }catch(e2){} }
   });
   if(n) save();
@@ -21320,15 +22327,21 @@ function extInfoPanel(p, noFloorNote){
   const line = seasonLine(p.id, y), ppg = line && +line.gp ? line.fpts / line.gp : null;
   const rk = here >= 1 ? positionRank(p, y) : null;
   const ladderOn = !!((S.settings.contracts.ladder||{}).on);
-  const d = rk && ladderOn ? ladderDetail(p.pos, rk.rank) : null;
   const g = canExtend(p), fz = extFreeze();
+  /* The rank the price comes from: this season's — or, for a man short of his
+     games with no time left to get them, the season he is priced off. */
+  const brk = g.ok && g.rank && g.basis !== y ? g.rank : rk;
+  const d = brk && ladderOn ? ladderDetail(p.pos, brk.rank) : null;
+  const draftP = g.ok && g.draftPrice != null ? roundInc(g.draftPrice) : null;
   const head = '<div class="row" style="gap:16px;align-items:baseline;flex-wrap:wrap">'+
     '<div><div class="eyebrow">Season average rank</div><div class="big">'+(rk ? esc(p.pos)+rk.rank : '—')+'</div>'+
       '<div class="tiny dim">'+(rk ? 'of '+rk.of+' '+esc(p.pos)+'s'+(ladderByFpts() ? ', by fantasy points per game played' : ', blend of fantasy and real-life per game') : 'no games yet')+'</div></div>'+
     '<div><div class="eyebrow">Season average</div><div class="big">'+(ppg != null ? ppg.toFixed(2) : '—')+'</div>'+
       '<div class="tiny dim">fantasy points per game played</div></div>'+
-    '<div><div class="eyebrow">Extension ladder price</div><div class="big money">'+(d ? money(d.price) : '—')+'</div>'+
-      '<div class="tiny dim">a year</div></div>'+
+    '<div><div class="eyebrow">'+(draftP != null ? 'His extension' : 'Extension ladder price')+'</div><div class="big money">'+
+      (draftP != null ? money(draftP) : d ? money(d.price) : '—')+'</div>'+
+      '<div class="tiny dim">a year'+(draftP != null ? ' — his rookie draft price'
+        : brk && brk !== rk ? ' — off his '+brk.year+' rank, '+esc(p.pos)+brk.rank : '')+'</div></div>'+
     (d && extPriceFor(p, d.price).raised
       ? '<div data-rkfloorbig="1"><div class="eyebrow">His extension</div><div class="big money">'+money(extPriceFor(p, d.price).price)+'</div>'+
         '<div class="tiny dim">a year — his draft price</div></div>' : '')+
@@ -21346,8 +22359,8 @@ function extInfoPanel(p, noFloorNote){
       ? 'He is the top '+esc(p.pos)+', so the price is the biggest '+esc(p.pos)+' base salary × '+d.mult+'.'
       : d.lead ? 'The price is the '+ord(d.from)+'-biggest '+esc(p.pos)+' base salary.'
       : d.hiRank === d.loRank
-        ? 'Rank '+rk.rank+' falls in the <b>'+esc(p.pos)+' '+esc(d.band)+'</b> band, and there is only one '+esc(p.pos)+' salary to take it from:'
-        : 'Rank '+rk.rank+' falls in the <b>'+esc(p.pos)+' '+esc(d.band)+'</b> band. The price is the median of the '+ord(d.hiRank)+' and the '+
+        ? 'Rank '+brk.rank+(brk !== rk ? ' in '+brk.year : '')+' falls in the <b>'+esc(p.pos)+' '+esc(d.band)+'</b> band, and there is only one '+esc(p.pos)+' salary to take it from:'
+        : 'Rank '+brk.rank+(brk !== rk ? ' in '+brk.year : '')+' falls in the <b>'+esc(p.pos)+' '+esc(d.band)+'</b> band. The price is the median of the '+ord(d.hiRank)+' and the '+
           ord(d.loRank)+' biggest '+esc(p.pos)+' base salaries — halfway between '+money(d.hi||0)+' and '+money(d.lo||0)+':';
     work = '<details style="margin-top:8px"><summary class="tiny" style="cursor:pointer">How '+money(d.price)+' is worked out</summary>'+
       '<div class="tiny" style="margin:6px 0 4px">'+rule+'</div>'+
@@ -21366,11 +22379,14 @@ function extInfoPanel(p, noFloorNote){
       (rk && rk.live ? ' <span class="dim tiny">incl. this week</span>' : '')+'</dd>'+
     '<dt>Games needed to extend</dt><dd class="num">'+need+' '+(met ? '<span class="good">✓</span>' :
       '<span class="bad">'+(need-here)+' more</span>')+'</dd></div>'+
-    (g.ok && g.basis != null && g.basis !== y && g.rank
-      ? '<div class="hint warn">He has not played '+need+' games this season yet, so the extension itself is priced off '+g.basis+
-        ', the last season he did: '+esc(p.pos)+g.rank.rank+', '+money(ladderPrice(p.pos, g.rank.rank))+' a year.</div>' : '')+
-    (!met ? '<div class="tiny" style="margin-top:4px">Until he has played '+need+', he can only be extended in week '+extLastCallWeek()+
-      ', the week of the deadline — and then on last season’s price.</div>' : '')+
+    (g.ok && !g.current && g.note
+      ? '<div class="hint warn" data-extbasis="'+esc(String(g.basis))+'">'+esc(g.note)+
+        (g.rank ? ' That is '+money(extPriceFor(p, ladderPrice(p.pos, g.rank.rank)).price)+' a year.' : '')+'</div>' : '')+
+    (g.loading ? '<div class="hint" data-extbasis="loading">'+esc(g.why || '')+'</div>' : '')+
+    (!met && g.preview ? '<div class="tiny" style="margin-top:4px" data-extshort="1">Short of '+need+', he waits while his club still has the games for him to get there — '+
+      (g.left != null ? g.left : extGamesLeft(p).n)+' left before extensions close. Once it cannot, he is priced off the last season he played '+need+
+      ', where his average per game put him at his position that year — never that many, the last season he played at all — '+
+      'and with no NFL season, at his rookie draft price.</div>' : '')+
     '<div class="tiny dim" style="margin-top:4px">The games needed is set in <b>Settings › Contracts</b> — '+
       '“Games he must play before you can extend him”.'+
       (isCommish() ? ' <a href="#" data-a="goContracts">Change it</a>' : ' Your commissioner sets it.')+'</div>';
@@ -21388,22 +22404,49 @@ ACT.goContracts = ()=>{ closeModal(); route = 'settings'; ui.sub = 'contracts'; 
 function extTodayFor(p){
   if(!p) return null;
   const q = ladderQuote(p);
-  if(q) return {price:q.price, now:true, rank:q.gate && q.gate.rank ? q.gate.rank.rank : null, why:''};
+  if(q) return {price:q.price, now:true, rank:q.gate && q.gate.rank ? q.gate.rank.rank : null, why:'',
+    basis: q.gate ? q.gate.basis : null, note: q.gate && !q.gate.current && q.gate.note ? String(q.gate.note) : ''};
+  const g = canExtend(p);
+  /* Priced off last season, which is not on this phone yet. */
+  if(g && g.loading) return {price:null, now:false, rank:null, loading:true, loadingYear: g.loadingYear || null, why: String(g.why || '')};
   const y = S.league.season;
   const rk = gamesIn(p.id, y) >= 1 ? positionRank(p, y) : null;
   if(!rk) return null;
-  const g = canExtend(p);
   return {price: extPriceFor(p, ladderPrice(p.pos, rk.rank)).price, now:false, rank:rk.rank, why: g && g.why ? String(g.why) : ''};
+}
+/* The season a price was taken from, in a line: its games and its average. */
+function extSeasonLine(p, g){
+  if(!g || !g.rank) return '';
+  if(g.current){
+    const l = seasonLine(p.id, S.league.season);
+    return 'this season — '+(l ? +l.gp : 0)+' games, '+(l && +l.gp ? (l.fpts / l.gp).toFixed(1) : '0.0')+' points a game';
+  }
+  return (g.rank.short ? 'the last season he played (never '+minGames()+' in one)' : 'the last season he played '+minGames()+' or more games')+' — '+
+    (g.rank.gp != null ? g.rank.gp+' game'+(+g.rank.gp === 1 ? '' : 's')+', ' : '')+
+    (g.rank.ppg != null ? (+g.rank.ppg).toFixed(1)+' points a game' : '')+(LSTAT_POS.indexOf(p.pos) >= 0 ? ', from Sleeper' : '');
+}
+/* Said in the log when the price did not come from this season. */
+function extBasisNote(lq){
+  if(!lq || !lq.gate || lq.gate.current || lq.gate.basis == null) return '';
+  return lq.draft ? ' (his rookie draft price — short of his games, no NFL season)'
+    : ' (priced off '+lq.gate.basis+' — short of his games)';
 }
 function ladderQuote(p){
   const g = canExtend(p);
-  if(!g.ok || !g.rank) return null;
+  if(!g.ok) return null;
+  /* No season just gone: his rookie draft price, as it stands. */
+  if(g.draftPrice != null){
+    const pr = roundInc(g.draftPrice);
+    return {price: pr, ladder: pr, floor: null, raised: false, gate: g, work: null, draft: true};
+  }
+  if(!g.rank) return null;
   const x = extPriceFor(p, ladderPrice(p.pos, g.rank.rank));
   return {price: x.price, ladder: x.ladder, floor: x.floor, raised: x.raised, gate:g,
           work: ladderWorking(p.pos, g.rank.rank)};
 }
 ACT.extend = (d)=>{
   { const o = ownerOf(d.id); if(o && !mustManage(o)) return; }
+  ui.tmp.extAsk = d.id;
   const p = byId(S.players,d.id), c = p.contract;
   if(!c) return toast('He has to be under contract first','bad');
   if(waiverBarsExtension(p))
@@ -21461,7 +22504,7 @@ function extModal(){
   const cap = extCapPreview(c.teamId, [{p, years:+e.years||1, aav:e.aav, structId:e.structId}], payYears);
   modal('Extend '+p.name, `
     ${extInfoPanel(p, true)}
-    ${lq ? rookieFloorNote(p, lq.ladder) : ''}
+    ${lq && !lq.draft ? rookieFloorNote(p, lq.ladder) : ''}
     <div class="assetbox" data-extrepl="1" style="margin-bottom:12px;${replaces?'border-color:var(--warn-edge)':''}">
       <div class="flabel">What this replaces</div>
       <div class="tiny">He has <b>${left} year${left===1?'':'s'} left</b> (${y0}${dealEnd>y0?'–'+dealEnd:''}).
@@ -21481,7 +22524,11 @@ function extModal(){
     </div>
     <div class="grid g2" style="margin-bottom:12px">
       <div class="assetbox"><div class="flabel">Where the number comes from</div>
-        ${lq?`<div class="kv">
+        ${lq && lq.draft ? '<div class="kv"><dt>Priced at</dt><dd>his rookie draft price</dd><dt>Drafted at</dt><dd class="money">'+
+            money(lq.gate.draftPrice)+' <span class="dim tiny">base</span></dd><dt><b>Extended at</b></dt><dd class="money"><b>'+money(lq.price)+'</b></dd></div>'+
+            (lq.gate.note ? '<div class="tiny dim" style="margin-top:6px">'+esc(lq.gate.note)+'</div>' : '')
+        : lq?`<div class="kv">
+          <dt>Season used</dt><dd data-extseason="${lq.gate.rank.year}"><b>${lq.gate.rank.year}</b> <span class="dim tiny">${extSeasonLine(p, lq.gate)}</span></dd>
           <dt>${p.pos} rank</dt><dd><b>${lq.gate.rank.rank}</b> of ${lq.gate.rank.of} <span class="dim tiny">in ${lq.gate.rank.year}</span></dd>
           <dt>Band</dt><dd>${esc(lq.work.band)}</dd>
           <dt>Priced off</dt><dd>${esc(lq.work.how)}</dd>
@@ -21511,13 +22558,15 @@ function extModal(){
     <div class="grid g3">
       <label class="f"><span>Extra years (up to ${roomYears})</span>
         <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${e.years}" data-oninput="extField" data-f="years" data-k="exty" data-selectall="1"></label>
-      <div class="f"><span>Base salary a year <span class="dim">— ${lq && lq.raised ? 'his draft price, fixed' : 'the ladder’s, fixed'}</span></span>
+      <div class="f"><span>Base salary a year <span class="dim">— ${lq && (lq.raised || lq.draft) ? 'his draft price, fixed' : 'the ladder’s, fixed'}</span></span>
         <div class="money" style="font-size:20px;padding:6px 0">${money(e.aav)}</div></div>
       <label class="f"><span>Structure for the new years</span>
         <select data-oninput="extField" data-f="structId">${S.settings.contracts.structures.map(x=>
           '<option value="'+x.id+'"'+(x.id===e.structId?' selected':'')+'>'+esc(x.name)+'</option>').join('')}</select></label>
     </div>
-    <div class="tiny dim" style="margin:8px 0 12px">${lq && lq.raised
+    <div class="tiny dim" style="margin:8px 0 12px">${lq && lq.draft
+      ? 'He cannot get to his games before extensions close and has no NFL season to price him off, so he is extended at his rookie draft price. It cannot be changed.'
+      : lq && lq.raised
       ? 'The ladder asks '+money(lq.ladder)+', but a rookie cannot be extended for less than the '+money(lq.floor)+' he was drafted at, so that is the price. It cannot be changed.'
       : 'The price is set by the extension ladder and cannot be changed.'} Choose how many years to add and how the money is spread across them.</div>
     <div class="scrollx"><table data-extpay="1"><thead><tr><th>Year</th>${newPay.map((_,i)=>'<th class="right">'+(firstYear+i)+'</th>').join('')}</tr></thead>
@@ -21598,7 +22647,8 @@ function mextBody(){
     return '<div class="assetbox" data-mextrow="'+p.id+'" style="margin-bottom:8px'+(r.on?';border-color:var(--brass)':'')+'">'+
       '<label class="check" style="margin:0"><input type="checkbox" data-a="mextOn" data-pid="'+p.id+'"'+(r.on?' checked':'')+'>'+
         '<span><b>'+esc(p.name)+'</b> '+posTag(p.pos)+(rk?' <span class="dim tiny">'+esc(p.pos)+rk.rank+'</span>':'')+
-        '<span class="dim tiny"> · '+yearsLeft(c)+' yr left · '+money(lq.price)+' a year'+(lq.raised?' (his draft price)':'')+'</span></span></label>'+
+        '<span class="dim tiny"> · '+yearsLeft(c)+' yr left · '+money(lq.price)+' a year'+(lq.raised || lq.draft ? ' (his draft price)'
+          : lq.gate && !lq.gate.current && lq.gate.basis != null ? ' (off '+lq.gate.basis+')' : '')+'</span></span></label>'+
       (r.on ? '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">'+
         '<label class="f" style="flex:0 0 110px;margin:0"><span>Years (up to '+mextRoom(p)+')</span>'+
           '<select data-oninput="mextField" data-f="years" data-pid="'+p.id+'">'+
@@ -21724,7 +22774,7 @@ ACT.mextGo = async ()=>{
     const lq = ladderQuote(x.p);
     applyExtension(x.p, x.years, x.aav, x.structId);
     logIt(teamName(m.team)+' extended '+x.p.name+' — '+x.years+' more year'+(x.years>1?'s':'')+' at '+money(x.aav)+' a year'+
-      (lq && lq.raised ? ' (his draft price; the ladder asked '+money(lq.ladder)+')' : ''),
+      (lq && lq.raised ? ' (his draft price; the ladder asked '+money(lq.ladder)+')' : '')+extBasisNote(lq),
       {type:'extend', teams:[m.team], players:[x.p.id]});
   });
   notify('Extensions', teamName(m.team)+' extended '+list.map(x=> x.p.name).join(', ')+'.', 'good');
@@ -21832,9 +22882,9 @@ ACT.extGo = ()=>{
   { const w = extWindowOpen(); if(!w.ok && !isCommish()) { closeModal(); return toast(w.why,'bad'); } }
   { const g = canExtend(p); if(!g.ok) { closeModal(); return toast(g.why || 'He cannot be extended yet','bad'); } }
   /* Signed at the ladder's price and no other, whatever the dialog was holding. */
-  let extRaised = null;
+  let extRaised = null, extBasis = '';
   { const lq = ladderQuote(p); if(!lq) { closeModal(); return toast('There is no ladder price for him, so he cannot be extended','bad'); } e.aav = lq.price;
-    if(lq.raised) extRaised = lq; }
+    if(lq.raised) extRaised = lq; extBasis = extBasisNote(lq); }
   { const why = extLimitProblem(p, +e.years||0, e.aav, e.structId); if(why) return toast(why,'bad'); }
   const w = willAccept(p, c.teamId, e.aav, e.years);
   if(!w.ok){
@@ -21845,7 +22895,7 @@ ACT.extGo = ()=>{
   try{ keepBackup(deep(S), 'before extending '+p.name); }catch(e2){}
   applyExtension(p, e.years, e.aav, e.structId);
   logIt(teamName(c.teamId)+' extended '+p.name+' — '+e.years+' more year'+(e.years>1?'s':'')+' at '+money(e.aav)+' a year'+
-    (extRaised ? ' (his draft price; the ladder asked '+money(extRaised.ladder)+')' : ''),
+    (extRaised ? ' (his draft price; the ladder asked '+money(extRaised.ladder)+')' : '')+extBasis,
     {type:'extend', teams:[c.teamId], players:[p.id]});
   notify('Extension', teamName(c.teamId)+' locked up '+p.name+' through '+(p.contract.startYear+p.contract.years-1)+'.','good');
   closeModal(); save(); render(); toast('Extension signed','good');
@@ -32360,9 +33410,8 @@ function ladderTabHTML(tid, roster, mine){
     const now = capHit(p, y);
     const status = waiverBarsExtension(p)
         ? 'He came in off the wire at the minimum, so he cannot be extended while the tag is on.'
-      : g.ok ? (g.basis != null && g.basis !== y && g.rank
-          ? 'He can be extended, but he is short of his games this season, so signing today prices him off '+g.basis+': '+
-            esc(pos)+g.rank.rank+', '+money(extPriceFor(p, ladderPrice(pos, g.rank.rank)).price)+' a year.'
+      : g.ok ? (!g.current && g.note
+          ? 'He can be extended. '+esc(g.note)+(g.rank ? ' That is '+money(extPriceFor(p, ladderPrice(pos, g.rank.rank)).price)+' a year.' : '')
           : 'He can be extended now.')
       : esc(g.why);
     return '<div class="assetbox" data-ladcard="'+p.id+'" style="margin-top:8px">'+
@@ -32553,6 +33602,214 @@ function positionRank(p, year){
 /* The week a man short of his games may still be extended, off last season —
    the week the extension deadline falls in. */
 function extLastCallWeek(){ return extDeadlineWeek() || 16; }
+/* ---- Short of his games, with no time left to get them (2026-12-07f) ---------
+   A man who has not played the games an extension needs, and whose club does
+   not have enough games left before extensions close for him to get there, is
+   priced off the last season in which he did play that many — or, if he never
+   has, the last season he played at all (2026-12-08c): where his average per
+   game put him at his position that season, among every man at the position
+   who played in it. The numbers are Sleeper's whole seasons, every
+   game scored with this league's scoring — the same store the Find a player
+   table uses, kept on this phone and never with the league, so it costs the
+   league server nothing. Seasons are looked at newest first and only fetched
+   as they are needed (about 2 MB a season, once), never before his first NFL
+   season. A man with no NFL season at all — a rookie — is priced at the base
+   salary he was drafted at. */
+function extPrevYear(){ return (+S.league.season || 0) - 1; }
+/* Every week of that season is on this phone. */
+function extPrevReady(year){
+  const L = LSTAT[year];
+  if(!L || !L.disk) return false;
+  const n = lstatWeeks(year);
+  for(let w = 1; w <= n; w++) if(!L.weeks[w]) return false;
+  return true;
+}
+/* Drawn again once the season (or a week's fixtures) is in: the page, and an
+   extension already open on screen. */
+let extPrevDrawT = null;
+function extPrevDrawn(){
+  if(extPrevDrawT) return;
+  extPrevDrawT = setTimeout(()=>{
+    extPrevDrawT = null;
+    try{ if(route !== 'find') render(); }catch(e){ console.error(e); }
+    try{
+      const open = $('#modal') && $('#modal').classList.contains('on');
+      const t = String(ui.modalTitle || '');
+      if(open && ui.tmp.ext && /^Extend /.test(t)) extModal();
+      else if(open && ui.tmp.extAsk && /^(Not yet|No ladder price) — /.test(t)) ACT.extend({id: ui.tmp.extAsk});
+    }catch(e){ console.error(e); }
+  }, 300);
+}
+function extPrevWant(year){
+  if(LSTAT[year] && LSTAT[year].busy) return;
+  lstatWant(year);
+  const b = LSTAT[year] && LSTAT[year].busy;
+  if(b) b.then(extPrevDrawn, extPrevDrawn);
+}
+/* Every man at a position who played that season, best first, ranked exactly
+   as this season's ladder ranks — per game, on the league's own blend. */
+const XP_TABS = {};
+function extPrevTable(pos, year){
+  const L = LSTAT[year];
+  const list = lstatSeason(year) || [];
+  const w = ladderByFpts() ? 0 : clamp(+S.settings.value.realWeight||0, 0, 100)/100;
+  const key = year+'|'+((L && L.aggKey) || '')+'|'+w;
+  let XP_TAB = XP_TABS[year];
+  if(!XP_TAB || XP_TAB.key !== key || XP_TAB.list !== list) XP_TAB = XP_TABS[year] = {key, list, t:{}};
+  if(XP_TAB.t[pos]) return XP_TAB.t[pos];
+  const peers = list.filter(a=> a && +a.gp > 0 && ((a.p && a.p.pos) || a.pos) === pos);
+  const reals = [], fants = [];
+  peers.forEach(a=>{
+    const r = realFromStats(a.tot, a.gp);
+    if(r != null) reals.push(r);
+    fants.push(a.pts / a.gp);
+  });
+  const scored = peers.map(a=>{
+    const r = realFromStats(a.tot, a.gp), f = a.pts / a.gp;
+    return {a, ppg:f, v: w*(r == null ? 0.5 : pctRank(r, reals)) + (1-w)*pctRank(f, fants)};
+  }).sort((x, y)=> (y.v - x.v) || (y.ppg - x.ppg));
+  const by = {};
+  scored.forEach((x, i)=>{ if(x.a.p) by[x.a.p.id] = {rank:i+1, ppg:x.ppg, gp:+x.a.gp}; });
+  return (XP_TAB.t[pos] = {by, of:scored.length});
+}
+/* The seasons to look at for him, newest first: from the one just gone back to
+   his first in the NFL (Sleeper's years of experience say when that was). */
+function extBasisYears(p){
+  const cur = +S.league.season || 0, out = [];
+  let first = LSTAT_FIRST;
+  if(p.pos !== 'DEF'){
+    if(p.exp != null && p.exp !== '' && isFinite(+p.exp)) first = Math.max(first, cur - (+p.exp));
+    else first = Math.max(first, cur - 6);
+  }
+  for(let y = cur - 1; y >= first; y--) out.push(y);
+  return out;
+}
+/* The last season he played `need` games, and where he finished at his
+   position in it — or, if he never has (2026-12-08c), the last season he
+   played at all, on however many games he did.
+   {year, rank, of, ppg, gp, short} | {none:true} | {loading, year, failed} */
+function extBasisRank(p, need){
+  if(!p) return {none:true};
+  if(LSTAT_POS.indexOf(p.pos) < 0){
+    /* Sleeper's season table has QB, RB, WR, TE, K and team defenses; any other
+       position goes on the league's own record. */
+    let y = rankBasisYear(p), short = false;
+    if(y === S.league.season) y = null;
+    if(y == null){
+      /* never enough: the last season in the record he played at all */
+      y = Object.keys(S.history || {}).map(Number).filter(v=> v < S.league.season && gamesIn(p.id, v) >= 1).sort((a, b)=> b - a)[0];
+      if(y == null) return {none:true};
+      short = true;
+    }
+    const r = positionRank(p, y), l = r ? lineIn(p.id, y) : null;
+    return r ? {year:y, rank:r.rank, of:r.of, ppg: l && +l.gp ? l.fpts / l.gp : 0, gp: l ? +l.gp || 0 : 0, short} : {none:true};
+  }
+  let last = null;
+  for(const y of extBasisYears(p)){
+    if(!extPrevReady(y)){
+      extPrevWant(y);
+      const L = LSTAT[y];
+      return {loading:true, year:y, failed: !!(L && L.err && !L.busy)};
+    }
+    const t = extPrevTable(p.pos, y), x = t.by[p.id];
+    if(x && x.gp >= need) return {year:y, rank:x.rank, of:t.of, ppg:x.ppg, gp:x.gp};
+    if(x && x.gp >= 1 && !last) last = {year:y, rank:x.rank, of:t.of, ppg:x.ppg, gp:x.gp, short:true};
+  }
+  /* Never as many as he needs in a season: the last one he played at all. */
+  return last || {none:true};
+}
+/* Which clubs play in a week that has not come yet — off ESPN's fixture list,
+   kept on this phone. Only the weeks between now and the deadline are asked
+   for, and a bye never moves. {clubs} once known; {pending} while it is being
+   fetched; {} when it could not be had (each club is then taken to play). */
+const XP_WK = {};
+function extWeekClubs(w){
+  const card = realCard(w);
+  if(card.length) return {clubs: card.reduce((a, g)=>{ a.push(clubCode(g.home), clubCode(g.away)); return a; }, [])};
+  const season = S.league.season, k = season+'-'+w;
+  let v = XP_WK[k];
+  if(!v){ try{ const t = localStorage.getItem('fo-xpwk-'+k); if(t){ v = JSON.parse(t); XP_WK[k] = v; } }catch(e){} }
+  if(v && Array.isArray(v.clubs)) return {clubs: v.clubs};
+  if(v && v.busy) return {pending:true};
+  if(!v || Date.now() - (+v.at||0) > 120000){ extWeekFetch(season, w); return {pending:true}; }
+  return {};
+}
+async function extWeekFetch(season, w){
+  const k = season+'-'+w;
+  XP_WK[k] = {busy:true, at:Date.now()};
+  try{
+    const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week='+w+'&dates='+season);
+    if(!r.ok) throw new Error('ESPN came back '+r.status);
+    const j = await r.json();
+    const clubs = [];
+    (j.events||[]).forEach(ev=> (((ev.competitions||[])[0]||{}).competitors||[]).forEach(c=>{
+      const ab = c && c.team && c.team.abbreviation;
+      if(ab) clubs.push(clubCode(ab));
+    }));
+    if(!clubs.length) throw new Error('no fixtures');
+    XP_WK[k] = {clubs, at:Date.now()};
+    try{ localStorage.setItem('fo-xpwk-'+k, JSON.stringify(XP_WK[k])); }catch(e){}
+  }catch(e){ XP_WK[k] = {err: String((e && e.message) || e), at:Date.now()}; }
+  extPrevDrawn();
+}
+/* The games his club still has before extensions close: this week's if it has
+   not kicked off, and one for every week after it, up to the deadline week,
+   that is not his bye. {n, pending} — pending counts weeks whose fixtures are
+   still being fetched, each taken as a game for now. */
+function extGamesLeft(p){
+  const out = {n:0, pending:0};
+  if(!p || !p.nfl) return out;
+  const W = extLastCallWeek(), cur = +S.live.week || 1, cc = clubCode(p.nfl);
+  for(let w = cur; w < W; w++){
+    if(w === cur && realCard(w).length){
+      const g = realCard(w).find(x=> clubCode(x.home) === cc || clubCode(x.away) === cc);
+      if(g && g.status !== 'final' && g.status !== 'live' && !(+g.at && Date.now() >= +g.at)) out.n++;
+      continue;
+    }
+    const v = extWeekClubs(w);
+    if(v.clubs){
+      if(v.clubs.indexOf(cc) >= 0 && !(w === cur && kickoffPassed(p.nfl, w))) out.n++;
+    } else {
+      out.n++;
+      if(v.pending) out.pending++;
+    }
+  }
+  return out;
+}
+/* The gate for a man short of his games (need > here). */
+function extShortGate(p, need, here){
+  const s = (n)=> n === 1 ? '' : 's';
+  const gl = extGamesLeft(p);
+  if(here + gl.n >= need){
+    /* The weeks still being looked up decide it — wait for them. */
+    if(gl.pending && here + gl.n - gl.pending < need)
+      return {ok:false, basis:null, rank:null, games:here, left:gl.n, loading:true,
+        why:'Checking '+(p.nfl || 'his club')+'’s games before extensions close.'};
+    return {ok:false, basis:null, rank:null, games:here, left:gl.n, preview:true,
+      why: p.name+' has played '+here+' of the '+need+' game'+s(need)+' he needs, and his club has '+gl.n+' game'+s(gl.n)+
+        ' left before extensions close. He can be extended once he has played '+need+
+        ' — or, if he cannot get there in time, on the last season he played '+need+'.'};
+  }
+  const short = p.name+' has played '+here+' of the '+need+' game'+s(need)+' he needs and cannot get to '+need+' before extensions close';
+  const pr = extBasisRank(p, need);
+  if(pr.loading) return {ok:false, basis:null, rank:null, games:here, left:gl.n, loading:true, loadingYear:pr.year,
+    why: short+', so he is priced off the last season he played '+need+'. '+
+      (pr.failed ? 'Sleeper did not answer for '+pr.year+' — trying again.' : 'Getting '+pr.year+' from Sleeper…')};
+  if(pr.rank) return {ok:true, basis:pr.year, games:here, left:gl.n, current:false, prev:true,
+    rank:{rank:pr.rank, of:pr.of, year:pr.year, live:false, ppg:pr.ppg, gp:pr.gp, short:!!pr.short},
+    note: pr.short
+      ? short+', and he has never played '+need+' games in a season, so he is priced off '+pr.year+', the last season he played: '+
+        p.pos+pr.rank+' of '+pr.of+' on '+pr.ppg.toFixed(1)+' points a game ('+pr.gp+' game'+s(pr.gp)+').'
+      : short+', so he is priced off '+pr.year+', the last season he played '+need+' or more: '+p.pos+pr.rank+' of '+pr.of+
+        ' on '+pr.ppg.toFixed(1)+' points a game ('+pr.gp+' games).'};
+  /* No NFL season at all — a rookie: the base salary he was drafted at. */
+  const db = rookieDraftBase(p);
+  if(db != null) return {ok:true, basis:'draft', rank:null, draftPrice:db, games:here, left:gl.n, current:false,
+    note: short+', and he has no NFL season to price him off, so he is priced at his rookie draft price: '+money(db)+' base.'};
+  return {ok:false, basis:null, rank:null, games:here, left:gl.n,
+    why: short+'. He has no NFL season to price him off and no rookie draft price, so there is nothing to price him on.'};
+}
+
 function canExtend(p){
   /* Nobody is extended with years still to run beyond the next one. */
   const left = p && p.contract ? yearsLeft(p.contract) : 0;
@@ -32568,26 +33825,11 @@ function canExtend(p){
     const r = positionRank(p, S.league.season);
     return {ok:true, basis:S.league.season, rank:r, games:here, current:true};
   }
-  /* Short of the games, he waits. Seeing where he stands and what he would
-     cost is fine; signing is not — until the last week before the deadline,
-     when a man who still has not played enough is priced off last season. */
-  const lastCall = extLastCallWeek();
-  if((+S.live.week||1) < lastCall)
-    return {ok:false, basis:null, rank:null, games:here, preview:true,
-      why: p.name+' has played '+here+' of the '+need+' game'+(need===1?'':'s')+' he needs. He can be extended once he has played '+need+
-        ', or in week '+lastCall+' on last season’s price if he still has not.'};
-  const y = rankBasisYear(p);
-  if(y==null) return {ok:false, basis:null, rank:null, games:here,
-    why: here >= 1
-      /* He has played. Where he stands and what he would cost are both known —
-         it is only the extension itself the threshold is holding up. */
-      ? p.name+' has played '+here+' game'+(here===1?'':'s')+' and needs '+need+
-        ' before he can be extended. Where he stands and what he would cost are below.'
-      : p.name+' has not played a game this season, and there is no earlier one with '+
-        need+' either, so there is nothing to rank him on yet.'};
-  const r = positionRank(p, y);
-  return {ok:true, basis:y, rank:r, games:here, current:false,
-    note:'Priced off '+y+', the last season he played '+need+' games.'};
+  /* Short of the games. While his club still has the games for him to get
+     there before extensions close, he waits — seeing where he stands and what
+     he would cost is fine, signing is not. Once it has not, he is priced off
+     the season just gone, or at his rookie draft price. */
+  return extShortGate(p, need, here);
 }
 
 /* ============================================================
@@ -41376,8 +42618,9 @@ VIEWS.settings = function(){
             <label class="f"><span>Games he must play before you can extend him</span>
               <input type="number" min="0" max="25" data-set="settings.contracts.minGames" value="${ct.minGames}"></label>
             <div class="hint">${ct.minGames>0
-              ? 'Short of that, he is priced off the last season he did play '+ct.minGames+
-                '. If there is no such season, he cannot be extended at all.'
+              ? 'Short of that, he waits while his club still has the games for him to get to '+ct.minGames+' before extensions close. '+
+                'Once it cannot, he is priced off the last season he played '+ct.minGames+' \u2014 where his average per game put him at his position '+
+                'that year, from Sleeper. Never that many: the last season he played at all. No NFL season: his rookie draft price.'
               : 'No gate — anyone can be extended at any time.'}</div>
             <div class="hr"></div>
             <label class="check"><input type="checkbox" data-set="settings.contracts.ladder.on" ${ct.ladder.on?'checked':''}>
