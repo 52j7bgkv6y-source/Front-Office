@@ -53,6 +53,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('co
   --brass-dim:#8A6A22;
   --on-brass:#231704;     /* words on a brass button */
   --signal:#FF6A4B;       /* clock, over cap, danger */
+  --badge-bg:#E12700;     /* a count on a badge: white on it reads at 4.6:1 */
   --sage:#5BC496;         /* under cap, paid, good */
   --chalk:#7FB2D9;        /* info / links */
   --rz:#F06C82;           /* inside the twenty */
@@ -82,7 +83,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('co
   --well:#FFFFFF; --chip:#EEF2F6;
   --bone:#0E1822; --mute:#3A4E61; --dim:#526679;
   --brass:#945400; --brass-hi:#7A4500; --brass-deep:#6B3D00; --on-brass:#FFFFFF;
-  --signal:#BC2F16; --sage:#1B6E47; --chalk:#1D5A93; --rz:#B0243E; --rz-bg:#FBE4E8;
+  --signal:#BC2F16; --sage:#1B6E47; --chalk:#1D5A93; --rz:#B0243E; --rz-bg:#FBE4E8; --badge-bg:#BC2F16;
   --bad-edge:#E2A89B; --bad-bg:#FBE9E5; --warn-edge:#DDBF86; --good-edge:#9CCDB2; --info-edge:#A8C4E0;
   --hover:rgba(14,24,34,.035); --hover-2:rgba(14,24,34,.06); --btn-hover:#E3E9EF; --btn-hover-edge:#AEBBC8;
   --scrim:rgba(14,24,34,.45); --bar-bg:rgba(255,255,255,.95); --tab-bg:rgba(255,255,255,.97); --nav-top:#FFFFFF;
@@ -96,7 +97,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('co
   --well:#0D1E15; --chip:#16301F;
   --bone:#EDF5EF; --mute:#A7C3AF; --dim:#89A794;
   --brass:#F2C14E; --brass-hi:#F8CF6C; --brass-deep:#C2932A; --on-brass:#1F1500;
-  --signal:#FF7657; --sage:#7DDC95; --chalk:#9CCDF2; --rz:#FF7A90; --rz-bg:#2E1A1E;
+  --signal:#FF7657; --sage:#7DDC95; --chalk:#9CCDF2; --rz:#FF7A90; --rz-bg:#2E1A1E; --badge-bg:#E12900;
   --bad-edge:#6A3A2E; --bad-bg:#3A1E17; --warn-edge:#6A5A2E; --good-edge:#3C7048; --info-edge:#34627A;
   --btn-hover:#1E3B29; --btn-hover-edge:#3A6247;
   --scrim:rgba(4,10,6,.72); --bar-bg:rgba(11,24,17,.93); --tab-bg:rgba(15,32,22,.97); --nav-top:#10261A;
@@ -108,7 +109,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('co
   --well:#07080B; --chip:#151923;
   --bone:#F3F5F9; --mute:#B0B8C6; --dim:#8F98A8;
   --brass:#5AAEFF; --brass-hi:#7ABFFF; --brass-deep:#2F7FD6; --on-brass:#001A33;
-  --signal:#FF6166; --sage:#40DE9C; --chalk:#9CC2FF; --rz:#FF6F86; --rz-bg:#2A1219;
+  --signal:#FF6166; --sage:#40DE9C; --chalk:#9CC2FF; --rz:#FF6F86; --rz-bg:#2A1219; --badge-bg:#EB0007;
   --bad-edge:#5E2A30; --bad-bg:#2A1216; --warn-edge:#5E4E2A; --good-edge:#1F5A43; --info-edge:#27496E;
   --hover:rgba(255,255,255,.035); --hover-2:rgba(255,255,255,.07); --btn-hover:#1B2130; --btn-hover-edge:#34405A;
   --scrim:rgba(0,0,0,.75); --bar-bg:rgba(0,0,0,.92); --tab-bg:rgba(8,9,13,.97); --nav-top:#07090D;
@@ -120,7 +121,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('co
   --well:#000000; --chip:#141414;
   --bone:#FFFFFF; --mute:#EDEDED; --dim:#D6D6D6;
   --brass:#FFD60A; --brass-hi:#FFE14D; --brass-deep:#D4AF00; --on-brass:#000000;
-  --signal:#FF7B7B; --sage:#5CFFA3; --chalk:#8FD0FF; --rz:#FF8FA3; --rz-bg:#2A0A12;
+  --signal:#FF7B7B; --sage:#5CFFA3; --chalk:#8FD0FF; --rz:#FF8FA3; --rz-bg:#2A0A12; --badge-bg:#EB0000;
   --bad-edge:#FF7B7B; --bad-bg:#2A0A0A; --warn-edge:#FFD60A; --good-edge:#5CFFA3; --info-edge:#8FD0FF;
   --hover:rgba(255,255,255,.08); --hover-2:rgba(255,255,255,.12); --btn-hover:#1F1F1F; --btn-hover-edge:#FFFFFF;
   --scrim:rgba(0,0,0,.85); --bar-bg:#000000; --tab-bg:#000000; --nav-top:#000000;
@@ -268,7 +269,7 @@ h3{font-size:16px;line-height:1.2;text-transform:uppercase;letter-spacing:.07em;
 .nav a .badge{margin-left:auto}
 .badge{
   font:500 12px/1 var(--mono);padding:3px 6px;border-radius:999px;
-  background:var(--signal);color:#fff;
+  background:var(--badge-bg, var(--signal));color:#fff;
 }
 .badge.q{background:var(--rule);color:var(--mute)}
 .railfoot{padding:12px 16px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--mute)}
@@ -1206,7 +1207,7 @@ h1 .honors{font-size:.62em;vertical-align:.12em}
 .grade.gC{color:var(--brass);border-color:var(--brass)}
 .grade.gD,.grade.gF{color:var(--signal);border-color:var(--signal)}
 .tgrades{margin-top:4px}
-.ladder .lsect{padding:8px 8px 4px;font:600 11px/1.2 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--rule-soft)}
+.ladder .lsect{padding:8px 8px 4px;font:600 12px/1.2 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--rule-soft)}
 .ladder .lrow.xrow{cursor:pointer}
 .ladder .lrow.xrow:hover{background:var(--hover-2)}
 .ladder .lrow.xrow .pm{color:var(--mute)}
@@ -1230,7 +1231,7 @@ h1 .honors{font-size:.62em;vertical-align:.12em}
 .pcsched{width:100%;table-layout:auto}
 .pcsched td,.pcsched th{padding:5px 6px}
 .pcsched td:first-child,.pcsched th:first-child{width:34px}
-.pcsched .pill{font-size:10.5px;padding:3px 7px;margin:0}
+.pcsched .pill{font-size:12px;padding:2px 7px;margin:0}
 .pcsched tr.pcnow td{background:rgba(229,161,60,.08);background:color-mix(in srgb, var(--brass) 8%, transparent)}
 .ttbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .ttwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
@@ -1281,7 +1282,7 @@ button.dry{cursor:pointer;min-height:32px}
 .tdeal .tdl{display:flex;flex-wrap:wrap;gap:4px}
 .tdeal .tdi{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;font-size:12.5px;background:var(--ink-2)}
 .tdeal .tdi a{color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tdeal .tdi .money{font-size:11.5px}
+.tdeal .tdi .money{font-size:12px}
 @media (min-width:700px){.tdeal.two{grid-template-columns:1fr 1fr}}
 /* The draft room */
 .drclock{margin-top:8px;font-size:15px}
@@ -1652,7 +1653,7 @@ div.head>select{width:auto;max-width:240px}
   table.fit1 th:first-child,table.fit1 td:first-child{padding-left:8px}
   table.fit1 th:last-child,table.fit1 td:last-child{padding-right:8px}
   table.fit2 td{font-size:12.5px}
-  table.fit2 th{font-size:11.5px;letter-spacing:0}
+  table.fit2 th{font-size:12px;letter-spacing:0}
   /* ── a wide table read as a list (see listLay) ── */
   .listbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--rule-soft)}
   .panel>.pb>.listbar{margin:0 -14px;padding-top:0}
@@ -1687,9 +1688,9 @@ div.head>select{width:auto;max-width:240px}
   /* the four years of cap room in one row, so the roster starts sooner */
   .grid.keep2.yearstrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .yearstrip .tile{padding:7px 7px 8px}
-  .yearstrip .tile .k{font-size:11.5px}
+  .yearstrip .tile .k{font-size:12px}
   .yearstrip .tile .v{font-size:clamp(11.5px,3.5vw,14px);margin-top:4px;letter-spacing:-.03em}
-  .yearstrip .tile .s{font-size:11px;line-height:1.3;margin-top:5px}
+  .yearstrip .tile .s{font-size:12px;line-height:1.3;margin-top:5px}
 }
 a.plink{color:inherit;cursor:pointer;text-decoration:underline dotted;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
 a.plink:hover{text-decoration-style:solid}
@@ -1953,7 +1954,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .poffs{width:18px;text-align:right;color:var(--dim);flex:none}
 .poffn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .poffr1{margin-top:8px;display:flex;flex-direction:column;gap:2px}
-.clmark{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;font-size:11px;font-weight:700;
+.clmark{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:4px;font-size:12px;font-weight:700;
   margin-left:5px;vertical-align:1px;border:1px solid var(--rule);line-height:1}
 .clmark.y{color:var(--brass);border-color:var(--warn-edge)}
 .clmark.x{color:var(--sage);border-color:var(--good-edge)}
@@ -2038,6 +2039,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .ttcol .ttto{display:flex;flex-direction:column;gap:2px;margin-top:6px}
 .ttcol .ttto select{width:100%;min-width:0}
 .ttrow .ttdest{color:inherit;font-weight:600}
+.btn[aria-disabled="true"]{opacity:.5}
 </style>
 </head>
 <body>
@@ -2060,7 +2062,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08m · One more year on a deal in its final season is not held up by the contract-length limits';
+const APP_BUILD = '2026-12-08p · No season-ending IR in a bye week; Season IR on every roster row; snap % on every week of a player card';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -11038,6 +11040,13 @@ function rosterActsHTML(p){
     ((S.settings.tag.on && !isWaiver(p)) ? row('<button class="btn wide" data-a="tagPlayer" data-id="'+p.id+'">'+
       (isTagged(p) ? 'Tagged \u2014 change it' : 'Franchise tag')+'</button>') : '')+
     row('<button class="btn wide" data-a="blockPlayer" data-id="'+p.id+'">Put him on the trade block</button>')+
+    (()=>{
+      const ck = seasonIRCheck(p);
+      if(ck.done) return '<div class="ractrow"><div class="tiny"><b>On season-ending IR</b> — out until '+(y+1)+'</div></div>';
+      let note = ck.why;
+      if(ck.ok){ try{ note = 'done for the year \u2014 '+money(irBasis(p).relief)+' of his '+y+' salary comes back'; }catch(e){ note = ''; } }
+      return row('<button class="btn wide'+(ck.ok ? ' danger' : '')+'" data-a="seasonIR" data-id="'+p.id+'"'+(ck.ok ? '' : ' aria-disabled="true"')+'>Season-ending IR</button>', esc(note));
+    })()+
     (isCommish() ? row('<button class="btn wide" data-a="editContract" data-id="'+p.id+'">Edit the contract</button>',
       'commissioner') : '')+
     ((isCommish() && freeCutOk(p).ok) ? row('<button class="btn wide" data-a="hurtCut" data-id="'+p.id+'">Let him go free</button>',
@@ -11246,6 +11255,7 @@ VIEWS.teams = function(){
             ${(S.settings.tag.on && !isWaiver(p))?'<button class="btn sm ghost" data-a="tagPlayer" data-id="'+p.id+'">'+(isTagged(p)?'Tagged':'Tag')+'</button>':''}
             ${isCommish()?'<button class="btn sm ghost" data-a="editContract" data-id="'+p.id+'">Edit</button>':''}
             <button class="btn sm ghost" data-a="blockPlayer" data-id="${p.id}">Block</button>
+            ${sirRowBtn(p)}
             ${isCommish() && freeCutOk(p).ok
               ? '<button class="btn sm" data-a="hurtCut" data-id="'+p.id+'" '+
                 'title="minimum deal and on injured reserve — he can go for nothing">Let go free</button> '
@@ -11412,8 +11422,7 @@ VIEWS.teams = function(){
             const taxiOk = !taxiLocked() && !taxiIneligible(p) && slotRoom(tid,'taxi') > 0;
             const irOk = canPlaceIR(p).ok;
             const btns = (taxiOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="taxi">Taxi</button>' : '')+
-              (irOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="ir">IR</button>'+
-                      '<button class="btn sm danger" data-a="seasonIR" data-id="'+p.id+'">Season IR</button>' : '');
+              (irOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="ir">IR</button>'+sirRowBtn(p) : '');
             return btns || '<span class="tiny dim">—</span>';
           }, 'sqA')}
           </tbody></table></div></div>
@@ -11461,7 +11470,7 @@ VIEWS.teams = function(){
             (p.ir&&p.ir.seasonEnding
               ? '<span class="pill">out until '+(S.league.season+1)+'</span>'+(isCommish()?' <button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="active">Override</button>':'')
               : (mine ? '<button class="btn sm pri" data-a="setSlot" data-id="'+p.id+'" data-s="active">Activate</button>'+
-                  (irEligible(p) ? '<button class="btn sm danger" data-a="seasonIR" data-id="'+p.id+'" title="he is done for the year: make it season-ending and take the cap back">Season IR</button>' : '')
+                  (irEligible(p) ? sirRowBtn(p) : '')
                 : '<span class="tiny dim">—</span>')), 'sqI')}
           </tbody></table></div>
           <div class="pb"><div class="hint">${(S.settings.ir||{}).mode==='cutoff'
@@ -14753,13 +14762,34 @@ ACT.setSlot = (d)=>{
   }
   save(); render();
 };
+/* ---- May he go on season-ending IR now? ------------------------------------------
+   On a listing that allows IR, with an IR spot for him if he is not on IR
+   already — and never in a week his club is on its bye (2026-12-08p). */
+function seasonIRCheck(p){
+  if(!p || !p.contract) return {ok:false, why:'He is not under contract'};
+  if(p.ir && p.ir.seasonEnding && +p.ir.year === +S.league.season) return {ok:false, done:true, why:p.name+' is already on season-ending IR'};
+  if(onIR(p) ? !irEligible(p) : !canPlaceIR(p).ok)
+    return {ok:false, why:p.name+' has no listing that allows IR, so he cannot go on season-ending IR'};
+  if(onByeNow(p)) return {ok:false, bye:true, why:p.name+'\u2019s club is on its bye in week '+(+S.live.week||1)+
+    ', so he cannot go on season-ending IR this week'};
+  if(!onIR(p) && slotRoom(p.contract.teamId, 'ir') <= 0) return {ok:false, why:'No IR spots left'};
+  return {ok:true};
+}
+/* The button, wherever a player's moves are listed: bright when he can go on it
+   now, greyed when he cannot (tap it to see why), and none once he is on it. */
+function sirRowBtn(p){
+  const ck = seasonIRCheck(p);
+  if(ck.done) return '';
+  return ck.ok
+    ? '<button class="btn sm danger" data-a="seasonIR" data-id="'+p.id+'" title="he is done for the year: make it season-ending and take the cap back">Season IR</button>'
+    : '<button class="btn sm ghost" data-a="seasonIR" data-id="'+p.id+'" aria-disabled="true" title="'+esc(ck.why)+'">Season IR</button>';
+}
 /* Season-ending IR hands back the share of the year he will not play. */
 ACT.seasonIR = (d)=>{
   { const o = ownerOf(d.id); if(o && !mustManage(o)) return; }
   const p = byId(S.players, d.id);
   if(!p || !p.contract) return;
-  if(onIR(p) ? !irEligible(p) : !canPlaceIR(p).ok)
-    return toast(p.name+' has no listing that allows IR, so he cannot go on season-ending IR','bad');
+  { const ck = seasonIRCheck(p); if(!ck.ok) return toast(ck.why, 'bad', 6000); }
   const y = S.league.season, b = irBasis(p);
   modal('Season-ending injury — '+p.name, `
     ${b.mode==='cutoff'
@@ -14803,8 +14833,7 @@ ACT.seasonIR = (d)=>{
 };
 ACT.seasonIRGo = (d)=>{
   const p = byId(S.players,d.id), tid = p.contract.teamId, y = S.league.season;
-  if(onIR(p) ? !irEligible(p) : !canPlaceIR(p).ok){ closeModal(true); return toast(p.name+' has no listing that allows IR','bad'); }
-  if(slotRoom(tid,'ir') <= 0 && !onIR(p)){ closeModal(); return toast('No IR spots left','bad'); }
+  { const ck = seasonIRCheck(p); if(!ck.ok){ closeModal(true); return toast(ck.why, 'bad', 6000); } }
   const b = irBasis(p);
   const wasIR = onIR(p);
   p.slot = 'ir';
@@ -15267,9 +15296,54 @@ function sumStatLines(lines){
 }
 /* The block on a player's card: a season line, his average, and this week's
    game as it stands. Stats nobody on his position cares about are left out. */
+/* ---- Snap counts on the card --------------------------------------------------
+   Any week on his card kept without snap counts is filled from Sleeper's own
+   line for him that week, fetched on this phone and kept here (2026-12-08p). */
+function snapKeysFor(p){
+  const pos = String((p && p.pos) || '').toUpperCase();
+  return pos === 'K' ? ['st_snp','tm_st_snp'] : isIDP(p) ? ['def_snp','tm_def_snp'] : ['off_snp','tm_off_snp'];
+}
+function snapFilled(p, year, week, stats){
+  const st = stats || {};
+  if(!p || String(p.pos||'').toUpperCase() === 'DEF') return st;
+  const k = snapKeysFor(p);
+  if(+st[k[1]]) return st;
+  const rec = pstatFor(p), wk = rec && rec.weeks && rec.weeks[year] && rec.weeks[year][week];
+  if(!wk || !wk.s || !+wk.s[k[1]]) return st;
+  const o = Object.assign({}, st);
+  o[k[1]] = +wk.s[k[1]]; o[k[0]] = +wk.s[k[0]] || 0;
+  return o;
+}
+function cardLogFilled(p, year){
+  return playerLog(p, year).map(x=> Object.assign({}, x, {stats: snapFilled(p, year, x.week, x.stats)}));
+}
+/* Ask Sleeper for his weeks when a game he played is missing its snap counts —
+   once, and then not again for ten minutes whatever comes back. */
+const cardSnapAsked = {};
+function wantCardSnaps(p, year){
+  if(!p || String(p.pos||'').toUpperCase() === 'DEF' || !pstatId(p)) return;
+  const k = snapKeysFor(p);
+  const missing = playerLog(p, year).some(x=> (countsAsGame(x.stats||{}) || +x.fpts) && !+(snapFilled(p, year, x.week, x.stats)||{})[k[1]]);
+  if(!missing) return;
+  const rec = pstatFor(p), cur = +S.league.season;
+  const have = rec && rec.weeks && rec.weeks[year];
+  if(have && (+year !== cur || (rec.weeksAt && Date.now() - rec.weeksAt < PSTAT_FRESH))) return;
+  const key = pstatId(p)+':'+year;
+  if(cardSnapAsked[key] && Date.now() - cardSnapAsked[key] < 10*60000) return;
+  cardSnapAsked[key] = Date.now();
+  pullPlayerStats(p, {year:+year, weeksOnly:true}).then(()=>{
+    const box = $('#modalBox'), m = $('#modal');
+    if(!box || !m || !m.classList.contains('on') || ui.tmp.pcId !== p.id) return;
+    /* only while his card is what is open */
+    if(!box.querySelector('[data-a="statsFor"][data-id="'+p.id+'"]')) return;
+    if(!cardLogFilled(p, year).some(x=> +(x.stats||{})[k[1]])) return;
+    const top = box.scrollTop; ACT.playerCard({id:p.id}); box.scrollTop = top;
+  }, ()=>{});
+}
 function playerStatBlock(p){
   const cols = posStatCols(p.pos);
-  const log = playerLog(p, S.league.season);
+  wantCardSnaps(p, S.league.season);
+  const log = cardLogFilled(p, S.league.season);
   const w = +S.live.week||1;
   const live = (S.live.stats||{})[p.id];
   const liveOn = live && countsAsGame(live) && !log.some(x=> x.week === w);
@@ -21281,7 +21355,8 @@ ACT.playerCard = (d)=>{
       const years = playerYears(p).filter(y=> y !== S.league.season);
       if(!years.length) return '';
       const yr = years.indexOf(ui.tmp.pcYear) >= 0 ? ui.tmp.pcYear : years[0];
-      const log = playerLog(p, yr);
+      wantCardSnaps(p, yr);
+      const log = cardLogFilled(p, yr);
       const cols = posStatCols(p.pos);
       const past = yr !== S.league.season ? ((S.history||{})[yr]||{})[p.id] : null;
       return '<div class="hr"></div><div class="flabel">Past seasons</div>'+
@@ -25015,6 +25090,79 @@ function counterGone(tr, ct){
   return null;
 }
 function counterParties(tr, ct){ return ctTeams(tr, ct); }
+/* ---- Changing a counter that has been sent --------------------------------------
+   The team that sent it can change it until it is answered for good. Any yes it
+   already had no longer stands: every team in it says yes to the new one. */
+function canEditCounter(tr, ct){
+  if(!tr || !ct) return 'that counter has gone';
+  if(ct.status !== 'pending') return 'that counter has already been answered, so it cannot be changed now';
+  if(tr.status !== 'review') return 'that trade is no longer in review';
+  if(actingTeam() !== ct.byTeamId) return 'only '+teamName(ct.byTeamId)+' can change this counter';
+  if(!(S.settings.trades.counters||{}).on) return 'counters are switched off';
+  if(tradesShut()) return tradeShutWhy();
+  return null;
+}
+/* What a counter actually puts on the table, for telling whether it changed. */
+function ctTermsSig(e){
+  const kept = (r, ids)=> Object.keys(r||{}).filter(pid=> (ids||[]).indexOf(pid) >= 0).sort().map(pid=>{
+    const by = (r[pid]||{}).byYear || {};
+    return pid+'='+Object.keys(by).sort().filter(y=> +by[y]).map(y=> y+':'+(+by[y])).join(',');
+  }).filter(x=> !/=$/.test(x));
+  const side = (o, r)=> ({p:(o.players||[]).slice().sort(), k:(o.picks||[]).slice().sort(), c:+o.cash||0, r:kept(r, o.players)});
+  const legs = (e.legs||[]).map(l=> JSON.stringify(Object.assign({f:l.from, t:l.to}, side(l, l.retain)))).sort();
+  return JSON.stringify({w:side(e.wants||{}, e.retain), g:side(e.gives||{}, e.giveRetain), t:(e.teams||[]).slice().sort(), l:legs});
+}
+/* The note at the top of the form while a counter is being changed. */
+function ctEditNoteHTML(tr, ct){
+  const old = byId(tr.counters||[], ct.editId); if(!old) return '';
+  const yes = ctIsMulti(old) ? (old.accepted||[]).filter(t=> t !== old.byTeamId) : [];
+  return '<div class="hint warn" style="margin-bottom:10px" data-ctedit="1">You are changing the counter you sent. '+
+    (yes.length
+      ? esc(yes.map(teamName).join(' and '))+(yes.length === 1 ? ' has' : ' have')+' said yes to it already \u2014 once you save, '+
+        (yes.length === 1 ? 'that yes no longer stands' : 'those yeses no longer stand')+' and every team in it has to say yes again.'
+      : 'Once you save, every team in it answers the new one.')+'</div>';
+}
+ACT.editCounter = (d)=>{
+  const tr = byId(S.trades, d.id), ct = tr && byId(tr.counters||[], d.cid);
+  const no = canEditCounter(tr, ct);
+  if(no) return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000);
+  const target = tr[ct.side].teamId, o = tr[ct.side];
+  const blank = (x)=> Object.assign({players:[], picks:[], cash:0}, deep(x||{}));
+  ui.tmp.ct = {tradeId:tr.id, side:ct.side, editId:ct.id,
+    wants: blank(ct.wants), gives: blank(ct.gives),
+    retain: deep(ct.retain||{}), giveRetain: deep(ct.giveRetain||{}),
+    retainFloor: counterStarts(tr) ? retainToYears({retain:o.retain||{}}) : {},
+    extra: (ct.teams||[]).filter(t=> t !== ct.byTeamId && t !== target),
+    legs: deep(ct.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0, retain:{}}, l))};
+  modal('Change your counter to '+teamName(target), counterForm(),
+    '<button class="btn ghost" data-a="closeModal">Leave it as it is</button><button class="btn pri" data-a="sendCounter">Save the changes</button>');
+};
+/* Put the changed counter where the old one was: same counter, new terms, and
+   nobody's yes but the sender's. */
+function ctSaveEdit(tr, old, entry){
+  if(ctTermsSig(entry) === ctTermsSig(old)) return toast('Nothing has been changed', 'warn');
+  const me = actingTeam(), was = ctTeams(tr, old);
+  const hadYes = ctIsMulti(old) ? (old.accepted||[]).filter(t=> t !== old.byTeamId) : [];
+  ['wants','gives','retain','giveRetain','teams','legs','accepted'].forEach(k=> delete old[k]);
+  Object.assign(old, {wants:entry.wants, gives:entry.gives, retain:entry.retain, giveRetain:entry.giveRetain});
+  if(entry.teams){ old.teams = entry.teams; old.legs = entry.legs; old.accepted = [old.byTeamId]; }
+  old.editedAt = Date.now(); old.edits = (+old.edits||0) + 1;
+  const now = ctTeams(tr, old);
+  const added = now.filter(t=> was.indexOf(t) < 0), dropped = was.filter(t=> now.indexOf(t) < 0);
+  const again = hadYes.filter(t=> now.indexOf(t) >= 0);
+  const on = teamName(tr.a.teamId)+' \u21C4 '+teamName(tr.b.teamId);
+  tr.log.unshift({at:Date.now(), text:teamName(me)+' changed its counter'+
+    (added.length ? ', bringing in '+added.map(teamName).join(' and ') : '')+
+    (dropped.length ? ', taking out '+dropped.map(teamName).join(' and ') : '')+
+    (again.length ? ' \u2014 '+again.map(teamName).join(' and ')+' had said yes and '+(again.length === 1 ? 'has' : 'have')+' to say yes again' : '')});
+  /* Told: whoever's yes was wiped, and anyone brought in or taken out. */
+  if(again.length) notify('Counter changed', teamName(me)+' changed its counter on '+on+
+    '. Your yes no longer stands \u2014 have another look and answer again.', 'info', again);
+  if(added.length) notify('Counter offer', teamName(me)+' brought you into a counter on '+on+'. Every team in it has to say yes.', 'info', added);
+  if(dropped.length) notify('Counter changed', teamName(me)+' changed its counter on '+on+' and you are no longer in it.', 'info', dropped);
+  closeModal(); save(); render();
+  toast(again.length ? 'Counter changed \u2014 '+again.map(teamName).join(' and ')+' will have to say yes again' : 'Counter changed', 'good', 5000);
+}
 function seesCounter(tr, ct, me){
   if(!ct || ct.status !== 'declined') return true;
   const who = viewerTeam(me);
@@ -26682,6 +26830,7 @@ function counterForm(){
     <div class="seg" role="group" aria-label="Counter view"><button class="${asTable?'':'on'}" data-a="ctView" data-v="list">Pick lists</button><button class="${asTable?'on':''}" data-a="ctView" data-v="table">Table</button></div></div>
   <p class="muted" style="margin-top:0">You are ${esc(teamName(me))}, stepping into a deal between
     <b>${esc(teamName(tr.a.teamId))}</b> and <b>${esc(teamName(tr.b.teamId))}</b>. Anything marked ★ is part of that trade.</p>
+  ${ct.editId ? ctEditNoteHTML(tr, ct) : ''}
   <div class="assetbox" style="margin-bottom:12px"><div class="tiny dim">On the table</div><div style="margin-top:6px">${tradeLine(tr)}</div></div>
   ${asTable ? counterTableHTML(ct, tr, me) : ''}
   <div class="grid g2">
@@ -26994,6 +27143,10 @@ function nameOfAsset(id){
 ACT.sendCounter = ()=>{
   if(tradesShut()){ closeModal(); render(); return toast(tradeShutWhy().replace(/^t/, 'T'), 'bad', 6000); }
   const ct = ui.tmp.ct, tr = byId(S.trades,ct.tradeId), c = S.settings.trades.counters, orig = originalAssets(tr);
+  /* Changing one already sent: only while it is still waiting on an answer. */
+  const editing = ct.editId ? byId((tr && tr.counters)||[], ct.editId) : null;
+  if(ct.editId){ const no = canEditCounter(tr, editing);
+    if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); } }
   if(!ct.wants.players.length && !ct.wants.picks.length) return toast('Ask for something','bad');
   const missing = counterMissing(tr, ct);
   if(missing.length) return toast('Your counter has to carry the whole original trade — still missing '+
@@ -27026,6 +27179,7 @@ ACT.sendCounter = ()=>{
     });
     entry.accepted = [actingTeam()];
   }
+  if(editing) return ctSaveEdit(tr, editing, entry);
   tr.counters.unshift(entry);
   tr.log.unshift({at:Date.now(), text:teamName(actingTeam())+' countered '+teamName(ctTarget)+
     (multiCt ? ', bringing in '+ct.extra.map(teamName).join(' and ') : '')});
@@ -28201,7 +28355,7 @@ function pullPlayerStats(p, opts){
       if(want === cur) rec.weeksAt = Date.now();
     }));
     /* Every season before this one, as a whole. Once only: they do not change. */
-    if(!rec.pastDone){
+    if(!rec.pastDone && !opts.weeksOnly){
       const exp = +p.exp;
       const back = p.pos === 'DEF' ? 10 : (exp > 0 ? exp + 1 : (p.exp === 0 ? 0 : 15));
       for(let y = cur - 1; y >= cur - back && y >= 1999; y--){
@@ -28211,7 +28365,7 @@ function pullPlayerStats(p, opts){
       }
     }
     await Promise.all(jobs);
-    if(!missed) rec.pastDone = true;
+    if(!missed && !opts.weeksOnly) rec.pastDone = true;
     rec.at = Date.now(); rec.err = null; rec.errAt = 0;
     pstatSave();
     return rec;
@@ -33034,7 +33188,7 @@ VIEWS.trades = function(){
         ${(tr.counters||[]).filter(ct=> seesCounter(tr, ct, me)).length?`<div class="hr"></div><div class="flabel">Counters</div>
           ${tr.counters.filter(ct=> seesCounter(tr, ct, me)).map(ct=>`<div class="assetbox"><div class="row">
             <div style="flex:1;min-width:180px"><b style="font-weight:500">${esc(teamName(ct.byTeamId))}</b>
-              <span class="dim tiny">wants from ${esc(teamName(tr[ct.side].teamId))}</span>
+              <span class="dim tiny">wants from ${esc(teamName(tr[ct.side].teamId))}${ct.edits ? ' \u00b7 changed'+(ct.edits > 1 ? ' '+ct.edits+' times' : '') : ''}</span>
               <div style="margin-top:5px">${assetChips(ct.wants)}</div>
               ${retainNote({retain:ct.retain||{}, teamId:tr[ct.side].teamId})}
               <div class="tiny dim" style="margin:5px 0 3px">and sends</div>${assetChips(ct.gives)}
@@ -33042,7 +33196,8 @@ VIEWS.trades = function(){
             <div class="right">${ct.status==='pending' && tr.status!=='review' ? '<span class="pill">not answered in time</span>'
               : ct.status==='pending' ? (!counterAnswerNo(tr, ct)
                 ? '<button class="btn sm pri" data-a="acceptCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Accept</button> <button class="btn sm ghost" data-a="declineCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Decline</button>'
-                : '<span class="pill">Waiting on '+esc(counterWaiting(tr, ct).map(teamName).join(', ') || teamName(tr[ct.side].teamId))+'</span>')
+                : '<span class="pill">Waiting on '+esc(counterWaiting(tr, ct).map(teamName).join(', ') || teamName(tr[ct.side].teamId))+'</span>'+
+                  (!canEditCounter(tr, ct) ? '<div style="margin-top:6px"><button class="btn sm" data-a="editCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Change your counter</button></div>' : ''))
               : '<span class="pill '+(ct.status==='declined'?'':'ok')+'">'+ct.status+'</span>'}
               ${(ct.status==='pending' || ct.status==='accepted' || ct.status==='processed') && isCommish() && (tr.status==='review'||tr.status==='proposed'||tr.status==='approved')
                 ? '<div style="margin-top:6px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'" data-cid="'+ct.id+'">\u270E Salary kept</button></div>' : ''}</div>
