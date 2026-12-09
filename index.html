@@ -2060,7 +2060,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08l · Counters can bring in more teams, with a table you scroll across; faces that will not load stay put; extensions work with no games required';
+const APP_BUILD = '2026-12-08m · One more year on a deal in its final season is not held up by the contract-length limits';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -18518,8 +18518,9 @@ function planCounts(tid, y, extraLens){
   const out = {}, shift = Math.max(0, y - +S.league.season);
   teamPlayers(tid).forEach(p=>{
     if(isWaiver(p) || !p.contract) return;
-    const L = yearsLeft(p.contract) - shift;
+    let L = yearsLeft(p.contract) - shift;
     if(L < 1) return;
+    if(shift === 0 && extOneMore(p.contract)) L = 1;
     const b = lengthBucket(L); out[b] = (out[b]||0) + 1;
   });
   (extraLens||[]).forEach(L=>{ const b = lengthBucket(L); out[b] = (out[b]||0) + 1; });
@@ -22470,7 +22471,10 @@ function extLimitProblem(p, add, aav, structId){
     if(lim != null && extFirstYear() + extLen(c, add) - 1 > lim)
       return p.name+' was taken in the '+rookieFrom(p)+' rookie draft, so until '+rookieFinalYear(p)+
         ', his last rookie year, his deal cannot run past '+lim+'.'; }
-  const lp = limitProblemFor('extensions', c.teamId, extFirstYear() + extLen(c, add) - S.league.season, p.id);
+  /* One more year on a deal in its final season is not held up by the limits:
+     next season it is a one-year deal again. */
+  const oneMore = +add === 1 && extPriced(c) === 0 && yearsLeft(c) <= 1;
+  const lp = oneMore ? null : limitProblemFor('extensions', c.teamId, extFirstYear() + extLen(c, add) - S.league.season, p.id);
   if(lp) return teamName(c.teamId)+' would hold '+lp.have+' deals of '+lp.length+' years or longer, and the league allows '+lp.allow+
     '. Shorten it, or let another long deal run out first.';
   const cp = extCapProblem(p, add, aav, structId);
@@ -23746,7 +23750,7 @@ function limitAfterTrade(tr){
   (tr.legs||[]).forEach(l=>{
     (l.players||[]).forEach(pid=>{
       const p = byId(S.players,pid); if(!p || !p.contract) return;
-      const lp = limitProblem(l.to, p.contract.years, null);
+      const lp = limitProblem(l.to, limitLen(p.contract), null);
       if(lp) notes.push({team:l.to, player:p.name, length:lp.length, have:lp.have, allow:lp.allow});
     });
   });
@@ -36378,6 +36382,22 @@ function lengthBucket(years){ return Math.min(+years||1, +S.settings.contracts.m
    stored length, which for an extended deal took in seasons already played,
    so the limits and the counts did not match what anybody actually held. */
 function contractLen(c){ return c ? Math.max(1, yearsLeft(c)) : 0; }
+/* ---- One more year on a final season ---------------------------------------------
+   A man extended by one year in the last season of his deal has two seasons left,
+   this one and next, and next season he is a one-year deal again. The limits do
+   not hold that extension up, and until next season he counts as the one-year
+   deal he is about to be (2026-12-08m). */
+function extOneMore(c){
+  if(!c || contractLen(c) !== 2) return false;
+  const e = (c.extensions||[]).slice(-1)[0];
+  /* done this season: the extension's years start next season */
+  if(!e || +e.from !== (+S.league.season||0) + 1) return false;
+  /* the deal as it stood had this season left and no more */
+  if(e.prev && e.prev.years != null) return yearsLeft(e.prev) === 1;
+  return +e.years === 1 && !e.replaced;
+}
+/* How long a deal is, for the limits. */
+function limitLen(c){ return extOneMore(c) ? 1 : contractLen(c); }
 /* Exactly what a team holds, by seasons left, longest first, with who. Nothing
    capped or carried: a six-year deal is a six. Waiver deals apart, as they do
    not count towards the limits. */
@@ -36388,13 +36408,14 @@ function lengthExact(teamId){
     const L = contractLen(p.contract);
     (by[L] = by[L] || []).push(p);
   });
-  return {by, waiver, longest: Math.max(0, ...Object.keys(by).map(Number))};
+  const oneMore = teamPlayers(teamId).filter(p=> !isWaiver(p) && extOneMore(p.contract));
+  return {by, waiver, oneMore, longest: Math.max(0, ...Object.keys(by).map(Number))};
 }
 function lengthCounts(teamId, excludePid, addYears){
   const out = {};
   teamPlayers(teamId).forEach(p=>{
     if(p.id===excludePid || isWaiver(p)) return;
-    const b = lengthBucket(contractLen(p.contract));
+    const b = lengthBucket(limitLen(p.contract));
     out[b] = (out[b]||0)+1;
   });
   if(addYears){ const b = lengthBucket(addYears); out[b] = (out[b]||0)+1; }
@@ -36469,7 +36490,7 @@ function lengthExactHTML(tid){
     const list = mine.by[L] || [];
     return '<tr data-lenrow="'+L+'"><td class="num" style="white-space:nowrap">'+L+' yr <div class="tiny dim">'+thru(L)+'</div></td>'+
       '<td class="right num"><b>'+list.length+'</b>'+(lim[L] !== '' && lim[L] != null ? '<div class="tiny dim">limit '+lim[L]+'</div>' : '')+'</td>'+
-      '<td class="tiny">'+(list.length ? list.map(p=> esc(p.name)).join(', ') : '<span class="dim">\u2014</span>')+'</td></tr>';
+      '<td class="tiny">'+(list.length ? list.map(p=> esc(p.name)+(extOneMore(p.contract) ? ' <span class="dim">(counts as 1)</span>' : '')).join(', ') : '<span class="dim">\u2014</span>')+'</td></tr>';
   }).join('');
   const total = sum(lens.map(L=> (mine.by[L]||[]).length));
   const league = '<div class="scrollx" style="margin-top:8px"><table data-lenleague="1"><thead><tr><th>Team</th>'+
@@ -36483,7 +36504,10 @@ function lengthExactHTML(tid){
     '<div class="pb tight scrollx"><table><thead><tr><th>Left</th><th class="right">Held</th><th>Who</th></tr></thead><tbody>'+mineRows+'</tbody></table></div>'+
     '<div class="pb"><div class="hint">Every deal counted at the seasons it has left, '+y+' included \u2014 exactly, nothing carried or capped. '+
       'A deal is one year shorter each season, so a six this year is a five next year.'+
-      (mine.waiver.length ? ' Waiver deals ('+mine.waiver.map(p=> esc(p.name)).join(', ')+') do not count towards the limits.' : '')+'</div>'+
+      (mine.waiver.length ? ' Waiver deals ('+mine.waiver.map(p=> esc(p.name)).join(', ')+') do not count towards the limits.' : '')+
+      (mine.oneMore.length ? ' '+mine.oneMore.map(p=> esc(p.name)).join(', ')+(mine.oneMore.length === 1 ? ' was' : ' were')+
+        ' extended by one year in the final season of '+(mine.oneMore.length === 1 ? 'his deal, so he counts' : 'their deals, so they count')+
+        ' as a one-year deal towards the limits \u2014 next season that is what '+(mine.oneMore.length === 1 ? 'he is' : 'they are')+'.' : '')+'</div>'+
     '<details style="margin-top:8px"><summary class="tiny" style="cursor:pointer">Every team</summary>'+league+
       '<div class="tiny dim" style="margin-top:4px">W is waiver deals, which do not count towards the limits.</div></details></div></div>';
 }
@@ -43433,6 +43457,7 @@ VIEWS.settings = function(){
               : 'Trades may push you past the limits — you can take on a long deal you could not have signed. Everything else is held to them, so you cannot then extend or sign your way further over.'}</div>
             <div class="hr"></div>
             <div class="hint">Blank means no limit. Slots are counted from the top down, so a long slot can always be filled with a shorter deal — but you can never carry more long deals than you have long slots.
+            A one-year extension of a deal in its final season is never held up by the limits, and counts as a one-year deal until next season, when that is what it is.
             ${(+ct.extendExtra)?'An extension may run '+ct.extendExtra+' year'+(ct.extendExtra>1?'s':'')+' past the '+ct.maxYears+'-year maximum, and still counts in the '+ct.maxYears+'-year row. '+
               'An extended deal can run '+(+ct.maxYears + +ct.extendExtra)+' years from now at most, counting the years it has left: two left, up to '+(+ct.maxYears + +ct.extendExtra - 2)+' more; one left, up to '+(+ct.maxYears + +ct.extendExtra - 1)+'.':''}</div></div>
         </div>
