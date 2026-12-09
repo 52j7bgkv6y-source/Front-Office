@@ -2106,7 +2106,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-09d · Counter your own trades, and trades with three or more teams — back down to two';
+const APP_BUILD = '2026-12-09e · A counter to a counter keeps everything from the side it counters';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -25484,6 +25484,58 @@ function ctOnTableHTML(tr){
     ((+o.cash) ? ' + '+money(o.cash) : '');
   return (tr.legs||[]).map(x=> '<div><b>'+esc(teamName(x.from))+'</b> → <b>'+esc(teamName(x.to))+'</b>: '+esc(l(x))+'</div>').join('');
 }
+/* ---- Countering a counter -----------------------------------------------------
+   A trade that has already been countered - an offer sent back as a counter, or
+   a trade a counter replaced in review - can be countered again. Whoever counters
+   it keeps everything the team they are countering put into it: every player and
+   pick, at least the cap dollars, and at least the salary that team keeps paying.
+   They can ask that team for more, and change their own side. */
+function trWasCountered(tr){ return !!tr && !!(tr.counterOf || tr.fromTrade); }
+/* In review: whether a counter has to keep what the countered team puts in. A
+   team outside the trade does when the league says so; anybody does when the
+   trade was itself a counter. A team countering its own trade the first time
+   is changing it, and nothing is held in. */
+function ctMustKeep(tr, by){
+  if(!tr || !counterStarts(tr)) return false;
+  if(trWasCountered(tr)) return true;
+  const c = S.settings.trades.counters || {};
+  return !!c.mustIncludeOriginal && !trInIt(tr, by);
+}
+function ctLockMsg(tr){
+  return trWasCountered(tr) ? 'This trade was itself a counter, so what they put into it stays in yours'
+                            : 'That is part of the original trade, so it stays in';
+}
+/* For an offer that was itself a counter: what the team that sent it put in. */
+function keepOf(tr, teamId){
+  const o = trSentBy(tr, teamId);
+  return {by:teamId, players:o.players.slice(), picks:o.picks.slice(), cash:fixCents(+o.cash||0), retain:retainToYears({retain:o.retain||{}})};
+}
+function keepLockMap(k){
+  const m = {}; if(!k) return m;
+  (k.players||[]).forEach(id=> m[id] = 1); (k.picks||[]).forEach(id=> m[id] = 1);
+  if(+k.cash) m.cash = 1;
+  return m;
+}
+function keepFloor(k, pid, y){ return k ? (+((((k.retain||{})[pid]||{}).byYear||{})[y]) || 0) : 0; }
+function keepMsg(k){ return 'Their offer was itself a counter, so what '+teamName((k||{}).by)+' put into it stays in yours'; }
+/* What a counter to a counter has left out of what the team countered put in. */
+function keepProblem(k, tr){
+  if(!k) return null;
+  const sent = trSentBy(tr, k.by);
+  const miss = (k.players||[]).filter(id=> sent.players.indexOf(id) < 0)
+    .concat((k.picks||[]).filter(id=> sent.picks.indexOf(id) < 0)).map(nameOfAsset);
+  if(+k.cash && fixCents(sent.cash) + 0.004 < +k.cash) miss.push(money(k.cash)+' in cap dollars');
+  if(miss.length) return 'Their offer was itself a counter, so everything '+teamName(k.by)+' put into it has to stay in yours — still missing '+
+    miss.slice(0,3).join(', ')+(miss.length > 3 ? ' and '+(miss.length-3)+' more' : '');
+  const have = retainToYears({retain:sent.retain||{}}), under = [];
+  Object.keys(k.retain||{}).forEach(pid=>{
+    const fl = (k.retain[pid]||{}).byYear || {}, h = (have[pid]||{}).byYear || {};
+    Object.keys(fl).forEach(y=>{ if(+fl[y] > (+h[y]||0) + 0.004) under.push(playerName(pid)+' '+y+' (at least '+money(+fl[y])+')'); });
+  });
+  if(under.length) return teamName(k.by)+' keeps paying salary in their counter — yours can ask for more of it, not less: '+
+    under.slice(0,3).join(', ')+(under.length > 3 ? ' and more' : '');
+  return null;
+}
 /* ---- Counters with more than two teams in them --------------------------------
    The countering team can bring other teams in. The core is as it always was —
    what you want from the team you are countering, and what you send them — and
@@ -25566,7 +25618,7 @@ ACT.editCounter = (d)=>{
   ui.tmp.ct = {tradeId:tr.id, side:ct.side, editId:ct.id,
     wants: blank(ct.wants), gives: blank(ct.gives),
     retain: deep(ct.retain||{}), giveRetain: deep(ct.giveRetain||{}),
-    retainFloor: counterStarts(tr) && !trInIt(tr, ct.byTeamId) ? retainToYears({retain:o.retain||{}}) : {},
+    retainFloor: counterStarts(tr) && (!trInIt(tr, ct.byTeamId) || ctMustKeep(tr, ct.byTeamId)) ? retainToYears({retain:o.retain||{}}) : {},
     extra: (ct.teams||[]).filter(t=> t !== ct.byTeamId && t !== target),
     legs: deep(ct.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0, retain:{}}, l))};
   modal('Change your counter to '+teamName(target), counterForm(),
@@ -26298,7 +26350,7 @@ ACT.ctTT = (d)=>{
   (ct.legs||[]).forEach(l=>{ if(l.from === t) homes.push({o:l, leg:true}); });
   const hit = homes.find(x=> (x.o[kind]||[]).indexOf(id) >= 0);
   if(hit){
-    if(hit.o === ct.wants && counterLocks(tr, ct.side)[id]) return toast('That is part of the original trade, so it stays in','bad');
+    if(hit.o === ct.wants && counterLocks(tr, ct.side)[id]) return toast(ctLockMsg(tr),'bad');
     hit.o[kind].splice(hit.o[kind].indexOf(id), 1);
     if(kind === 'players'){
       if(hit.keep && ct[hit.keep]) delete ct[hit.keep][id];
@@ -26338,7 +26390,7 @@ ACT.ctTog = (d)=>{
   const s = ct[d.side], arr = s[d.kind] = s[d.kind] || [];
   const i = arr.indexOf(d.id);
   if(i >= 0){
-    if(d.side === 'wants' && tr0 && counterLocks(tr0, ct.side)[d.id]) return toast('That is part of the original trade, so it stays in','bad');
+    if(d.side === 'wants' && tr0 && counterLocks(tr0, ct.side)[d.id]) return toast(ctLockMsg(tr0),'bad');
     arr.splice(i, 1);
     if(d.side === 'wants' && ct.retain) delete ct.retain[d.id];
     if(d.side === 'gives' && ct.giveRetain) delete ct.giveRetain[d.id];
@@ -26354,11 +26406,11 @@ ACT.ctView = (d)=>{
   $('#modalBox .mb').innerHTML = counterForm();
   if(box) box.scrollTop = top;
 };
-function tradeTableHTML(tidA, tidB, dealA, dealB, editable){
+function tradeTableHTML(tidA, tidB, dealA, dealB, editable, lockB){
   const w = +S.live.week || 1, pts = ttPtsOn();
   return '<div class="ttbar"><span class="tiny dim">'+(editable ? 'Tap a row to put him in the deal or take him out. Tap a name for his card.' : 'What is in the deal is marked. Tap a name for his card.')+'</span>'+
       '<button class="btn sm '+(pts?'pri':'ghost')+'" data-a="ttPts" aria-pressed="'+(pts?'true':'false')+'">Week '+w+' points: '+(pts?'on':'off')+'</button></div>'+
-    '<div class="ttwrap">'+ttColumn(tidA, 'a', dealA, editable)+ttColumn(tidB, 'b', dealB, editable)+'</div>';
+    '<div class="ttwrap">'+ttColumn(tidA, 'a', dealA, editable)+ttColumn(tidB, 'b', dealB, editable, lockB ? {lock:lockB} : undefined)+'</div>';
 }
 /* An offer already made, looked at the same way. */
 function tradeTableView(id){
@@ -26376,6 +26428,7 @@ ACT.ttTog = (d)=>{
   const tb = ui.tmp.tb; if(!tb || !tb[d.side]) return;
   const s = tb[d.side], arr = s[d.kind] = s[d.kind] || [];
   const i = arr.indexOf(d.id);
+  if(i >= 0 && d.side === 'b' && keepLockMap(tb.keep)[d.id]) return toast(keepMsg(tb.keep), 'bad');
   if(i >= 0){ arr.splice(i, 1); if(d.kind === 'players' && s.retain) delete s.retain[d.id]; }
   else arr.push(d.id);
   const box = $('#modalBox'), top = box ? box.scrollTop : 0;
@@ -26475,7 +26528,7 @@ function tbSide(side, compact){
             .map(t=>{ const b = teamStandingBits(t.id);
               return '<option value="'+t.id+'"'+(t.id===tid?' selected':'')+'>'+esc(t.name)+(b ? ' ('+b.rec+(b.played && b.rank ? ', '+ordinal(b.rank) : '')+')' : '')+'</option>'; }).join('')+
           '</select>'+(tid ? '<div style="margin-top:4px">'+teamStandingHTML(tid)+'</div>' : '')}</label>
-    <div style="margin-bottom:8px">${assetChips(s,{rm:'tbRm', side:side})}</div>
+    <div style="margin-bottom:8px">${assetChips(s,{rm:'tbRm', side:side, lock: side === 'b' ? keepLockMap(ui.tmp.tb.keep) : null})}</div>
     ${compact ? '' : adderHTML({f:'tb', act:'tbAdd', side, key:'tb_'+side, pid:'tbp_'+side, kid:'tbk_'+side,
         players:ownedPlayers(tid).filter(p=> s.players.indexOf(p.id) < 0), picks:ownedPicks(tid).filter(k=> s.picks.indexOf(k.id) < 0),
         tail:p=> ' · '+money(tradeHit(p,y))+(offCap(p)?' (off the cap now)':'')})}
@@ -26501,10 +26554,11 @@ function tbSide(side, compact){
           <div class="scrollx"><table><tbody><tr>
           ${contractYears(pl).map(x=>`<td style="padding:1px 3px">
             <div class="tiny dim" style="text-align:center">${x.year}</div>
-            <input type="number" min="0" max="${x.salary}" step="${S.settings.cap.increment}"
+            <input type="number" min="${keepFloor(side === 'b' ? ui.tmp.tb.keep : null, pid, x.year)}" max="${x.salary}" step="${S.settings.cap.increment}"
               value="${+keep[x.year]||0}" style="width:86px;text-align:right"
               data-oninput="tbKeep" data-side="${side}" data-pid="${pid}" data-y="${x.year}" data-k="tk_${side}_${pid}_${x.year}">
-            <div class="tiny dim" style="text-align:center">of ${money(x.salary)}</div></td>`).join('')}
+            <div class="tiny dim" style="text-align:center">of ${money(x.salary)}${(()=>{ const f = keepFloor(side === 'b' ? ui.tmp.tb.keep : null, pid, x.year);
+              return f ? '<br>at least '+money(f) : ''; })()}</div></td>`).join('')}
           </tr></tbody></table></div>
           <div class="tiny good" id="tbtot_${side}_${pid}">${tot?'keeping '+money(tot)+' across the deal':''}</div>
         </div>`;
@@ -26540,7 +26594,7 @@ function tradeForm(){
             S.teams.filter(t=> t.id !== tb.a.teamId).map(t=>{ const b2 = teamStandingBits(t.id);
               return '<option value="'+t.id+'"'+(t.id===tb.b.teamId?' selected':'')+'>'+esc(t.name)+(b2 ? ' ('+b2.rec+(b2.played && b2.rank ? ', '+ordinal(b2.rank) : '')+')' : '')+'</option>'; }).join('')+
           '</select></label>';
-        return pickTeam+tradeTableHTML(tb.a.teamId, tb.b.teamId, tb.a, tb.b, true)+
+        return pickTeam+tradeTableHTML(tb.a.teamId, tb.b.teamId, tb.a, tb.b, true, tb.keep ? keepLockMap(tb.keep) : null)+
           '<div class="grid g2" style="margin-top:12px">'+tbSide('a', true)+tbSide('b', true)+'</div>'; })()
     : '<div class="grid g2">'+tbSide('a')+tbSide('b')+'</div>'}
   ${tradeReadHTML(ui.tmp.tb)}
@@ -26655,7 +26709,7 @@ function mtLeg(l, i){
         ${pool.map(t=>'<option value="'+t.id+'"'+(t.id===l.to?' selected':'')+'>'+esc(t.name)+'</option>').join('')}</select>
       <button class="btn sm ghost danger" data-a="mtRmLeg" data-i="${i}">×</button>
     </div>
-    <div style="margin-bottom:8px">${assetChips({players:l.players, picks:l.picks, cash:l.cash}, {rm:'mtRm', side:String(i)})}</div>
+    <div style="margin-bottom:8px">${assetChips({players:l.players, picks:l.picks, cash:l.cash}, {rm:'mtRm', side:String(i), lock: m.keep && l.from === m.keep.by ? keepLockMap(m.keep) : null})}</div>
     <div class="row">
       <select id="mtp_${i}" style="flex:1;min-width:130px"><option value="">Player…</option>
         ${posOptions(ownedPlayers(l.from), p=> ' · '+money(capHit(p,S.league.season)))}</select>
@@ -26697,6 +26751,7 @@ ACT.tbGoMulti = ()=>{
     legs:[ {from:a.teamId, to:b.teamId, players:a.players.slice(), picks:a.picks.slice(), cash:a.cash||0, retain:retainToYears(a)},
            {from:b.teamId, to:a.teamId, players:b.players.slice(), picks:b.picks.slice(), cash:b.cash||0, retain:retainToYears(b)} ] };
   if(ui.tmp.tb.counterOf) ui.tmp.multi.counterOf = ui.tmp.tb.counterOf;
+  if(ui.tmp.tb.keep) ui.tmp.multi.keep = ui.tmp.tb.keep;
   $('#modalBox .mb').innerHTML = tradeForm();
 };
 ACT.mtAddTeam = (d,el)=>{
@@ -26708,6 +26763,20 @@ ACT.mtAddTeam = (d,el)=>{
 ACT.mtDropTeam = (d)=>{
   const m = ui.tmp.multi;
   if(m && m.counterOf && d.id === actingTeam()) return toast('You are the team countering, so you stay in it','bad');
+  if(m && m.keep && d.id === m.keep.by) return toast(keepMsg(m.keep)+', so they stay in it','bad');
+  /* What they were sending the team taken out comes to you instead: it stays in. */
+  if(m && m.keep){
+    const lock = keepLockMap(m.keep), me = actingTeam();
+    m.legs.filter(l=> l.from === m.keep.by && l.to === d.id).forEach(l=>{
+      const players = (l.players||[]).filter(id=> lock[id]), picks = (l.picks||[]).filter(id=> lock[id]), cash = lock.cash ? +l.cash||0 : 0;
+      if(!players.length && !picks.length && !cash) return;
+      let to = m.legs.find(x=> x.from === m.keep.by && x.to === me);
+      if(!to){ to = {from:m.keep.by, to:me, players:[], picks:[], cash:0, retain:{}}; m.legs.push(to); }
+      players.forEach(id=>{ if(to.players.indexOf(id) < 0) to.players.push(id); if((l.retain||{})[id]){ to.retain = to.retain || {}; to.retain[id] = deep(l.retain[id]); } });
+      picks.forEach(id=>{ if(to.picks.indexOf(id) < 0) to.picks.push(id); });
+      if(cash) to.cash = fixCents((+to.cash||0) + cash);
+    });
+  }
   m.teams = m.teams.filter(t=> t!==d.id);
   m.legs = m.legs.filter(l=> l.from!==d.id && l.to!==d.id);
   $('#modalBox .mb').innerHTML = tradeForm();
@@ -26717,9 +26786,18 @@ ACT.mtAddLeg = ()=>{
   m.legs.push({from:m.teams[0], to:m.teams[1]||m.teams[0], players:[], picks:[], cash:0, retain:{}});
   $('#modalBox .mb').innerHTML = tradeForm();
 };
-ACT.mtRmLeg = (d)=>{ ui.tmp.multi.legs.splice(+d.i,1); $('#modalBox .mb').innerHTML = tradeForm(); };
+/* A hand-over holding what the team countered has to keep, when countering a counter. */
+function mtLegKept(l){
+  const k = ui.tmp.multi && ui.tmp.multi.keep; if(!k || !l || l.from !== k.by) return false;
+  const lock = keepLockMap(k);
+  return [].concat(l.players||[], l.picks||[]).some(id=> lock[id]) || !!(lock.cash && +l.cash);
+}
+ACT.mtRmLeg = (d)=>{
+  if(mtLegKept(ui.tmp.multi.legs[+d.i])) return toast(keepMsg(ui.tmp.multi.keep), 'bad');
+  ui.tmp.multi.legs.splice(+d.i,1); $('#modalBox .mb').innerHTML = tradeForm(); };
 ACT.mtLegField = (d,el)=>{
   const l = ui.tmp.multi.legs[+d.i];
+  if(d.f === 'from' && el && el.value !== l.from && mtLegKept(l)){ $('#modalBox .mb').innerHTML = tradeForm(); return toast(keepMsg(ui.tmp.multi.keep), 'bad'); }
   l[d.f] = el.value;
   if(d.f==='from'){ l.players=[]; l.picks=[]; l.retain={}; }
   $('#modalBox .mb').innerHTML = tradeForm();
@@ -26734,6 +26812,7 @@ ACT.mtAdd = (d)=>{
 };
 ACT.mtRm = (d)=>{
   const l = ui.tmp.multi.legs[+d.side];
+  { const k = ui.tmp.multi.keep; if(k && l && l.from === k.by && keepLockMap(k)[d.kind==='cash' ? 'cash' : d.id]) return toast(keepMsg(k), 'bad'); }
   if(d.kind==='cash'){ l.cash = 0; $('#modalBox .mb').innerHTML = tradeForm(); return; }
   const arr = l[d.kind]; const i = arr.indexOf(d.id);
   if(i>=0) arr.splice(i,1);
@@ -26806,13 +26885,17 @@ document.addEventListener('change', e=>{
   const l = e.target.closest('[data-a="mtLegField"]'); if(l) return ACT.mtLegField(l.dataset, l);
 });
 ACT.tbAdd = (d)=>{
-  if(d.kind==='cash') return setCashFrom('#tbc_'+d.side, v=>{ ui.tmp.tb[d.side].cash = v; });
+  if(d.kind==='cash') return setCashFrom('#tbc_'+d.side, v=>{
+    const k = d.side === 'b' ? ui.tmp.tb.keep : null;
+    if(k && +k.cash && v < +k.cash){ toast(keepMsg(k)+' — at least '+money(k.cash)+' in cap dollars', 'bad'); v = +k.cash; }
+    ui.tmp.tb[d.side].cash = v; });
   const got = addPicked(d, '#'+(d.kind==='players'?'tbp_':'tbk_')+d.side);
   if(!got.length) return toast(d.kind==='list' ? 'Tick the ones to add first' : 'Pick one or more first');
   got.forEach(x=>{ const arr = ui.tmp.tb[d.side][x.kind]; if(arr && arr.indexOf(x.id)<0) arr.push(x.id); });
   $('#modalBox .mb').innerHTML = tradeForm();
 };
 ACT.tbRm = (d)=>{
+  if(d.side === 'b' && keepLockMap(ui.tmp.tb.keep)[d.kind==='cash' ? 'cash' : d.id]) return toast(keepMsg(ui.tmp.tb.keep), 'bad');
   if(d.kind==='cash'){ ui.tmp.tb[d.side].cash = 0; $('#modalBox .mb').innerHTML=tradeForm(); return; }
   const arr=ui.tmp.tb[d.side][d.kind]; const i=arr.indexOf(d.id); if(i>=0) arr.splice(i,1);
   if(d.kind==='players' && ui.tmp.tb[d.side].retain) delete ui.tmp.tb[d.side].retain[d.id];
@@ -26870,6 +26953,7 @@ ACT.sendTrade = ()=>{
       log:[{at:Date.now(), text:'Proposed by '+teamName(actingTeam())+' — '+teams.length+' teams'}]};
     if(corig){
       if(teams.indexOf(actingTeam()) < 0) return toast('You are the team countering, so you have to be in it','bad');
+      const kp = keepProblem(m.keep, tr); if(kp) return toast(kp, 'bad', 7000);
       return sendCounterOffer(corig, teams.length === 2 ? multiToTwo(tr, actingTeam()) : tr);
     }
     if(old){
@@ -26895,7 +26979,7 @@ ACT.sendTrade = ()=>{
     by:actingTeam(),                       /* who put it up — they cannot accept it */
     createdAt:Date.now(), clock:null, counters:[], log:[{at:Date.now(), text:'Proposed by '+teamName(tb.a.teamId)}]};
   delete tr.a.editId; delete tr.b.editId; delete tr.a.counterOf; delete tr.b.counterOf;
-  if(corig) return sendCounterOffer(corig, tr);
+  if(corig){ const kp = keepProblem(tb.keep, tr); if(kp) return toast(kp, 'bad', 7000); return sendCounterOffer(corig, tr); }
   if(old){
     if(tr.b.teamId !== (old.b||{}).teamId) return toast('To offer this to a different team, pull this offer and send a new one','bad');
     if(tradeTermsSig(tr) === tradeTermsSig(old)) return toast('Nothing has been changed','warn');
@@ -26961,13 +27045,15 @@ ACT.counterOffer = (d)=>{
   const me = actingTeam(), by = tradeProposer(tr);
   const side = (x, teamId)=> ({teamId, players:((x||{}).players||[]).slice(), picks:((x||{}).picks||[]).slice(),
     cash:+(x||{}).cash||0, retain: x ? retainToYears(x) : {}});
+  /* An offer that was itself a counter: what its sender put in stays in yours. */
+  const keep = trWasCountered(tr) ? keepOf(tr, by) : null;
   if(tr.type === 'multi'){
     ui.tmp.tb = {a:side(null, me), b:side(null, by)};
     ui.tmp.multi = {teams: uniq([me].concat(tr.teams||[], legTeams(tr))),
-      legs: deep(tr.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0}, l, {retain: retainToYears(l)})), counterOf:tr.id};
+      legs: deep(tr.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0}, l, {retain: retainToYears(l)})), counterOf:tr.id, keep};
   } else {
     ui.tmp.multi = null;
-    ui.tmp.tb = {a:side(tr.b, me), b:side(tr.a, by), counterOf:tr.id};
+    ui.tmp.tb = {a:side(tr.b, me), b:side(tr.a, by), counterOf:tr.id, keep};
   }
   modal('Counter '+teamName(by)+'’s offer', tradeForm(),
     '<button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn pri" data-a="sendTrade">Send your counter</button>');
@@ -26976,7 +27062,11 @@ function ctOfferNoteHTML(id, multi){
   const tr = byId(S.trades, id); if(!tr) return '';
   const by = tradeProposer(tr);
   return '<div class="hint" data-ctoffer="1" style="margin-bottom:10px">You are countering <b>'+esc(teamName(by))+'</b>’s offer. '+
-    'It starts as they offered it — change anything, then send it. Their offer is turned down and yours goes to them to answer.'+
+    (trWasCountered(tr)
+      ? 'It starts as they offered it. Their offer was itself a counter, so everything they put into it stays in yours (🔒) — '+
+        'you can ask them for more, and change your own side. '
+      : 'It starts as they offered it — change anything, then send it. ')+
+    'Their offer is turned down and yours goes to them to answer.'+
     (multi ? ' Take a team out (×) to cut it down: with just two teams left it goes as a two-team trade. Every team left in it has to accept.' : '')+'</div>';
 }
 /* What is on the table in an offer, whatever its shape, for telling whether a
@@ -27272,13 +27362,14 @@ ACT.counter = (d)=>{
      the two of them - what they send you and what you send them, salary kept
      and all - and can change any of it. On a trade with more teams, that is a
      two-team trade to start with; the rest of the deal can be kept in. */
-  const theirs = party ? trSentBy(tr, o.teamId, me) : o;
+  const must = ctMustKeep(tr, me);
+  const theirs = party && !must ? trSentBy(tr, o.teamId, me) : o;
   const mine = party && start ? trSentBy(tr, me, o.teamId) : null;
   ui.tmp.ct = {tradeId:tr.id, side,
     wants:{players: start ? (theirs.players||[]).slice() : [], picks: start ? (theirs.picks||[]).slice() : [],
            cash: start ? (+theirs.cash||0) : 0},
     retain: start ? retainToYears({retain:theirs.retain||{}}) : {},
-    retainFloor: start && !party ? retainToYears({retain:o.retain||{}}) : {},
+    retainFloor: start && (!party || must) ? retainToYears({retain:o.retain||{}}) : {},
     giveRetain: mine ? retainToYears({retain:mine.retain||{}}) : {},
     gives: mine ? {players:mine.players.slice(), picks:mine.picks.slice(), cash:+mine.cash||0} : {players:[],picks:[],cash:0},
     extra:[], legs:[]};
@@ -27299,9 +27390,7 @@ function counterAvail(tr, side){
 }
 function counterLocks(tr, side){
   const c = S.settings.trades.counters || {}, out = {};
-  if(!c.mustIncludeOriginal || !counterStarts(tr)) return out;
-  /* A team countering its own trade is changing it, so nothing is held in. */
-  if(trInIt(tr, actingTeam())) return out;
+  if(!ctMustKeep(tr, actingTeam())) return out;
   const o = ctSideOf(tr, side) || {};
   (o.players||[]).forEach(id=> out[id]=1); (o.picks||[]).forEach(id=> out[id]=1);
   if(+o.cash) out.cash = 1;
@@ -27448,18 +27537,22 @@ function counterForm(){
   ${ctExtraHTML(tr, ct, me)}
   <div id="ctCapBox">${capBoard(counterLegs(ct, tr))}</div>
   ${(()=>{
-    const gone = c.mustIncludeOriginal ? counterMissing(byId(S.trades, ct.tradeId), ct) : [];
-    const note = party
+    const must = ctMustKeep(tr, me), was = trWasCountered(tr);
+    const gone = must ? counterMissing(byId(S.trades, ct.tradeId), ct) : [];
+    const note = must
+      ? (gone.length
+          ? (was ? 'This trade was itself a counter, so everything '+esc(teamName(target))+' put into it has to stay in yours. Still missing: '
+                 : 'Everything '+esc(teamName(target))+' was putting into the original trade has to be in your counter. Still missing: ')+
+            gone.map(esc).join(', ')+'.'
+          : (was ? 'This trade was itself a counter, so everything '+esc(teamName(target))+' put into it is on the board, marked 🔒 — you can ask them for more, but not take any of it off'+
+                   (party ? ', and you can change your own side.' : '.')
+                 : 'The original trade is on the board, marked 🔒 — you can add to it, but not take from it.'))
+      : party
       ? (counterStarts(tr)
           ? 'Your trade with '+esc(teamName(target))+' is on the board as it stands — change anything in it.'
           : 'The original goes through first, so ask for anything '+esc(teamName(target))+' will hold after it, and send anything you will.')
       : c.mustIncludeOriginal
-      ? (gone.length
-          ? 'Everything '+esc(teamName(target))+' was putting into the original trade has to be in your counter. Still missing: '+
-            gone.map(esc).join(', ')+'.'
-          : (counterStarts(tr)
-              ? 'The original trade is on the board, marked 🔒 — you can add to it, but not take from it.'
-              : 'The original goes through first, so ask for anything '+esc(teamName(target))+' will hold after it.'))
+      ? 'The original goes through first, so ask for anything '+esc(teamName(target))+' will hold after it.'
       : (counterStarts(tr) ? 'The original trade is on the board — add to it, or take things off.' : 'Counters may ask for anything that side holds.');
     const outcome = c.outcome==='chain'
       ? ' If accepted, the original trade processes first and your counter goes through right behind it.'
@@ -27694,8 +27787,8 @@ ACT.ctAdd = (d)=>{
 };
 ACT.ctRm = (d)=>{
   const tr0 = byId(S.trades, ui.tmp.ct.tradeId);
-  if(tr0 && counterLocks(tr0, ui.tmp.ct.side)[d.kind==='cash' ? 'cash' : d.id])
-    return toast('That is part of the original trade, so it stays in','bad');
+  if(d.side === 'wants' && tr0 && counterLocks(tr0, ui.tmp.ct.side)[d.kind==='cash' ? 'cash' : d.id])
+    return toast(ctLockMsg(tr0),'bad');
   if(d.kind==='cash' && d.side==='wants'){ ui.tmp.ct.wants.cash = 0; $('#modalBox .mb').innerHTML=counterForm(); return; }
   if(d.kind!=='cash' && d.side==='wants' && ui.tmp.ct.retain) delete ui.tmp.ct.retain[d.id];
   if(d.kind!=='cash' && d.side==='gives' && ui.tmp.ct.giveRetain) delete ui.tmp.ct.giveRetain[d.id];
@@ -27711,19 +27804,20 @@ function originalSideAssets(tr, side){
 /* Anything from the original that a counter has left out. */
 function counterMissing(tr, ct){
   const c = S.settings.trades.counters || {};
-  if(!c.mustIncludeOriginal || !counterStarts(tr)) return [];
-  /* A team countering its own trade is changing it: nothing has to stay in. */
-  if(trInIt(tr, ct.byTeamId || actingTeam())) return [];
+  if(!ctMustKeep(tr, ct.byTeamId || actingTeam())) return [];
   const out = [];
   /* What you ask for has to carry everything the team you are countering was
      already putting in. What you send is yours to choose: the other team's side
      of the original was never yours to give. (It used to demand that too, which
      no counter could ever meet.) */
   const askedFrom = originalSideAssets(tr, ct.side);
-  askedFrom.players.forEach(id=>{ if((ct.wants.players||[]).indexOf(id)<0) out.push(nameOfAsset(id)); });
-  askedFrom.picks.forEach(id=>{   if((ct.wants.picks||[]).indexOf(id)<0)   out.push(nameOfAsset(id)); });
+  /* kept, whether it comes to you or goes from them to another team in your counter */
+  const target = ctTargetId(tr, ct), fromT = [ct.wants].concat((ct.legs||[]).filter(l=> l && l.from === target));
+  const has = (k, id)=> fromT.some(o=> ((o||{})[k]||[]).indexOf(id) >= 0);
+  askedFrom.players.forEach(id=>{ if(!has('players', id)) out.push(nameOfAsset(id)); });
+  askedFrom.picks.forEach(id=>{   if(!has('picks', id))   out.push(nameOfAsset(id)); });
   const oc = +(ctSideOf(tr, ct.side)||{}).cash || 0;
-  if(oc && (+ct.wants.cash||0) < oc) out.push(money(oc)+' in cap dollars');
+  if(oc && sum(fromT.map(o=> +(o||{}).cash||0)) + 0.004 < oc) out.push(money(oc)+' in cap dollars');
   return out;
 }
 function nameOfAsset(id){
@@ -27743,7 +27837,8 @@ ACT.sendCounter = ()=>{
     if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); } }
   if(!ct.wants.players.length && !ct.wants.picks.length) return toast('Ask for something','bad');
   const missing = counterMissing(tr, ct);
-  if(missing.length) return toast('Your counter has to carry the whole original trade — still missing '+
+  if(missing.length) return toast((trWasCountered(tr) ? 'This trade was itself a counter, so yours has to keep everything '+teamName(ctTargetId(tr, ct))+' put into it'
+                                                    : 'Your counter has to carry the whole original trade')+' — still missing '+
     missing.slice(0,3).join(', ') + (missing.length>3 ? ' and '+(missing.length-3)+' more' : ''), 'bad');
   if(c.outcome==='replace'){
     const incoming = ctIncomingOf(tr, ct.side);
@@ -33898,7 +33993,7 @@ VIEWS.trades = function(){
             <span class="tiny dim">— any team in it can counter any other team in it, and a trade with three or more teams can be countered back to a two-team trade</span></span></label>
         <label class="check"><input type="checkbox" data-set="settings.trades.counters.mustIncludeOriginal" ${c.counters.mustIncludeOriginal?'checked':''}>
           <span>Counters must include everything from the original trade's side
-            <span class="tiny dim">— the counter starts with it on the board, locked in, and you add to it. A team countering its own trade can change anything in it</span></span></label>
+            <span class="tiny dim">— the counter starts with it on the board, locked in, and you add to it. A team countering its own trade can change anything in it. A counter to a trade that was itself a counter always keeps everything from the side it counters, whatever this box says</span></span></label>
         <label class="f"><span>Which side can be countered</span>
           <select data-set="settings.trades.counters.side">
             <option value="either"${c.counters.side==='either'?' selected':''}>Either side</option>
