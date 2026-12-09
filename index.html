@@ -2106,7 +2106,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-09c · League History keeps this season from Front Office’s own record, as it happens';
+const APP_BUILD = '2026-12-09d · Counter your own trades, and trades with three or more teams — back down to two';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -23600,11 +23600,9 @@ VIEWS.cap = function(){
       if(from===tid) outgoing.push({p, to, tr:trOf(tr), hits: yrs.map(y=> capHit(p,y))});
     });
     if(tr.type==='multi') (tr.legs||[]).forEach(l=> hand(l.from, l.to, l));
-    else {
-      hand(tr.a.teamId, tr.b.teamId, tr.a); hand(tr.b.teamId, tr.a.teamId, tr.b);
-      const ch = (tr.counters||[]).find(c=> c.status==='accepted');
-      if(ch) counterAllLegs(tr, ch).forEach(l=> hand(l.from, l.to, l));
-    }
+    else { hand(tr.a.teamId, tr.b.teamId, tr.a); hand(tr.b.teamId, tr.a.teamId, tr.b); }
+    const ch = (tr.counters||[]).find(c=> c.status==='accepted');
+    if(ch) counterAllLegs(tr, ch).forEach(l=> hand(l.from, l.to, l));
   });
   /* Anyone passing straight through (in one trade and out in another) is neither. */
   const out2 = outgoing.filter(x=> !incoming[x.p.id]);
@@ -24163,6 +24161,16 @@ function processMulti(tr){
     {type:'trade', teams:legTeams(tr), players:[].concat.apply([], (tr.legs||[]).map(l=>l.players||[]))});
   notify('Trade processed', legTeams(tr).length+' teams, '+
     (tr.legs||[]).reduce((a,l)=>a+(l.players||[]).length+(l.picks||[]).length,0)+' assets.','good');
+  /* A counter taken to go through right behind it goes now, as on a two-team trade. */
+  const ch = (tr.counters||[]).find(c=> c.status==='accepted');
+  if(ch){
+    const chLegs = counterAllLegs(tr, ch), chTeams = ctTeams(tr, ch);
+    chLegs.forEach(l=> moveAssets(l.from, l.to, l));
+    ch.status='processed';
+    logIt('Follow-on counter processed — '+chTeams.map(teamName).join(' ⇄ '),
+      {type:'trade', teams:chTeams, players:[].concat.apply([], chLegs.map(l=> l.players||[]))});
+    notify('Counter processed', teamName(ch.byTeamId)+' picked up assets out of that trade.','good');
+  }
 }
 function moveAssets(fromTeam, toTeam, o){
   (o.players||[]).forEach(id=>{
@@ -25292,6 +25300,190 @@ function seesTrade(tr, me){
   const who = viewerTeam(me);
   return !!who && rejectTeams(tr).indexOf(who) >= 0;
 }
+/* ---- Which team a counter is aimed at, and what it has in the trade -----------
+   A two-team trade has two sides, 'a' and 'b'. A trade with three or more teams
+   has none, so a team in it is named 't:' and its id, and what it puts in is
+   everything it hands over, to anybody, across the deal. */
+function trLegsAll(tr){
+  if(!tr) return [];
+  if(tr.type === 'multi') return tr.legs || [];
+  return [Object.assign({}, tr.a, {from:tr.a.teamId, to:tr.b.teamId}), Object.assign({}, tr.b, {from:tr.b.teamId, to:tr.a.teamId})];
+}
+/* Everything one team hands over in a trade: to one team, or to anybody. */
+function trSentBy(tr, from, to){
+  const o = {teamId:from, players:[], picks:[], cash:0, retain:{}};
+  trLegsAll(tr).forEach(l=>{
+    if(l.from !== from || (to && l.to !== to)) return;
+    (l.players||[]).forEach(id=>{ if(o.players.indexOf(id) < 0) o.players.push(id); });
+    (l.picks||[]).forEach(id=>{ if(o.picks.indexOf(id) < 0) o.picks.push(id); });
+    o.cash += +l.cash||0;
+    Object.keys(l.retain||{}).forEach(pid=>{ if((l.players||[]).indexOf(pid) >= 0) o.retain[pid] = deep(l.retain[pid]); });
+  });
+  o.cash = fixCents(o.cash);
+  return o;
+}
+/* Everything a team gets in a trade. */
+function trGetBy(tr, to){
+  const o = {teamId:to, players:[], picks:[], cash:0};
+  trLegsAll(tr).forEach(l=>{
+    if(l.to !== to || l.from === to) return;
+    (l.players||[]).forEach(id=>{ if(o.players.indexOf(id) < 0) o.players.push(id); });
+    (l.picks||[]).forEach(id=>{ if(o.picks.indexOf(id) < 0) o.picks.push(id); });
+    o.cash += +l.cash||0;
+  });
+  o.cash = fixCents(o.cash);
+  return o;
+}
+function ctSideOf(tr, side){
+  if(!tr || !side) return null;
+  if(side === 'a' || side === 'b') return tr.type === 'multi' ? null : (tr[side] || null);
+  if(tr.type !== 'multi' || String(side).indexOf('t:') !== 0) return null;
+  const teamId = String(side).slice(2);
+  if(rejectTeams(tr).indexOf(teamId) < 0) return null;
+  return trSentBy(tr, teamId);
+}
+function ctSideFor(tr, teamId){
+  if(!tr) return null;
+  if(tr.type === 'multi') return 't:'+teamId;
+  return tr.a && tr.a.teamId === teamId ? 'a' : tr.b && tr.b.teamId === teamId ? 'b' : null;
+}
+function ctTargetId(tr, ct){ const o = ct && ctSideOf(tr, ct.side); return o ? o.teamId : null; }
+/* What the team being countered gets in the original trade. */
+function ctIncomingOf(tr, side){
+  const o = ctSideOf(tr, side);
+  return o ? trGetBy(tr, o.teamId) : {players:[], picks:[], cash:0};
+}
+function trInIt(tr, teamId){ return !!tr && !!teamId && rejectTeams(tr).indexOf(teamId) >= 0; }
+function ctOnLine(tr){ return tradeTeams(tr).map(teamName).join(' ⇄ '); }
+/* What a team will hold once the original trade has gone through. A team not
+   in it holds what it holds. */
+function heldAfterTrade(tr, teamId){
+  const out = trSentBy(tr, teamId), got = trGetBy(tr, teamId), gone = {};
+  out.players.concat(out.picks).forEach(id=> gone[id] = 1);
+  const players = teamPlayers(teamId).map(p=> p.id).filter(id=> !gone[id]);
+  const picks = S.picks.filter(k=> k.ownerTeamId===teamId && !gone[k.id]).map(k=> k.id);
+  got.players.forEach(id=>{ if(players.indexOf(id) < 0) players.push(id); });
+  got.picks.forEach(id=>{ if(picks.indexOf(id) < 0) picks.push(id); });
+  return {players, picks};
+}
+/* What a team in a counter (other than the one countered) can put into it:
+   what it holds now - or, when the original goes through first, what it will
+   hold once it has. */
+function ctPoolIds(tr, teamId){
+  if(!counterStarts(tr) && trInIt(tr, teamId)) return heldAfterTrade(tr, teamId);
+  return {players: ownedPlayers(teamId).map(p=> p.id), picks: ownedPicks(teamId).map(k=> k.id)};
+}
+/* The same, as the table and the pick lists want it - nothing when it is just
+   the team's own roster, which they show anyway. */
+function ctPoolOpt(tr, teamId){
+  if(!(!counterStarts(tr) && trInIt(tr, teamId))) return {};
+  const ids = heldAfterTrade(tr, teamId);
+  return {players: ids.players.map(id=> byId(S.players, id)).filter(p=> p && p.contract),
+          picks: ids.picks.map(id=> byId(S.picks, id)).filter(Boolean)};
+}
+/* Who this team can counter on this trade, as sides. Anybody outside it can
+   counter the teams in it; the teams in it can counter each other, unless the
+   league has said no. "Which side can be countered" still holds: on a trade
+   with more teams, the team that proposed it is the one that proposed. */
+function counterTargets(tr, me){
+  const c = S.settings.trades.counters || {};
+  if(!c.on || !tr || tr.status !== 'review' || !me) return [];
+  if(trInIt(tr, me) && c.own === false) return [];
+  if(tr.type !== 'multi'){
+    const sides = c.side === 'a' || c.side === 'b' ? [c.side] : ['a','b'];
+    return sides.filter(x=> tr[x] && tr[x].teamId && tr[x].teamId !== me);
+  }
+  const teams = rejectTeams(tr), by = tradeProposer(tr) || teams[0];
+  return teams.filter(t=> t !== me && (c.side === 'a' ? t === by : c.side === 'b' ? t !== by : true)).map(t=> 't:'+t);
+}
+/* Why this team cannot start a counter on that side, if it cannot. */
+function counterNo(tr, side){
+  if(!tr || !ctSideOf(tr, side)) return 'that trade has gone';
+  if(tr.status !== 'review') return 'counters are only open while a trade is in review';
+  const c = S.settings.trades.counters || {}, me = actingTeam();
+  if(!c.on) return 'counters are switched off';
+  if(!me) return 'pick your team first';
+  if(ctSideOf(tr, side).teamId === me) return 'you cannot counter yourself';
+  if(trInIt(tr, me) && c.own === false) return 'the league does not let the teams in a trade counter it';
+  if(counterTargets(tr, me).indexOf(side) < 0) return 'the league does not let that side of a trade be countered';
+  return null;
+}
+/* Teams that cannot be brought into a counter. A team stepping in from outside
+   cannot bring in the rest of the original trade; a team countering its own
+   trade can bring in anybody. */
+function ctBarred(tr, ct){
+  const me = actingTeam(), target = ctTargetId(tr, ct);
+  if(trInIt(tr, me)) return [];
+  return rejectTeams(tr).filter(t=> t !== target && t !== me);
+}
+/* A team countering its own three-team trade starts with just the two of them.
+   The rest of the deal can come back in with one tap. */
+function ctRestTeams(tr, ct){
+  const me = actingTeam(), target = ctTargetId(tr, ct);
+  if(!tr || tr.type !== 'multi' || !trInIt(tr, me) || !counterStarts(tr)) return [];
+  return legTeams(tr).filter(t=> t !== me && t !== target && (ct.extra||[]).indexOf(t) < 0);
+}
+function ctRestHTML(tr, ct){
+  const rest = ctRestTeams(tr, ct); if(!rest.length) return '';
+  const target = ctTargetId(tr, ct);
+  return '<div class="hint" data-ctrest="1" style="margin-top:10px">'+
+    ((ct.extra||[]).length
+      ? 'The rest of the original deal can come back in too.'
+      : 'Your counter is a two-team trade — just you and '+esc(teamName(target))+'. If it is accepted, it replaces the whole '+
+        rejectTeams(tr).length+'-team deal.')+
+    '<div style="margin-top:6px"><button class="btn sm" data-a="ctKeepRest">Keep '+esc(rest.map(teamName).join(' and '))+' in it</button></div></div>';
+}
+ACT.ctKeepRest = ()=>{
+  const ct = ui.tmp.ct, tr = ct && byId(S.trades, ct.tradeId);
+  if(!tr || !ctRestTeams(tr, ct).length) return;
+  const me = actingTeam(), target = ctTargetId(tr, ct), used = {};
+  [ct.wants, ct.gives].concat(ct.legs||[]).forEach(o=> [].concat((o||{}).players||[], (o||{}).picks||[]).forEach(id=> used[id] = 1));
+  ct.extra = ct.extra || []; ct.legs = ct.legs || [];
+  (tr.legs||[]).forEach(l=>{
+    const core = (l.from === me && l.to === target) || (l.from === target && l.to === me);
+    if(core || l.from === l.to) return;
+    [l.from, l.to].forEach(t=>{ if(t !== me && t !== target && ct.extra.indexOf(t) < 0) ct.extra.push(t); });
+    const players = (l.players||[]).filter(id=> !used[id]), picks = (l.picks||[]).filter(id=> !used[id]);
+    players.concat(picks).forEach(id=> used[id] = 1);
+    const keep = {}; players.forEach(pid=>{ if((l.retain||{})[pid]) keep[pid] = deep(l.retain[pid]); });
+    if(players.length || picks.length || +l.cash) ct.legs.push({from:l.from, to:l.to, players, picks, cash:+l.cash||0, retain:keep});
+  });
+  ctRedraw();
+};
+/* The counter buttons on a trade in review, and the counters already on it. */
+function ctButtonsHTML(tr, me){
+  return counterTargets(tr, me).map(x=> '<button class="btn" data-a="counter" data-id="'+tr.id+'" data-side="'+x+'">Counter '+
+    esc(teamName(ctSideOf(tr, x).teamId))+'</button>').join('');
+}
+function ctListHTML(tr, me){
+  const list = (tr.counters||[]).filter(ct=> seesCounter(tr, ct, me));
+  if(!list.length) return '';
+  return `<div class="hr"></div><div class="flabel">Counters</div>
+          ${list.map(ct=>{ const target = ctTargetId(tr, ct) || ''; return `<div class="assetbox"><div class="row">
+            <div style="flex:1;min-width:180px"><b style="font-weight:500">${esc(teamName(ct.byTeamId))}</b>
+              <span class="dim tiny">wants from ${esc(teamName(target))}${ct.edits ? ' · changed'+(ct.edits > 1 ? ' '+ct.edits+' times' : '') : ''}</span>
+              <div style="margin-top:5px">${assetChips(ct.wants)}</div>
+              ${retainNote({retain:ct.retain||{}, teamId:target})}
+              <div class="tiny dim" style="margin:5px 0 3px">and sends</div>${assetChips(ct.gives)}
+              ${retainNote({retain:ct.giveRetain||{}, teamId:ct.byTeamId})}${ctCardExtraHTML(tr, ct)}</div>
+            <div class="right">${ct.status==='pending' && tr.status!=='review' ? '<span class="pill">not answered in time</span>'
+              : ct.status==='pending' ? (!counterAnswerNo(tr, ct)
+                ? '<button class="btn sm pri" data-a="acceptCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Accept</button> <button class="btn sm ghost" data-a="declineCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Decline</button>'
+                : '<span class="pill">Waiting on '+esc(counterWaiting(tr, ct).map(teamName).join(', ') || teamName(target))+'</span>'+
+                  (!canEditCounter(tr, ct) ? '<div style="margin-top:6px"><button class="btn sm" data-a="editCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Change your counter</button></div>' : ''))
+              : '<span class="pill '+(ct.status==='declined'?'':'ok')+'">'+ct.status+'</span>'}
+              ${(ct.status==='pending' || ct.status==='accepted' || ct.status==='processed') && isCommish() && (tr.status==='review'||tr.status==='proposed'||tr.status==='approved')
+                ? '<div style="margin-top:6px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'" data-cid="'+ct.id+'">✎ Salary kept</button></div>' : ''}</div>
+          </div></div>`; }).join('')}`;
+}
+/* What is on the table, for the top of the counter form: each team's side on a
+   two-team trade, each hand-over on a bigger one. */
+function ctOnTableHTML(tr){
+  if(tr.type !== 'multi') return tradeLine(tr);
+  const l = (o)=> (posSortIds(o.players||[]).map(playerName).concat((o.picks||[]).map(id=>{ const k = byId(S.picks,id); return k ? pickLabel(k) : ''; })).filter(Boolean).join(', ') || 'nothing') +
+    ((+o.cash) ? ' + '+money(o.cash) : '');
+  return (tr.legs||[]).map(x=> '<div><b>'+esc(teamName(x.from))+'</b> → <b>'+esc(teamName(x.to))+'</b>: '+esc(l(x))+'</div>').join('');
+}
 /* ---- Counters with more than two teams in them --------------------------------
    The countering team can bring other teams in. The core is as it always was —
    what you want from the team you are countering, and what you send them — and
@@ -25300,13 +25492,13 @@ function seesTrade(tr, me){
 function ctIsMulti(ct){ return !!ct && ((ct.legs||[]).length > 0 || (ct.teams||[]).length > 2); }
 function ctTeams(tr, ct){
   if(!ct) return [];
-  const core = [ct.byTeamId, tr && (tr[ct.side]||{}).teamId];
+  const core = [ct.byTeamId, ctTargetId(tr, ct)];
   const legs = [].concat.apply([], (ct.legs||[]).map(l=> [l.from, l.to]));
   return uniq(core.concat(ct.teams||[], legs).filter(Boolean));
 }
 /* Every hand-over in a counter: you to them, them to you, then the rest. */
 function counterAllLegs(tr, ct){
-  const target = (tr[ct.side]||{}).teamId;
+  const target = ctTargetId(tr, ct);
   return [Object.assign({from:ct.byTeamId, to:target}, deep(ct.gives||{}), {retain:deep(ct.giveRetain||{})}),
           Object.assign({from:target, to:ct.byTeamId}, deep(ct.wants||{}), {retain:deep(ct.retain||{})})]
     .concat(deep(ct.legs||[]))
@@ -25369,12 +25561,12 @@ ACT.editCounter = (d)=>{
   const tr = byId(S.trades, d.id), ct = tr && byId(tr.counters||[], d.cid);
   const no = canEditCounter(tr, ct);
   if(no) return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000);
-  const target = tr[ct.side].teamId, o = tr[ct.side];
+  const o = ctSideOf(tr, ct.side), target = o.teamId;
   const blank = (x)=> Object.assign({players:[], picks:[], cash:0}, deep(x||{}));
   ui.tmp.ct = {tradeId:tr.id, side:ct.side, editId:ct.id,
     wants: blank(ct.wants), gives: blank(ct.gives),
     retain: deep(ct.retain||{}), giveRetain: deep(ct.giveRetain||{}),
-    retainFloor: counterStarts(tr) ? retainToYears({retain:o.retain||{}}) : {},
+    retainFloor: counterStarts(tr) && !trInIt(tr, ct.byTeamId) ? retainToYears({retain:o.retain||{}}) : {},
     extra: (ct.teams||[]).filter(t=> t !== ct.byTeamId && t !== target),
     legs: deep(ct.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0, retain:{}}, l))};
   modal('Change your counter to '+teamName(target), counterForm(),
@@ -25393,7 +25585,7 @@ function ctSaveEdit(tr, old, entry){
   const now = ctTeams(tr, old);
   const added = now.filter(t=> was.indexOf(t) < 0), dropped = was.filter(t=> now.indexOf(t) < 0);
   const again = hadYes.filter(t=> now.indexOf(t) >= 0);
-  const on = teamName(tr.a.teamId)+' \u21C4 '+teamName(tr.b.teamId);
+  const on = ctOnLine(tr);
   tr.log.unshift({at:Date.now(), text:teamName(me)+' changed its counter'+
     (added.length ? ', bringing in '+added.map(teamName).join(' and ') : '')+
     (dropped.length ? ', taking out '+dropped.map(teamName).join(' and ') : '')+
@@ -25473,7 +25665,7 @@ function privateRejects(st){
     if(!tr || !(tr.counters||[]).length || !Array.isArray(tr.log)) return;
     tr.counters.forEach(ct=>{
       if(!ct || ct.status!=='declined') return;
-      const side = (tr[ct.side]||{}).teamId;
+      const side = ctTargetId(tr, ct);
       const line = nameOf(side)+' turned down '+nameOf(ct.byTeamId)+"'s counter";
       tr.log.forEach(x=>{ if(x && !x.only && x.text === line) x.only = [ct.byTeamId, side].filter(Boolean); });
     });
@@ -25507,16 +25699,11 @@ function tradeLine(tr){
 }
 function originalAssets(tr){
   const s = {};
-  [].concat(tr.a.players, tr.b.players, tr.a.picks, tr.b.picks).forEach(id=> s[id]=1);
+  trLegsAll(tr).forEach(l=> [].concat(l.players||[], l.picks||[]).forEach(id=> s[id]=1));
   return s;
 }
 function sideAssetsAfter(tr, side){
-  const other = side==='a' ? 'b' : 'a', teamId = tr[side].teamId;
-  const out = {}; tr[side].players.forEach(id=>out[id]=1); tr[side].picks.forEach(id=>out[id]=1);
-  return {
-    players: teamPlayers(teamId).filter(p=>!out[p.id]).map(p=>p.id).concat(tr[other].players),
-    picks: S.picks.filter(k=>k.ownerTeamId===teamId && !out[k.id]).map(k=>k.id).concat(tr[other].picks)
-  };
+  return heldAfterTrade(tr, (ctSideOf(tr, side)||{}).teamId);
 }
 /* Enough of a snapshot to put a trade back the way it was. */
 function tradeSnapshot(tr){
@@ -25549,12 +25736,23 @@ function undoWindowLeft(tr){
    A trade sitting in review has not moved anybody yet, but it is going to. Any
    other deal a team does in the meantime has to allow for it, or two trades that
    are each fine on their own can put a team over the cap between them. */
+/* While a counter that would replace a trade is being built - or a trade in
+   review is showing what it does - that trade is left out of the ones waiting
+   to go through, so it is not counted twice. */
+let pendingSkip = null;
+function withoutPending(id, fn){
+  if(!id || pendingSkip === id) return fn();
+  const was = pendingSkip; pendingSkip = id;
+  clearCapCache();
+  try{ return fn(); } finally { pendingSkip = was; clearCapCache(); }
+}
 function tradesInReview(teamId){
   return (S.trades||[]).filter(tr=>{
     if(tr.status!=='review') return false;
+    if(pendingSkip && tr.id === pendingSkip) return false;
     if(!teamId) return true;
-    if(tr.type==='multi') return (tr.teams||[]).indexOf(teamId) >= 0;
-    if(tr.a.teamId===teamId || tr.b.teamId===teamId) return true;
+    if(tr.type==='multi'){ if((tr.teams||[]).indexOf(teamId) >= 0) return true; }
+    else if(tr.a.teamId===teamId || tr.b.teamId===teamId) return true;
     const ch = (tr.counters||[]).find(c=> c.status==='accepted');
     return !!ch && ctTeams(tr, ch).indexOf(teamId) >= 0;
   });
@@ -25586,6 +25784,8 @@ function dryMove(fromTeam, toTeam, o, slots){
 function dryApplyTrade(tr, slots){
   if(tr.type==='multi'){
     (tr.legs||[]).forEach(l=> dryMove(l.from, l.to, l, slots));
+    const chm = (tr.counters||[]).find(c=> c.status==='accepted');
+    if(chm) counterAllLegs(tr, chm).forEach(l=> dryMove(l.from, l.to, l, slots));
     return;
   }
   dryMove(tr.a.teamId, tr.b.teamId, tr.a, slots);
@@ -25640,8 +25840,8 @@ let tradeSimming = 0;
 function tradeCapProblems(tr){
   if(!tr || !S.settings.trades.capMustBeLegal) return [];
   const multi = tr.type === 'multi';
-  const ch = multi ? null : (tr.counters||[]).find(c=> c.status==='accepted');
-  const key = 'tcap:'+tr.id+':'+JSON.stringify(multi ? [tr.legs] :
+  const ch = (tr.counters||[]).find(c=> c.status==='accepted');
+  const key = 'tcap:'+tr.id+':'+JSON.stringify(multi ? [tr.legs, ch ? [ch.byTeamId, ch.side, ch.gives, ch.wants, ch.retain, ch.giveRetain, ch.legs||0] : 0] :
     [tr.a, tr.b, ch ? [ch.byTeamId, ch.side, ch.gives, ch.wants, ch.retain, ch.giveRetain, ch.legs||0] : 0]);
   return memo(key, ()=>{
     const keepS = S, keepCap = capCache, keepMemo = memoBook, out = [];
@@ -25653,6 +25853,10 @@ function tradeCapProblems(tr){
       if(multi){
         (tr.legs||[]).forEach(l=> moveAssets(l.from, l.to, l));
         who = legTeams(tr);
+        if(ch){
+          counterAllLegs(tr, ch).forEach(l=> moveAssets(l.from, l.to, l));
+          ctTeams(tr, ch).forEach(t=>{ if(who.indexOf(t) < 0) who.push(t); });
+        }
       } else {
         moveAssets(tr.a.teamId, tr.b.teamId, tr.a);
         moveAssets(tr.b.teamId, tr.a.teamId, tr.b);
@@ -25801,6 +26005,10 @@ function swapEditedTrade(old, tr){
   tr.edits = (+old.edits||0) + 1;
   tr.editOf = old.editOf || old.id;
   tr.by = old.by || tr.by;
+  if(old.counterOf){
+    tr.counterOf = old.counterOf;
+    const o0 = byId(S.trades, old.counterOf); if(o0 && o0.counterTrade === old.id) o0.counterTrade = tr.id;
+  }
   tr.log = [{at:Date.now(), text:'Changed by '+teamName(me)+(tr.type==='multi' ? ' — everybody has to say yes to it again' : '')}].concat(old.log||[]);
   const i = S.trades.indexOf(old);
   if(i >= 0) S.trades.splice(i, 1, tr); else S.trades.unshift(tr);
@@ -25992,7 +26200,7 @@ function ttDestHTML(opt, on, id){
    its column, or else the team countered and anyone brought in send to you,
    and you send to the team you are countering. */
 function ctTTDest(tr, ct, t){
-  const me = actingTeam(), target = tr[ct.side].teamId;
+  const me = actingTeam(), target = ctTargetId(tr, ct);
   const order = uniq([target, me].concat(ct.extra||[]));
   const pick = (ct.ttTo||{})[t];
   if(pick && pick !== t && order.indexOf(pick) >= 0) return pick;
@@ -26000,7 +26208,7 @@ function ctTTDest(tr, ct, t){
 }
 /* Everything a team is sending in the counter, and to whom. */
 function ctTTSent(tr, ct, t){
-  const me = actingTeam(), target = tr[ct.side].teamId, out = {players:[], picks:[], dest:{}};
+  const me = actingTeam(), target = ctTargetId(tr, ct), out = {players:[], picks:[], dest:{}};
   const put = (o, to)=>{ ['players','picks'].forEach(k=> (o[k]||[]).forEach(id=>{ out[k].push(id); out.dest[id] = to; })); };
   if(t === target) put(ct.wants, me);
   if(t === me) put(ct.gives, target);
@@ -26009,15 +26217,15 @@ function ctTTSent(tr, ct, t){
 }
 /* Bringing a team in, from the table. */
 function ctTTAddHTML(tr, ct, me){
-  const target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId, extra = ct.extra || [];
-  const can = S.teams.filter(t=> t.id !== me && t.id !== target && t.id !== other && extra.indexOf(t.id) < 0);
+  const target = ctTargetId(tr, ct), bar = ctBarred(tr, ct), extra = ct.extra || [];
+  const can = S.teams.filter(t=> t.id !== me && t.id !== target && bar.indexOf(t.id) < 0 && extra.indexOf(t.id) < 0);
   if(!can.length) return '';
   return '<div class="row" style="margin-bottom:8px"><select data-a="ctAddTeam" data-tt="1" style="flex:1;min-width:0" aria-label="Bring in another team">'+
     '<option value="">+ Bring in another team\u2026</option>'+can.map(t=> '<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</select></div>';
 }
 function ctMultiTableHTML(ct, tr, me){
   const w = +S.live.week || 1, pts = ttPtsOn();
-  const target = tr[ct.side].teamId, order = uniq([target, me].concat(ct.extra||[]));
+  const target = ctTargetId(tr, ct), order = uniq([target, me].concat(ct.extra||[]));
   const av = counterAvail(tr, ct.side), lock = counterLocks(tr, ct.side);
   ui.tmp.ttCtx = 'counter'; ui.tmp.ttTradeId = null;
   const cols = order.map(t=>{
@@ -26031,7 +26239,7 @@ function ctMultiTableHTML(ct, tr, me){
       opt.players = av.players.map(id=> byId(S.players, id)).filter(Boolean);
       opt.picks = av.picks.map(id=> byId(S.picks, id)).filter(Boolean);
       opt.lock = lock;
-    }
+    } else Object.assign(opt, ctPoolOpt(tr, t));
     return ttColumn(t, t, {players:sent.players, picks:sent.picks}, true, opt);
   }).join('');
   /* Put the table back where it was scrolled to once it is on the page again. */
@@ -26082,7 +26290,7 @@ ACT.ctTTTo = (d, el)=>{
    to the team picked at the top of his column. */
 ACT.ctTT = (d)=>{
   const ct = ui.tmp.ct, tr = ct && byId(S.trades, ct.tradeId); if(!tr) return;
-  const t = d.side, kind = d.kind, id = d.id, me = actingTeam(), target = tr[ct.side].teamId;
+  const t = d.side, kind = d.kind, id = d.id, me = actingTeam(), target = ctTargetId(tr, ct);
   if(kind !== 'players' && kind !== 'picks') return;
   const homes = [];
   if(t === target) homes.push({o:ct.wants, keep:'retain'});
@@ -26120,8 +26328,8 @@ function counterTableHTML(ct, tr, me){
       '<button class="btn sm '+(pts?'pri':'ghost')+'" data-a="ttPts" aria-pressed="'+(pts?'true':'false')+'">Week '+w+' points: '+(pts?'on':'off')+'</button></div>'+
     ctTTAddHTML(tr, ct, me)+
     '<div class="ttwrap">'+
-      ttColumn(tr[ct.side].teamId, 'wants', ct.wants, true, {players:wantsP, picks:wantsK, act:'ctTog', lock})+
-      ttColumn(me, 'gives', ct.gives, true, {act:'ctTog'})+
+      ttColumn(ctTargetId(tr, ct), 'wants', ct.wants, true, {players:wantsP, picks:wantsK, act:'ctTog', lock})+
+      ttColumn(me, 'gives', ct.gives, true, Object.assign({act:'ctTog'}, ctPoolOpt(tr, me)))+
     '</div>';
 }
 ACT.ctTog = (d)=>{
@@ -26260,7 +26468,7 @@ function tbSide(side, compact){
   const out = sum(s.players.map(id=>{const p=byId(S.players,id);return p?tradeHit(p,y):0;}));
   return `<div class="assetbox">
     <label class="f" style="margin-bottom:8px"><span>${side==='a'?'You are sending':'Receiving team'}</span>
-      ${(side==='a' || ui.tmp.tb.editId || compact)
+      ${(side==='a' || ui.tmp.tb.editId || ui.tmp.tb.counterOf || compact)
         ? '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><div class="pill">'+esc(teamName(tid))+'</div>'+teamStandingHTML(tid)+'</div>'
         : '<select data-a="tbTeam" data-side="'+side+'">'+
           S.teams.filter(t=> t.id!==(ui.tmp.tb&&ui.tmp.tb.a&&ui.tmp.tb.a.teamId))
@@ -26319,7 +26527,7 @@ function tradeForm(){
   if(m) return multiForm();
   const editing = !!ui.tmp.tb.editId;
   return `${editing ? '<div class="hint" data-tbedit="1" style="margin-bottom:10px">This is the offer you sent. Add to it or take things off, then save: '+
-      esc(teamName(ui.tmp.tb.b.teamId))+' is told it has changed, and sees only the new one. It can be changed until they answer.</div>' : ''}
+      esc(teamName(ui.tmp.tb.b.teamId))+' is told it has changed, and sees only the new one. It can be changed until they answer.</div>' : ''}${ui.tmp.tb.counterOf ? ctOfferNoteHTML(ui.tmp.tb.counterOf, false) : ''}
   <div class="row" style="margin-bottom:10px;gap:8px;align-items:center"><span class="eyebrow">View</span>
     <div class="seg" role="group" aria-label="Trade view"><button class="${tbViewIsTable()?'':'on'}" data-a="tbView" data-v="list">Pick lists</button><button class="${tbViewIsTable()?'on':''}" data-a="tbView" data-v="table">Table</button></div></div>
   ${tbViewIsTable()
@@ -26327,7 +26535,7 @@ function tradeForm(){
         const tb = ui.tmp.tb;
         /* Who the deal is with, then both rosters, then what is in it so far,
            with the cap money and anything kept on the books. */
-        const pickTeam = tb.editId ? '' :
+        const pickTeam = tb.editId || tb.counterOf ? '' :
           '<label class="f" style="margin-bottom:10px"><span>Trading with</span><select data-a="tbTeam" data-side="b">'+
             S.teams.filter(t=> t.id !== tb.a.teamId).map(t=>{ const b2 = teamStandingBits(t.id);
               return '<option value="'+t.id+'"'+(t.id===tb.b.teamId?' selected':'')+'>'+esc(t.name)+(b2 ? ' ('+b2.rec+(b2.played && b2.rank ? ', '+ordinal(b2.rank) : '')+')' : '')+'</option>'; }).join('')+
@@ -26340,7 +26548,7 @@ function tradeForm(){
   <div id="capBoardBox">${capBoard(builderTrade())}</div>
   ${editing ? '' : '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="tbGoMulti">Bring in a third team</button></div>'}
   <div class="hint">Once the other side accepts, the trade sits in a ${S.settings.trades.reviewHours}-hour review window
-  ${S.settings.trades.counters.on?'during which any other team can counter it':''}${S.settings.trades.quiet.on
+  ${S.settings.trades.counters.on?(S.settings.trades.counters.own!==false?'during which it can be countered — by other teams, or by the teams in it':'during which any other team can counter it'):''}${S.settings.trades.quiet.on
     ? (quietSkips()
         ? '. The window counts straight through the night, but nothing ever processes between '+
           fmtHM(S.settings.trades.quiet.from)+' and '+fmtHM(S.settings.trades.quiet.to)
@@ -26419,11 +26627,11 @@ function capBoard(tr){
 /* ---------- the multi-team builder ---------- */
 function multiForm(){
   const m = ui.tmp.multi;
-  return `${m.editId ? '<div class="hint" data-tbedit="1" style="margin-bottom:10px">This is the deal you put up. Change it and save: every team in it is told, and everybody has to accept it again. It can be changed until it goes to review.</div>' : ''}
+  return `${m.editId ? '<div class="hint" data-tbedit="1" style="margin-bottom:10px">This is the deal you put up. Change it and save: every team in it is told, and everybody has to accept it again. It can be changed until it goes to review.</div>' : ''}${m.counterOf ? ctOfferNoteHTML(m.counterOf, true) : ''}
     <div class="row" style="margin-bottom:10px">
       <span class="eyebrow">Teams in it</span>
       ${m.teams.map(t=>'<span class="chip">'+esc(teamName(t))+' '+teamStandingHTML(t)+
-        (m.teams.length>2?'<button data-a="mtDropTeam" data-id="'+t+'">×</button>':'')+'</span>').join('')}
+        (m.teams.length>2 && !(m.counterOf && t === actingTeam())?'<button data-a="mtDropTeam" data-id="'+t+'" aria-label="Take '+esc(teamName(t))+' out">×</button>':'')+'</span>').join('')}
       <select data-a="mtAddTeam" style="width:150px"><option value="">Add a team…</option>
         ${S.teams.filter(t=> m.teams.indexOf(t.id)<0).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')}</select>
     </div>
@@ -26488,6 +26696,7 @@ ACT.tbGoMulti = ()=>{
   ui.tmp.multi = { teams:[a.teamId, b.teamId].filter((v,i,s)=>v&&s.indexOf(v)===i),
     legs:[ {from:a.teamId, to:b.teamId, players:a.players.slice(), picks:a.picks.slice(), cash:a.cash||0, retain:retainToYears(a)},
            {from:b.teamId, to:a.teamId, players:b.players.slice(), picks:b.picks.slice(), cash:b.cash||0, retain:retainToYears(b)} ] };
+  if(ui.tmp.tb.counterOf) ui.tmp.multi.counterOf = ui.tmp.tb.counterOf;
   $('#modalBox .mb').innerHTML = tradeForm();
 };
 ACT.mtAddTeam = (d,el)=>{
@@ -26498,6 +26707,7 @@ ACT.mtAddTeam = (d,el)=>{
 };
 ACT.mtDropTeam = (d)=>{
   const m = ui.tmp.multi;
+  if(m && m.counterOf && d.id === actingTeam()) return toast('You are the team countering, so you stay in it','bad');
   m.teams = m.teams.filter(t=> t!==d.id);
   m.legs = m.legs.filter(l=> l.from!==d.id && l.to!==d.id);
   $('#modalBox .mb').innerHTML = tradeForm();
@@ -26584,6 +26794,7 @@ ACT.tbTeam = (d,el)=>{
   /* Only the receiving side is anybody's to change. */
   if(d.side==='a') return;
   if(ui.tmp.tb.editId) return toast('To offer this to a different team, pull this offer and send a new one','bad');
+  if(ui.tmp.tb.counterOf) return toast('A counter goes back to the team that made the offer — to deal with another team, send them an offer of its own','bad');
   const s=ui.tmp.tb[d.side];
   if(el.value === (ui.tmp.tb.a||{}).teamId) return toast('You are already the sending team','bad');
   s.teamId=el.value; s.players=[]; s.picks=[];
@@ -26641,6 +26852,12 @@ ACT.sendTrade = ()=>{
     const no = canEditTrade(old);
     if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); }
   }
+  /* A counter to an offer: still only while the offer is open and yours to answer. */
+  const cof = m ? m.counterOf : (ui.tmp.tb && ui.tmp.tb.counterOf), corig = cof ? byId(S.trades, cof) : null;
+  if(cof){
+    const no = canCounterOffer(corig);
+    if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); }
+  }
   if(m){
     const legs = (m.legs||[]).filter(l=> l.from && l.to && l.from!==l.to &&
       ((l.players||[]).length || (l.picks||[]).length || +l.cash));
@@ -26651,6 +26868,10 @@ ACT.sendTrade = ()=>{
       by:actingTeam(),
       accepted:[actingTeam()], createdAt:Date.now(), clock:null, counters:[],
       log:[{at:Date.now(), text:'Proposed by '+teamName(actingTeam())+' — '+teams.length+' teams'}]};
+    if(corig){
+      if(teams.indexOf(actingTeam()) < 0) return toast('You are the team countering, so you have to be in it','bad');
+      return sendCounterOffer(corig, teams.length === 2 ? multiToTwo(tr, actingTeam()) : tr);
+    }
     if(old){
       if(tradeTermsSig(tr) === tradeTermsSig(old) && teams.slice().sort().join() === (old.teams||[]).slice().sort().join()) return toast('Nothing has been changed','warn');
       swapEditedTrade(old, tr);
@@ -26673,7 +26894,8 @@ ACT.sendTrade = ()=>{
   const tr = {id:uid('tr'), type:'standard', a:deep(tb.a), b:deep(tb.b), status:'proposed',
     by:actingTeam(),                       /* who put it up — they cannot accept it */
     createdAt:Date.now(), clock:null, counters:[], log:[{at:Date.now(), text:'Proposed by '+teamName(tb.a.teamId)}]};
-  delete tr.a.editId; delete tr.b.editId;
+  delete tr.a.editId; delete tr.b.editId; delete tr.a.counterOf; delete tr.b.counterOf;
+  if(corig) return sendCounterOffer(corig, tr);
   if(old){
     if(tr.b.teamId !== (old.b||{}).teamId) return toast('To offer this to a different team, pull this offer and send a new one','bad');
     if(tradeTermsSig(tr) === tradeTermsSig(old)) return toast('Nothing has been changed','warn');
@@ -26715,6 +26937,102 @@ ACT.multiReject = (d)=>{
   logIt('Multi-team trade rejected', {type:'trade', teams:tr.teams, only:rejectTeams(tr)});
   save(); render();
 };
+/* ---- Countering an offer ---------------------------------------------------------
+   An offer waiting on you can be answered with terms of your own instead of a
+   straight yes or no. Yours goes back as an offer of its own and the one you were
+   sent is turned down; the team that offered it then answers yours the same way -
+   accept it, counter it, or turn it down. An offer with three or more teams in it
+   can be countered with a two-team trade: take out the teams you do not want in
+   it. Nothing has been agreed yet, so this is not a review-window counter and the
+   league's counter settings do not come into it. */
+function canCounterOffer(tr){
+  if(!tr) return 'that offer has gone';
+  if(tr.status !== 'proposed') return 'that offer has already been answered';
+  if(tradesShut()) return tradeShutWhy();
+  const me = actingTeam();
+  if(!me) return 'pick your team first';
+  if(me === tradeProposer(tr)) return 'this is your own offer — change it instead';
+  if(rejectTeams(tr).indexOf(me) < 0) return 'only the teams in this offer can counter it';
+  return null;
+}
+ACT.counterOffer = (d)=>{
+  const tr = byId(S.trades, d.id), no = canCounterOffer(tr);
+  if(no) return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000);
+  const me = actingTeam(), by = tradeProposer(tr);
+  const side = (x, teamId)=> ({teamId, players:((x||{}).players||[]).slice(), picks:((x||{}).picks||[]).slice(),
+    cash:+(x||{}).cash||0, retain: x ? retainToYears(x) : {}});
+  if(tr.type === 'multi'){
+    ui.tmp.tb = {a:side(null, me), b:side(null, by)};
+    ui.tmp.multi = {teams: uniq([me].concat(tr.teams||[], legTeams(tr))),
+      legs: deep(tr.legs||[]).map(l=> Object.assign({players:[], picks:[], cash:0}, l, {retain: retainToYears(l)})), counterOf:tr.id};
+  } else {
+    ui.tmp.multi = null;
+    ui.tmp.tb = {a:side(tr.b, me), b:side(tr.a, by), counterOf:tr.id};
+  }
+  modal('Counter '+teamName(by)+'’s offer', tradeForm(),
+    '<button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn pri" data-a="sendTrade">Send your counter</button>');
+};
+function ctOfferNoteHTML(id, multi){
+  const tr = byId(S.trades, id); if(!tr) return '';
+  const by = tradeProposer(tr);
+  return '<div class="hint" data-ctoffer="1" style="margin-bottom:10px">You are countering <b>'+esc(teamName(by))+'</b>’s offer. '+
+    'It starts as they offered it — change anything, then send it. Their offer is turned down and yours goes to them to answer.'+
+    (multi ? ' Take a team out (×) to cut it down: with just two teams left it goes as a two-team trade. Every team left in it has to accept.' : '')+'</div>';
+}
+/* What is on the table in an offer, whatever its shape, for telling whether a
+   counter changed anything: each team's hand-over to each other team. */
+function offerSig(tr){
+  const by = {};
+  trLegsAll(tr).forEach(l=>{
+    if(!l.from || !l.to || l.from === l.to) return;
+    const k = l.from+'>'+l.to, o = by[k] = by[k] || {p:[], k:[], c:0, r:{}};
+    (l.players||[]).forEach(id=> o.p.push(id)); (l.picks||[]).forEach(id=> o.k.push(id)); o.c += +l.cash||0;
+    const yrs = retainToYears(l);
+    Object.keys(yrs).forEach(pid=>{ if((l.players||[]).indexOf(pid) < 0) return;
+      const b = yrs[pid].byYear || {}, v = Object.keys(b).sort().filter(y=> +b[y]).map(y=> y+':'+(+b[y])).join(',');
+      if(v) o.r[pid] = v; });
+  });
+  return JSON.stringify(Object.keys(by).sort().map(k=>{ const o = by[k];
+    if(!o.p.length && !o.k.length && !fixCents(o.c)) return null;
+    return [k, o.p.sort(), o.k.sort(), fixCents(o.c), Object.keys(o.r).sort().map(pid=> pid+'='+o.r[pid])]; }).filter(Boolean));
+}
+/* A deal built with the bigger builder that has come down to two teams goes as
+   an ordinary two-team trade. */
+function multiToTwo(mt, me){
+  const other = (mt.teams||[]).find(t=> t !== me);
+  const side = (from, to)=>{ const o = trSentBy(mt, from, to); return {teamId:from, players:o.players, picks:o.picks, cash:o.cash, retain:o.retain}; };
+  return {id:mt.id, type:'standard', a:side(me, other), b:side(other, me), status:'proposed', by:me,
+    createdAt:mt.createdAt, clock:null, counters:[], log:[]};
+}
+/* Send a counter to an offer: the offer is turned down, the counter goes out. */
+function sendCounterOffer(orig, tr){
+  const me = actingTeam(), by = tradeProposer(orig), now = Date.now();
+  if(tradeTeams(tr).indexOf(me) < 0 && rejectTeams(tr).indexOf(me) < 0) return toast('You are the team countering, so you have to be in it','bad');
+  if(offerSig(tr) === offerSig(orig)) return toast('Nothing has been changed — if it suits you as it is, accept it instead', 'warn', 6000);
+  tr.by = me; tr.counterOf = orig.id; tr.createdAt = now;
+  if(tr.type === 'multi') tr.accepted = [me];
+  tr.log = [{at:now, text:'Counter from '+teamName(me)+' to '+teamName(by)+'’s offer'+(tr.type === 'multi' ? ' — '+tradeTeams(tr).length+' teams' : '')}];
+  orig.status = 'rejected'; orig.reason = 'Countered by '+teamName(me);
+  orig.counteredBy = me; orig.counteredAt = now; orig.counterTrade = tr.id;
+  (orig.log = orig.log || []).unshift({at:now, text:'Countered by '+teamName(me)});
+  S.trades.unshift(tr);
+  /* Told: whoever has to answer it now, and anyone who was in the offer and is
+     not in the counter, whose offer is off. */
+  const inNew = rejectTeams(tr), inOld = rejectTeams(orig), n = inNew.length;
+  const shape = tr.type === 'multi' ? ' — a '+n+'-team deal. Every team in it has to accept.' : '. Have a look and answer it.';
+  if(inNew.indexOf(by) >= 0 && by !== me) notify('Counter offer', teamName(me)+' countered your offer'+shape, 'info', [by]);
+  const others = inNew.filter(t=> t !== me && t !== by);
+  if(others.length) notify('Counter offer', teamName(me)+' countered '+teamName(by)+'’s offer with a deal you are in'+shape, 'info', others);
+  const left = inOld.filter(t=> t !== me && inNew.indexOf(t) < 0);
+  if(left.length) notify('Trade offer off', teamName(me)+' countered '+teamName(by)+'’s offer with a deal you are not in, so that offer is off.', 'info', left);
+  logIt(tr.type === 'multi' ? 'Multi-team trade proposed — '+tradeTeams(tr).map(teamName).join(', ') : 'Trade proposed — '+tradeLine(tr),
+    tr.type === 'multi'
+      ? {type:'trade', teams:tradeTeams(tr), players:[].concat.apply([], (tr.legs||[]).map(l=> l.players||[])), tr:tr.id, only:rejectTeams(tr)}
+      : Object.assign(txMeta(tr), {tr:tr.id, only:rejectTeams(tr), prop:true}));
+  ui.tmp.multi = null;
+  closeModal(); save(); go('trades', 'inbox'); render();
+  toast('Counter sent — '+teamName(by)+'’s offer is turned down', 'good', 5000);
+}
 /* Who put this offer up. Older trades did not record it, so fall back to the
    side that is giving — that is always the proposer on a standard trade. */
 function tradeProposer(tr){ return tr && (tr.by || (tr.a && tr.a.teamId) || null); }
@@ -26748,7 +27066,7 @@ ACT.rejectTrade = (d)=>{ const tr=byId(S.trades,d.id); if(!tr){ render(); return
 function trEditLegs(tr, cid){
   if(cid){
     const ct = (tr.counters||[]).find(c=> c.id === cid); if(!ct) return [];
-    const target = tr[ct.side].teamId;
+    const target = ctTargetId(tr, ct);
     return [{key:'giveRetain', obj:ct, payer:ct.byTeamId, players:(ct.gives||{}).players||[]},
             {key:'retain',     obj:ct, payer:target,      players:(ct.wants||{}).players||[]}]
       .concat((ct.legs||[]).map(l=> ({key:'retain', obj:l, payer:l.from, players:l.players||[]})));
@@ -26941,22 +27259,30 @@ ACT.undoTradeGo = (d)=>{
 ACT.counter = (d)=>{
   if(tradesShut()) return toast(tradeShutWhy().replace(/^t/, 'T'), 'bad', 6000);
   const tr = byId(S.trades,d.id), side = d.side;
-  if(!tr || !tr[side]) return toast('That trade has gone','bad');
+  if(!tr || !ctSideOf(tr, side)) return toast('That trade has gone','bad');
+  const no = counterNo(tr, side);
+  if(no) return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000);
   /* The counter starts with the original trade on the board: everything the
      team being countered was putting in is already asked for (with any cap
      dollars and retained salary it had agreed to), and you add to it. When the
      counter would replace the original, those pieces are locked in if the
      league says counters must carry the original. */
-  const o = tr[side], start = counterStarts(tr);
+  const o = ctSideOf(tr, side), start = counterStarts(tr), me = actingTeam(), party = trInIt(tr, me);
+  /* A team countering its own trade starts from the trade as it stands between
+     the two of them - what they send you and what you send them, salary kept
+     and all - and can change any of it. On a trade with more teams, that is a
+     two-team trade to start with; the rest of the deal can be kept in. */
+  const theirs = party ? trSentBy(tr, o.teamId, me) : o;
+  const mine = party && start ? trSentBy(tr, me, o.teamId) : null;
   ui.tmp.ct = {tradeId:tr.id, side,
-    wants:{players: start ? (o.players||[]).slice() : [], picks: start ? (o.picks||[]).slice() : [],
-           cash: start ? (+o.cash||0) : 0},
-    retain: start ? retainToYears({retain:o.retain||{}}) : {},
-    retainFloor: start ? retainToYears({retain:o.retain||{}}) : {},
-    giveRetain: {},
-    gives:{players:[],picks:[],cash:0},
+    wants:{players: start ? (theirs.players||[]).slice() : [], picks: start ? (theirs.picks||[]).slice() : [],
+           cash: start ? (+theirs.cash||0) : 0},
+    retain: start ? retainToYears({retain:theirs.retain||{}}) : {},
+    retainFloor: start && !party ? retainToYears({retain:o.retain||{}}) : {},
+    giveRetain: mine ? retainToYears({retain:mine.retain||{}}) : {},
+    gives: mine ? {players:mine.players.slice(), picks:mine.picks.slice(), cash:+mine.cash||0} : {players:[],picks:[],cash:0},
     extra:[], legs:[]};
-  modal('Counter '+teamName(tr[side].teamId), counterForm(),
+  modal('Counter '+teamName(o.teamId), counterForm(),
     '<button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn pri" data-a="sendCounter">Send the counter</button>');
 };
 /* Whether a counter starts from the original trade. When the counter replaces
@@ -26967,14 +27293,16 @@ function counterStarts(tr){ return (S.settings.trades.counters||{}).outcome !== 
 /* What the countering team can ask the countered team for. */
 function counterAvail(tr, side){
   if(!counterStarts(tr)) return sideAssetsAfter(tr, side);
-  const teamId = tr[side].teamId;
+  const teamId = (ctSideOf(tr, side)||{}).teamId;
   return {players: teamPlayers(teamId).map(p=> p.id),
           picks: S.picks.filter(k=> k.ownerTeamId===teamId).map(k=> k.id)};
 }
 function counterLocks(tr, side){
   const c = S.settings.trades.counters || {}, out = {};
   if(!c.mustIncludeOriginal || !counterStarts(tr)) return out;
-  const o = tr[side] || {};
+  /* A team countering its own trade is changing it, so nothing is held in. */
+  if(trInIt(tr, actingTeam())) return out;
+  const o = ctSideOf(tr, side) || {};
   (o.players||[]).forEach(id=> out[id]=1); (o.picks||[]).forEach(id=> out[id]=1);
   if(+o.cash) out.cash = 1;
   return out;
@@ -26998,7 +27326,7 @@ function ctRetainHTML(which){
   const ids = (ct[which].players||[]).filter(pid=>{ const p = byId(S.players, pid); return p && p.contract; });
   if(!ids.length) return '';
   const store = ctRetainStore(which);
-  const eater = which === 'gives' ? actingTeam() : tr[ct.side].teamId;
+  const eater = which === 'gives' ? actingTeam() : ctTargetId(tr, ct);
   return '<div style="margin-top:9px"><div class="flabel">'+(which === 'gives' ? 'You keep paying part of the salary' : esc(teamName(eater))+' keeps paying part of the salary')+'</div>'+
     posSortIds(ids).map(pid=>{
       const pl = byId(S.players, pid), r = store[pid] || {}, keep = r.byYear || {};
@@ -27030,7 +27358,7 @@ ACT.ctKeep = (d, el)=>{
   const line = $('#ctrt_'+d.w+'_'+d.pid);
   if(line) line.innerHTML = tot ? 'keeping '+money(tot)+' across the deal' : '';
   const box = $('#ctCapBox'), ct = ui.tmp.ct, tr = byId(S.trades, ct.tradeId);
-  if(box && tr) box.innerHTML = capBoard(counterLegs(ct, tr));
+  if(box && tr) box.innerHTML = ctCapBoard(ct, tr);
 };
 ACT.ctPct = (d, el)=>{ const store = ctRetainStore(d.w); (store[d.pid] = store[d.pid] || {byYear:{}}).pct = el.value; };
 ACT.ctFill = (d)=>{
@@ -27059,6 +27387,8 @@ function ctUnderFloor(){
   return out;
 }
 function counterForm(){
+  const ct0 = ui.tmp.ct, tr0 = ct0 && byId(S.trades, ct0.tradeId);
+  if(tr0 && counterStarts(tr0) && pendingSkip !== tr0.id) return withoutPending(tr0.id, counterForm);
   const ct = ui.tmp.ct, tr = byId(S.trades,ct.tradeId), me = actingTeam();
   const orig = originalAssets(tr), locks = counterLocks(tr, ct.side);
   const avail0 = counterAvail(tr, ct.side);
@@ -27066,20 +27396,28 @@ function counterForm(){
   const onBoard = {}; [].concat(ct.wants.players, ct.wants.picks).forEach(id=> onBoard[id]=1);
   const avail = {players: avail0.players.filter(id=> !onBoard[id]), picks: avail0.picks.filter(id=> !onBoard[id])};
   const givenIds = {}; [].concat(ct.gives.players, ct.gives.picks).forEach(id=> givenIds[id]=1);
-  const c = S.settings.trades.counters;
+  const c = S.settings.trades.counters, target = ctTargetId(tr, ct), party = trInIt(tr, me), multiTr = tr.type === 'multi';
+  const myPool = ctPoolIds(tr, me);
   const hits = [].concat(ct.wants.players, ct.wants.picks).filter(id=> orig[id]).length;
   const inTrade = (id)=> orig[id] ? ' ★' : '';
   const asTable = tbViewIsTable();
   return `
   <div class="row" style="margin-bottom:10px;gap:8px;align-items:center"><span class="eyebrow">View</span>
     <div class="seg" role="group" aria-label="Counter view"><button class="${asTable?'':'on'}" data-a="ctView" data-v="list">Pick lists</button><button class="${asTable?'on':''}" data-a="ctView" data-v="table">Table</button></div></div>
-  <p class="muted" style="margin-top:0">You are ${esc(teamName(me))}, stepping into a deal between
-    <b>${esc(teamName(tr.a.teamId))}</b> and <b>${esc(teamName(tr.b.teamId))}</b>. Anything marked ★ is part of that trade.</p>
+  <p class="muted" style="margin-top:0">${party
+    ? (multiTr
+        ? 'You are '+esc(teamName(me))+', countering <b>'+esc(teamName(target))+'</b> in your '+rejectTeams(tr).length+'-team trade — '+
+          (rejectTeams(tr).length > 3 ? 'the other teams in it are ' : 'the other team in it is ')+
+          rejectTeams(tr).filter(t=> t !== me && t !== target).map(t=> '<b>'+esc(teamName(t))+'</b>').join(', ').replace(/, (<b>[^<]*<\/b>)$/, ' and $1')
+        : 'You are '+esc(teamName(me))+', countering your own trade with <b>'+esc(teamName(target))+'</b>')+
+      '. Anything marked ★ is part of that trade.'
+    : 'You are '+esc(teamName(me))+', stepping into a deal between '+
+      rejectTeams(tr).map(t=> '<b>'+esc(teamName(t))+'</b>').join(', ').replace(/, (<b>[^<]*<\/b>)$/, ' and $1')+'. Anything marked ★ is part of that trade.'}</p>
   ${ct.editId ? ctEditNoteHTML(tr, ct) : ''}
-  <div class="assetbox" style="margin-bottom:12px"><div class="tiny dim">On the table</div><div style="margin-top:6px">${tradeLine(tr)}</div></div>
+  <div class="assetbox" style="margin-bottom:12px"><div class="tiny dim">On the table</div><div style="margin-top:6px">${ctOnTableHTML(tr)}</div></div>
   ${asTable ? counterTableHTML(ct, tr, me) : ''}
   <div class="grid g2">
-    <div><div class="flabel">What you want from ${esc(teamName(tr[ct.side].teamId))}</div>
+    <div><div class="flabel">What you want from ${esc(teamName(target))}</div>
       <div class="assetbox"><div style="margin-bottom:8px">${assetChips(ct.wants,{rm:'ctRm', side:'wants', lock:locks, price:true})}</div>
         ${ctRetainHTML('wants')}
         ${asTable ? '' : adderHTML({f:'ct', act:'ctAdd', side:'wants', key:'ct_wants', pid:'ctwp', kid:'ctwk',
@@ -27090,13 +27428,13 @@ function counterForm(){
             placeholder="Cap dollars from them…" style="flex:1;min-width:130px">
           <button class="btn sm" data-a="ctAdd" data-side="wants" data-kind="cash">${ct.wants.cash?'Replace':'Add'}</button>
         </div>
-        ${ctMoneyLine(tr[ct.side].teamId, counterLegs(ct, tr))}
+        ${ctMoneyLine(target, counterLegs(ct, tr))}
       </div></div>
     <div><div class="flabel">What you send</div>
       <div class="assetbox"><div style="margin-bottom:8px">${assetChips(ct.gives,{rm:'ctRm', side:'gives', price:true})}</div>
         ${ctRetainHTML('gives')}
         ${asTable ? '' : adderHTML({f:'ct', act:'ctAdd', side:'gives', key:'ct_gives', pid:'ctgp', kid:'ctgk',
-          players:ownedPlayers(me).filter(p=> !givenIds[p.id]), picks:ownedPicks(me).filter(k=> !givenIds[k.id]),
+          players:myPool.players.map(id=> byId(S.players, id)).filter(p=> p && !givenIds[p.id]), picks:myPool.picks.map(id=> byId(S.picks, id)).filter(k=> k && !givenIds[k.id]),
           tail:p=> ' · '+money(tradeHit(p,S.league.season))+(offCap(p)?' (off the cap now)':'')})}
         <div class="row" style="margin-top:6px">
           <input type="number" id="ctgc" min="0" step="${S.settings.cap.increment}"
@@ -27106,28 +27444,35 @@ function counterForm(){
         ${ctMoneyLine(me, counterLegs(ct, tr))}
       </div></div>
   </div>
+  ${ctRestHTML(tr, ct)}
   ${ctExtraHTML(tr, ct, me)}
   <div id="ctCapBox">${capBoard(counterLegs(ct, tr))}</div>
   ${(()=>{
     const gone = c.mustIncludeOriginal ? counterMissing(byId(S.trades, ct.tradeId), ct) : [];
-    const note = c.mustIncludeOriginal
+    const note = party
+      ? (counterStarts(tr)
+          ? 'Your trade with '+esc(teamName(target))+' is on the board as it stands — change anything in it.'
+          : 'The original goes through first, so ask for anything '+esc(teamName(target))+' will hold after it, and send anything you will.')
+      : c.mustIncludeOriginal
       ? (gone.length
-          ? 'Everything '+esc(teamName(tr[ct.side].teamId))+' was putting into the original trade has to be in your counter. Still missing: '+
+          ? 'Everything '+esc(teamName(target))+' was putting into the original trade has to be in your counter. Still missing: '+
             gone.map(esc).join(', ')+'.'
           : (counterStarts(tr)
-              ? 'The original trade is on the board, marked 🔒 \u2014 you can add to it, but not take from it.'
-              : 'The original goes through first, so ask for anything '+esc(teamName(tr[ct.side].teamId))+' will hold after it.'))
-      : (counterStarts(tr) ? 'The original trade is on the board \u2014 add to it, or take things off.' : 'Counters may ask for anything that side holds.');
+              ? 'The original trade is on the board, marked 🔒 — you can add to it, but not take from it.'
+              : 'The original goes through first, so ask for anything '+esc(teamName(target))+' will hold after it.'))
+      : (counterStarts(tr) ? 'The original trade is on the board — add to it, or take things off.' : 'Counters may ask for anything that side holds.');
     const outcome = c.outcome==='chain'
       ? ' If accepted, the original trade processes first and your counter goes through right behind it.'
-      : ' If accepted, the original trade is voided and yours replaces it.';
+      : (multiTr && !(ct.extra||[]).length
+          ? ' If accepted, the '+rejectTeams(tr).length+'-team trade is voided and your two-team trade replaces it.'
+          : ' If accepted, the original trade is voided and yours replaces it.');
     return '<div class="hint '+(gone.length?'bad':'')+'">'+note+outcome+'</div>';
   })()}`;
 }
 /* The counter as hand-overs, for the cap figures: what the countered team would
    send you and what you would send them. */
 function counterLegs(ct, tr){
-  const them = tr[ct.side].teamId, me = actingTeam();
+  const them = ctTargetId(tr, ct), me = actingTeam();
   return {legs:[
     {from:them, to:me, players:ct.wants.players||[], picks:ct.wants.picks||[], cash:+ct.wants.cash||0, retain:retainToYears({retain:ct.retain||{}})},
     {from:me, to:them, players:ct.gives.players||[], picks:ct.gives.picks||[], cash:+ct.gives.cash||0, retain:retainToYears({retain:ct.giveRetain||{}})}]
@@ -27138,10 +27483,10 @@ function counterLegs(ct, tr){
    Any team but the two in the original trade. Each comes with hand-overs: one
    team giving something to another, between any of the teams in the counter. */
 function ctExtraHTML(tr, ct, me){
-  const target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
+  const target = ctTargetId(tr, ct), bar = ctBarred(tr, ct);
   const extra = ct.extra || [], asTable = tbViewIsTable();
   if(asTable && !extra.length) return '';
-  const can = S.teams.filter(t=> t.id !== me && t.id !== target && t.id !== other && extra.indexOf(t.id) < 0);
+  const can = S.teams.filter(t=> t.id !== me && t.id !== target && bar.indexOf(t.id) < 0 && extra.indexOf(t.id) < 0);
   return '<div class="hr"></div><div class="flabel">Other teams in your counter</div>'+
     (extra.length ? '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px" data-ctextra="1">'+extra.map(t=>
       '<span class="chip">'+esc(teamName(t))+'<button data-a="ctDropTeam" data-id="'+t+'" aria-label="Take '+esc(teamName(t))+' out">\u00d7</button></span>').join('')+'</div>' : '')+
@@ -27157,18 +27502,15 @@ function ctExtraHTML(tr, ct, me){
    somewhere in the counter. The team being countered offers what it could be
    asked for in the counter itself. */
 function ctLegPool(tr, ct, from){
-  const target = tr[ct.side].teamId, used = {};
+  const target = ctTargetId(tr, ct), used = {};
   [ct.wants, ct.gives].concat(ct.legs||[]).forEach(o=> [].concat((o||{}).players||[], (o||{}).picks||[]).forEach(id=> used[id] = 1));
-  let players, picks;
-  if(from === target){
-    const av = counterAvail(tr, ct.side);
-    players = av.players.map(id=> byId(S.players, id)).filter(Boolean);
-    picks = av.picks.map(id=> byId(S.picks, id)).filter(Boolean);
-  } else { players = ownedPlayers(from); picks = ownedPicks(from); }
+  const av = from === target ? counterAvail(tr, ct.side) : ctPoolIds(tr, from);
+  const players = av.players.map(id=> byId(S.players, id)).filter(Boolean);
+  const picks = av.picks.map(id=> byId(S.picks, id)).filter(Boolean);
   return {players: players.filter(p=> !used[p.id]), picks: picks.filter(k=> !used[k.id])};
 }
 function ctLegHTML(tr, ct, l, i){
-  const me = actingTeam(), target = tr[ct.side].teamId;
+  const me = actingTeam(), target = ctTargetId(tr, ct);
   const pool = uniq([me, target].concat(ct.extra||[]));
   const opt = (sel)=> pool.map(t=> '<option value="'+t+'"'+(t===sel?' selected':'')+'>'+esc(teamName(t))+'</option>').join('');
   const av = ctLegPool(tr, ct, l.from);
@@ -27214,8 +27556,8 @@ function ctRedraw(){
 ACT.ctAddTeam = (d, el)=>{
   const ct = ui.tmp.ct; if(!ct || !el || !el.value) return;
   const tr = byId(S.trades, ct.tradeId); if(!tr) return;
-  const id = el.value, me = actingTeam(), target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
-  if(id === me || id === target || id === other) return;
+  const id = el.value, me = actingTeam(), target = ctTargetId(tr, ct);
+  if(id === me || id === target || ctBarred(tr, ct).indexOf(id) >= 0) return;
   ct.extra = ct.extra || []; ct.legs = ct.legs || [];
   if(ct.extra.indexOf(id) < 0){
     ct.extra.push(id);
@@ -27276,8 +27618,11 @@ ACT.ctLegKeep = (d, el)=>{
   const tot = sum(Object.keys(r.byYear).map(k=> +r.byYear[k]||0));
   const line = $('#ctlt_'+d.i+'_'+d.pid); if(line) line.innerHTML = tot ? 'keeping '+money(tot)+' across the deal' : '';
   const box = $('#ctCapBox'), tr = byId(S.trades, ct.tradeId);
-  if(box && tr) box.innerHTML = capBoard(counterLegs(ct, tr));
+  if(box && tr) box.innerHTML = ctCapBoard(ct, tr);
 };
+function ctCapBoard(ct, tr){
+  return counterStarts(tr) ? withoutPending(tr.id, ()=> capBoard(counterLegs(ct, tr))) : capBoard(counterLegs(ct, tr));
+}
 /* The hand-overs that actually move something. */
 function ctLegsOut(ct){
   return (ct.legs||[]).filter(l=> l.from && l.to && l.from !== l.to &&
@@ -27287,8 +27632,10 @@ function ctLegsOut(ct){
 function ctExtraProblem(tr, ct, legs){
   const extra = ct.extra || [];
   if(!extra.length) return null;
-  const me = actingTeam(), target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
-  if(extra.indexOf(other) >= 0) return teamName(other)+' is the other side of the original trade, so it cannot be in the counter';
+  const me = actingTeam(), target = ctTargetId(tr, ct), bar = ctBarred(tr, ct);
+  const barred = extra.find(t=> bar.indexOf(t) >= 0);
+  if(barred) return teamName(barred)+(tr.type === 'multi' ? ' is in the original trade, so it cannot be in your counter'
+                                                         : ' is the other side of the original trade, so it cannot be in the counter');
   const inIt = uniq([me, target].concat(extra));
   if(legs.some(l=> inIt.indexOf(l.from) < 0 || inIt.indexOf(l.to) < 0)) return 'Every hand-over has to be between the teams in your counter';
   const idle = extra.filter(t=> !legs.some(l=> l.from === t || l.to === t));
@@ -27301,15 +27648,13 @@ function ctExtraProblem(tr, ct, legs){
     }
   }
   for(const l of legs){
-    const av = l.from === target ? counterAvail(tr, ct.side) : null;
+    const av = l.from === target ? counterAvail(tr, ct.side) : ctPoolIds(tr, l.from);
     for(const pid of (l.players||[])){
-      const p = byId(S.players, pid);
-      const ok = av ? av.players.indexOf(pid) >= 0 : !!(p && p.contract && p.contract.teamId === l.from);
-      if(!ok) return nameOfAsset(pid)+' is not '+teamName(l.from)+'\u2019s to give';
+      const ok = av.players.indexOf(pid) >= 0;
+      if(!ok) return nameOfAsset(pid)+' is not '+teamName(l.from)+'’s to give';
     }
     for(const kid of (l.picks||[])){
-      const k = byId(S.picks, kid);
-      const ok = av ? av.picks.indexOf(kid) >= 0 : !!(k && k.ownerTeamId === l.from);
+      const ok = av.picks.indexOf(kid) >= 0;
       if(!ok) return nameOfAsset(kid)+' is not '+teamName(l.from)+'\u2019s to give';
     }
   }
@@ -27359,7 +27704,7 @@ ACT.ctRm = (d)=>{
 /* Everything the countered side put into the original trade. A counter has to
    carry all of it — you can add, you cannot take away. */
 function originalSideAssets(tr, side){
-  const s = tr && tr[side];
+  const s = ctSideOf(tr, side);
   if(!s) return {players:[], picks:[]};
   return {players:(s.players||[]).slice(), picks:(s.picks||[]).slice()};
 }
@@ -27367,6 +27712,8 @@ function originalSideAssets(tr, side){
 function counterMissing(tr, ct){
   const c = S.settings.trades.counters || {};
   if(!c.mustIncludeOriginal || !counterStarts(tr)) return [];
+  /* A team countering its own trade is changing it: nothing has to stay in. */
+  if(trInIt(tr, ct.byTeamId || actingTeam())) return [];
   const out = [];
   /* What you ask for has to carry everything the team you are countering was
      already putting in. What you send is yours to choose: the other team's side
@@ -27375,7 +27722,7 @@ function counterMissing(tr, ct){
   const askedFrom = originalSideAssets(tr, ct.side);
   askedFrom.players.forEach(id=>{ if((ct.wants.players||[]).indexOf(id)<0) out.push(nameOfAsset(id)); });
   askedFrom.picks.forEach(id=>{   if((ct.wants.picks||[]).indexOf(id)<0)   out.push(nameOfAsset(id)); });
-  const oc = +(tr[ct.side]||{}).cash || 0;
+  const oc = +(ctSideOf(tr, ct.side)||{}).cash || 0;
   if(oc && (+ct.wants.cash||0) < oc) out.push(money(oc)+' in cap dollars');
   return out;
 }
@@ -27392,16 +27739,18 @@ ACT.sendCounter = ()=>{
   const editing = ct.editId ? byId((tr && tr.counters)||[], ct.editId) : null;
   if(ct.editId){ const no = canEditCounter(tr, editing);
     if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); } }
+  else { const no = counterNo(tr, ct.side);
+    if(no){ closeModal(); render(); return toast(no.charAt(0).toUpperCase()+no.slice(1), 'bad', 6000); } }
   if(!ct.wants.players.length && !ct.wants.picks.length) return toast('Ask for something','bad');
   const missing = counterMissing(tr, ct);
   if(missing.length) return toast('Your counter has to carry the whole original trade — still missing '+
     missing.slice(0,3).join(', ') + (missing.length>3 ? ' and '+(missing.length-3)+' more' : ''), 'bad');
   if(c.outcome==='replace'){
-    const incoming = tr[ct.side==='a'?'b':'a'];
+    const incoming = ctIncomingOf(tr, ct.side);
     const bad = [].concat(ct.wants.players, ct.wants.picks).some(id=> incoming.players.indexOf(id)>=0 || incoming.picks.indexOf(id)>=0);
     if(bad) return toast('That asset only arrives if the original trade goes through — switch counters to follow-on mode in Settings','bad');
   }
-  const extraLegs = ctLegsOut(ct), ctTarget = tr[ct.side].teamId, multiCt = (ct.extra||[]).length > 0;
+  const extraLegs = ctLegsOut(ct), ctTarget = ctTargetId(tr, ct), multiCt = (ct.extra||[]).length > 0;
   if(!(ct.gives.players||[]).length && !(ct.gives.picks||[]).length && !(+ct.gives.cash) &&
      !(multiCt && extraLegs.some(l=> l.to === ctTarget)))
     return toast(multiCt ? 'Add what '+teamName(ctTarget)+' gets for it' : 'Add what you are sending for it','bad');
@@ -27425,12 +27774,18 @@ ACT.sendCounter = ()=>{
     entry.accepted = [actingTeam()];
   }
   if(editing) return ctSaveEdit(tr, editing, entry);
+  tr.counters = tr.counters || [];
   tr.counters.unshift(entry);
   tr.log.unshift({at:Date.now(), text:teamName(actingTeam())+' countered '+teamName(ctTarget)+
     (multiCt ? ', bringing in '+ct.extra.map(teamName).join(' and ') : '')});
-  /* The teams brought in would not otherwise know there is anything waiting on them. */
+  /* The team countered has a counter waiting on its answer, and the review
+     clock is running: it is told. So are the teams brought in, who would not
+     otherwise know there is anything waiting on them. Nobody else is. */
+  notify('Counter offer', teamName(actingTeam())+' countered you on '+ctOnLine(tr)+
+    (multiCt ? ', bringing in '+ct.extra.map(teamName).join(' and ')+'. Every team in it has to say yes.'
+             : '. Answer it before the review window runs out.'), 'info', [ctTarget]);
   if(multiCt) notify('Counter offer', teamName(actingTeam())+' brought you into a counter on '+
-    teamName(tr.a.teamId)+' \u21C4 '+teamName(tr.b.teamId)+'. Every team in it has to say yes.', 'info', ct.extra.slice());
+    ctOnLine(tr)+'. Every team in it has to say yes.', 'info', ct.extra.slice());
   closeModal(); save(); render(); toast('Counter filed','good');
 };
 /* Only the team a counter is sent to can answer it — not the team that sent it,
@@ -27442,7 +27797,7 @@ function counterAnswerNo(tr, ct){
   if(tr.status !== 'review') return 'That trade is no longer in review';
   const me = actingTeam();
   if(!ctIsMulti(ct)){
-    const to = (tr[ct.side]||{}).teamId;
+    const to = ctTargetId(tr, ct);
     if(me !== to) return 'Only '+teamName(to)+' can answer this counter';
     return null;
   }
@@ -27494,7 +27849,7 @@ ACT.acceptCounter = (d)=>{
     tr.status='replaced'; tr.log.unshift({at:Date.now(), text:'Voided — replaced by '+teamName(ct.byTeamId)+"'s counter"});
     const nt = {id:uid('tr'), type:'standard',
       a:{teamId:ct.byTeamId, players:ct.gives.players, picks:ct.gives.picks, cash:ct.gives.cash||0, retain:deep(ct.giveRetain||{})},
-      b:{teamId:tr[ct.side].teamId, players:ct.wants.players, picks:ct.wants.picks, cash:+ct.wants.cash||0,
+      b:{teamId:ctTargetId(tr, ct), players:ct.wants.players, picks:ct.wants.picks, cash:+ct.wants.cash||0,
          retain:deep(ct.retain||{})},
       status:'review', createdAt: tr.createdAt || Date.now(),
       /* When the trade it grew out of was accepted, kept as it was. */
@@ -27510,10 +27865,13 @@ ACT.acceptCounter = (d)=>{
       delete nt.a; delete nt.b;
       Object.assign(nt, {type:'multi', legs, teams, by:ct.byTeamId, accepted:teams.slice()});
     }
-    const withWho = ctIsMulti(ct) ? ' with '+ctTeams(tr, ct).filter(t=> t !== ct.byTeamId && t !== tr[ct.side].teamId).map(teamName).join(' and ') : '';
+    const target = ctTargetId(tr, ct);
+    const withWho = ctIsMulti(ct) ? ' with '+ctTeams(tr, ct).filter(t=> t !== ct.byTeamId && t !== target).map(teamName).join(' and ') : '';
     S.trades.unshift(nt);
     try{ tradeToChat(nt); }catch(e){}
-    notify('Trade replaced', teamName(ct.byTeamId)+' stepped in'+withWho+'. '+
+    notify('Trade replaced', (trInIt(tr, ct.byTeamId)
+        ? teamName(target)+' took '+teamName(ct.byTeamId)+'’s counter'+withWho+' — it replaces their '+(tr.type === 'multi' ? rejectTeams(tr).length+'-team ' : '')+'trade'
+        : teamName(ct.byTeamId)+' stepped in'+withWho)+'. '+
       (bumped ? 'The counter landed late, so the clock is back to '+snipeLabel()+'.'
               : 'The original review window carries on.'),'warn');
   } else {
@@ -33341,7 +33699,7 @@ VIEWS.trades = function(){
     const left = multiWaiting(tr);
     return `<div class="panel" ${ui.tmp.focusTrade===tr.id?'style="border-color:var(--brass)"':''}>
       <div class="ph"><h3>${(tr.teams||[]).length}-team deal</h3><div class="spacer"></div>
-        <span class="pill ${tr.status==='review'?'warn':tr.status==='approved'?'ok':''}">${esc(tr.status)}</span>
+        <span class="pill ${tr.status==='review'?'warn':tr.status==='approved'?'ok':''}">${esc(tr.counteredBy ? 'countered' : tr.status)}</span>
         ${tr.clock?'<span class="clock'+(clockPaused(tr.clock)?' paused':'')+'" data-clock="tr:'+tr.id+'">'+hhmm(tr.clock.remain)+'</span>':''}</div>
       ${tr.clock && clockPaused(tr.clock) ? '<div class="pb" style="padding-top:0"><div class="tiny dim">\u23F8 Timer '+pausedNote(tr)+'</div></div>' : ''}
       ${tradeTimes(tr)}
@@ -33358,10 +33716,10 @@ VIEWS.trades = function(){
               money(sum(Object.keys(l.retain[pid].byYear||{}).map(y=> +l.retain[pid].byYear[y]||0)))).join(' · ')+'</div>':''}
         </div>`).join('')}
         </div>
-        ${capBoard(tr)}
+        ${tr.status === 'review' ? withoutPending(tr.id, ()=> capBoard(tr)) : capBoard(tr)}
         ${capHoldHTML(tr)}
         ${tradeGradeHTML(tr)}
-        ${tr.reason?'<div class="hint bad">'+esc(tr.reason)+'</div>':''}
+        ${tr.reason?'<div class="hint'+(tr.counteredBy?'':' bad')+'">'+esc(tr.reason)+'</div>':''}
         ${tr.status==='proposed'?`<div class="row" style="margin-top:10px">
           <span class="tiny muted">${(tr.accepted||[]).length} of ${(tr.teams||[]).length} in${
             left.length?' · waiting on '+left.map(teamName).join(', '):''}</span>
@@ -33369,13 +33727,16 @@ VIEWS.trades = function(){
           ${mine && !said ? '<button class="btn pri" data-a="multiAccept" data-id="'+tr.id+'">Accept</button>'+
             '<button class="btn ghost danger" data-a="multiReject" data-id="'+tr.id+'">Turn it down</button>' :
             said ? '<span class="pill ok">you are in</span>' : ''}
+          ${canCounterOffer(tr) ? '' : '<button class="btn" data-a="counterOffer" data-id="'+tr.id+'">Counter</button>'}
           ${canEditTrade(tr) ? '' : '<button class="btn" data-a="editTrade" data-id="'+tr.id+'">Change the offer</button>'}
         </div>`:''}
+        ${(()=>{ const b = ctButtonsHTML(tr, me); return b ? '<div class="row" style="margin-top:10px;flex-wrap:wrap" data-ctbtns="1">'+b+'</div>' : ''; })()}
         ${tr.status==='review' && isCommish()?'<div class="row" style="margin-top:10px">'+pauseBtn(tr)+
           '<button class="btn ghost sm" data-a="forceProcess" data-id="'+tr.id+'">Process now</button>'+
           '<button class="btn ghost sm danger" data-a="rejectTrade" data-id="'+tr.id+'">Veto</button></div>':''}
         ${(tr.status==='review' || tr.status==='proposed' || tr.status==='approved') && isCommish() ? '<div class="row" style="margin-top:8px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'">\u270E Salary kept</button></div>' : ''}
         ${undoWindowLeft(tr)?'<div class="row" style="margin-top:10px"><button class="btn danger sm" data-a="undoTrade" data-id="'+tr.id+'">Reverse it — '+hhmm(undoWindowLeft(tr))+' left</button></div>':''}
+        ${ctListHTML(tr, me)}
         <div class="log" style="margin-top:10px">${(tr.log||[]).filter(x=> logSees(x, me)).slice(0,4).map(x=>'<div><span class="dim">'+dstr(x.at)+'</span> '+esc(x.text)+'</div>').join('')}</div>
       </div></div>`;
   };
@@ -33396,11 +33757,9 @@ VIEWS.trades = function(){
   };
   const card = (tr)=>{
     if(tr.type==='multi') return multiCard(tr);
-    const canCounter = c.counters.on && tr.status==='review' && me!==tr.a.teamId && me!==tr.b.teamId;
-    const sides = c.counters.side==='either' ? ['a','b'] : [c.counters.side];
     return `<div class="panel" ${ui.tmp.focusTrade===tr.id?'style="border-color:var(--brass)"':''}>
       <div class="ph"><div style="flex:1;min-width:0">
-        <div class="eyebrow">${tr.status==='review'?'In review':tr.status==='proposed'?'Waiting on '+teamName(tr.b.teamId):tr.status}</div>
+        <div class="eyebrow">${tr.status==='review'?'In review':tr.status==='proposed'?'Waiting on '+teamName(tr.b.teamId):tr.counteredBy?'countered':tr.status}</div>
         <div style="font:700 17px/1.2 var(--disp);text-transform:uppercase;letter-spacing:.04em">${esc(teamName(tr.a.teamId))} ⇄ ${esc(teamName(tr.b.teamId))}</div></div>
         ${tr.clock&&tr.status==='review'?`<div class="right">
           <div class="clock ${clockPaused(tr.clock)||clockHeld(tr.clock)?'paused':(isQuietNow()&&!quietSkips())?'paused':'calm'}"
@@ -33421,11 +33780,12 @@ VIEWS.trades = function(){
         ${retainNote(tr.a)}${retainNote(tr.b)}
         ${capHoldHTML(tr)}
         ${tradeGradeHTML(tr)}
-        ${tr.reason?'<div class="hint bad">'+esc(tr.reason)+'</div>':''}
+        ${tr.reason?'<div class="hint'+(tr.counteredBy?'':' bad')+'">'+esc(tr.reason)+'</div>':''}
         <div class="row" style="margin-top:12px">
           ${tr.status==='proposed' ? (()=>{
             const no = canAcceptTrade(tr);
             if(!no) return '<button class="btn pri" data-a="acceptTrade" data-id="'+tr.id+'">Accept</button>'+
+              (canCounterOffer(tr) ? '' : '<button class="btn" data-a="counterOffer" data-id="'+tr.id+'">Counter</button>')+
               '<button class="btn ghost" data-a="rejectTrade" data-id="'+tr.id+'">Turn it down</button>';
             /* The side that offered can pull it, but not accept it. */
             return '<span class="tiny dim" style="align-self:center">Waiting on '+
@@ -33435,28 +33795,12 @@ VIEWS.trades = function(){
                   '<button class="btn ghost" data-a="rejectTrade" data-id="'+tr.id+'">Pull the offer</button>'
                 : '');
           })() : ''}
-          ${canCounter ? sides.map(s=>'<button class="btn" data-a="counter" data-id="'+tr.id+'" data-side="'+s+'">Counter '+esc(teamName(tr[s].teamId))+'</button>').join('') : ''}
+          ${ctButtonsHTML(tr, me)}
           ${(tr.status==='review' || tr.status==='proposed' || tr.status==='approved') && isCommish() ? '<button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'">\u270E Salary kept</button>' : ''}
           ${tr.status==='review' && isCommish() ? pauseBtn(tr)+'<button class="btn ghost sm" data-a="forceProcess" data-id="'+tr.id+'">Process now</button><button class="btn ghost sm danger" data-a="rejectTrade" data-id="'+tr.id+'">Veto</button>':''}
           ${undoWindowLeft(tr) ? '<button class="btn danger sm" data-a="undoTrade" data-id="'+tr.id+'">Reverse it — '+hhmm(undoWindowLeft(tr))+' left</button>':''}
         </div>
-        ${(tr.counters||[]).filter(ct=> seesCounter(tr, ct, me)).length?`<div class="hr"></div><div class="flabel">Counters</div>
-          ${tr.counters.filter(ct=> seesCounter(tr, ct, me)).map(ct=>`<div class="assetbox"><div class="row">
-            <div style="flex:1;min-width:180px"><b style="font-weight:500">${esc(teamName(ct.byTeamId))}</b>
-              <span class="dim tiny">wants from ${esc(teamName(tr[ct.side].teamId))}${ct.edits ? ' \u00b7 changed'+(ct.edits > 1 ? ' '+ct.edits+' times' : '') : ''}</span>
-              <div style="margin-top:5px">${assetChips(ct.wants)}</div>
-              ${retainNote({retain:ct.retain||{}, teamId:tr[ct.side].teamId})}
-              <div class="tiny dim" style="margin:5px 0 3px">and sends</div>${assetChips(ct.gives)}
-              ${retainNote({retain:ct.giveRetain||{}, teamId:ct.byTeamId})}${ctCardExtraHTML(tr, ct)}</div>
-            <div class="right">${ct.status==='pending' && tr.status!=='review' ? '<span class="pill">not answered in time</span>'
-              : ct.status==='pending' ? (!counterAnswerNo(tr, ct)
-                ? '<button class="btn sm pri" data-a="acceptCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Accept</button> <button class="btn sm ghost" data-a="declineCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Decline</button>'
-                : '<span class="pill">Waiting on '+esc(counterWaiting(tr, ct).map(teamName).join(', ') || teamName(tr[ct.side].teamId))+'</span>'+
-                  (!canEditCounter(tr, ct) ? '<div style="margin-top:6px"><button class="btn sm" data-a="editCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Change your counter</button></div>' : ''))
-              : '<span class="pill '+(ct.status==='declined'?'':'ok')+'">'+ct.status+'</span>'}
-              ${(ct.status==='pending' || ct.status==='accepted' || ct.status==='processed') && isCommish() && (tr.status==='review'||tr.status==='proposed'||tr.status==='approved')
-                ? '<div style="margin-top:6px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'" data-cid="'+ct.id+'">\u270E Salary kept</button></div>' : ''}</div>
-          </div></div>`).join('')}`:''}
+        ${ctListHTML(tr, me)}
         <div class="hr"></div><div class="log">${(tr.log||[]).filter(x=> logSees(x, me)).slice(0,5).map(l=>'<div><span class="dim">'+dstr(l.at)+'</span> — '+esc(l.text)+'</div>').join('')}</div>
       </div></div>`;
   };
@@ -33549,9 +33893,12 @@ VIEWS.trades = function(){
         <label class="check"><input type="checkbox" data-set="settings.trades.counters.on" ${c.counters.on?'checked':''}>
           <span>Allow other teams to counter a trade during its review window
             <span class="tiny dim">— a counter can bring in more teams; every team in it has to say yes</span></span></label>
+        <label class="check"><input type="checkbox" data-set="settings.trades.counters.own" ${c.counters.own!==false?'checked':''}>
+          <span>The teams in a trade can counter it too
+            <span class="tiny dim">— any team in it can counter any other team in it, and a trade with three or more teams can be countered back to a two-team trade</span></span></label>
         <label class="check"><input type="checkbox" data-set="settings.trades.counters.mustIncludeOriginal" ${c.counters.mustIncludeOriginal?'checked':''}>
           <span>Counters must include everything from the original trade's side
-            <span class="tiny dim">— the counter starts with it on the board, locked in, and you add to it</span></span></label>
+            <span class="tiny dim">— the counter starts with it on the board, locked in, and you add to it. A team countering its own trade can change anything in it</span></span></label>
         <label class="f"><span>Which side can be countered</span>
           <select data-set="settings.trades.counters.side">
             <option value="either"${c.counters.side==='either'?' selected':''}>Either side</option>
