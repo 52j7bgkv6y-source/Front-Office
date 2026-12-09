@@ -2040,6 +2040,46 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .ttcol .ttto select{width:100%;min-width:0}
 .ttrow .ttdest{color:inherit;font-weight:600}
 .btn[aria-disabled="true"]{opacity:.5}
+.irrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--rule-soft)}
+.irrow:last-child{border-bottom:0}
+.irrow .irwho{flex:1 1 220px;min-width:0}
+.irrow .iracts{display:flex;gap:6px;flex-wrap:wrap}
+.twg{display:grid;gap:14px}
+.twg-team{min-width:0}
+.twg-h{font-weight:600;font-size:14px;line-height:1.25;color:var(--chalk);margin-bottom:7px}
+.twg-lab{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
+.twg-l{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px 14px}
+@media (min-width:1000px){ .twg:not(.tchat) .twg-l{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+.twg-hh{font-weight:400;font-size:12px;color:var(--mute)}
+.twg-l + .twg-lab{margin-top:12px}
+.twg-i{display:flex;align-items:center;gap:10px;min-width:0}
+.twg-av{position:relative;flex:0 0 auto;display:inline-flex}
+.twg-av .pface{border-width:2px}
+.twg-av[data-pos="QB"] .pface{border-color:#F27E7E}
+.twg-av[data-pos="RB"] .pface{border-color:#7FD48F}
+.twg-av[data-pos="WR"] .pface{border-color:#78B6E8}
+.twg-av[data-pos="TE"] .pface{border-color:#E3B05E}
+.twg-av[data-pos="K"] .pface{border-color:#B39CE0}
+.twg-av[data-pos="DEF"] .pface{border-color:#8FA3B6}
+[data-theme="daylight"] .twg-av[data-pos="QB"] .pface{border-color:#A3261E}
+[data-theme="daylight"] .twg-av[data-pos="RB"] .pface{border-color:#1B6E37}
+[data-theme="daylight"] .twg-av[data-pos="WR"] .pface{border-color:#1C5A92}
+[data-theme="daylight"] .twg-av[data-pos="TE"] .pface{border-color:#8A5300}
+.twg-pick{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ink-2);border:2px solid var(--rule);font:700 12px/1 var(--disp);letter-spacing:.04em;color:var(--bone)}
+.twg-b{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font:800 15px/1 var(--disp);border:2px solid var(--ink-3)}
+.twg-b.in{background:var(--sage);color:#04150A}
+.twg-b.out{background:var(--badge-bg, var(--signal));color:#fff}
+.twg-n{min-width:0}
+.twg-nm{display:block;font-weight:600;font-size:14px;line-height:1.25;color:inherit;overflow-wrap:anywhere}
+.twg-s{font-size:12px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere}
+.twg-s.twg-o{color:var(--bone)}
+.twg.tchat{margin-top:8px;padding:12px 12px 12px 14px;border:1px solid var(--rule);border-left:4px solid var(--signal);
+  border-radius:12px;background:var(--ink-3)}
+.tradebub{max-width:min(100%, 640px)!important;width:100%;background:transparent!important;border:0!important;padding:2px 0!important}
+.stack[hidden]{display:none!important}
+@media (max-width:360px){ .twg-l{gap:10px 8px} .twg-i{gap:7px} }
 </style>
 </head>
 <body>
@@ -2062,7 +2102,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08p · No season-ending IR in a bye week; Season IR on every roster row; snap % on every week of a player card';
+const APP_BUILD = '2026-12-08r · Who gets what: a view on the Trades page, and each trade in review posted to the league chat';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -11041,6 +11081,17 @@ function rosterActsHTML(p){
       (isTagged(p) ? 'Tagged \u2014 change it' : 'Franchise tag')+'</button>') : '')+
     row('<button class="btn wide" data-a="blockPlayer" data-id="'+p.id+'">Put him on the trade block</button>')+
     (()=>{
+      const off = irOffCheck(p);
+      if(!off.none) return row('<button class="btn wide" data-a="'+(off.ok ? 'setSlot' : 'irWhy')+'" data-id="'+p.id+'"'+
+          (off.ok ? ' data-s="active"' : ' data-w="off" aria-disabled="true"')+'>'+(off.ok ? (off.override ? 'Override \u2014 take him off IR' : 'Activate \u2014 take him off IR') : 'Activate')+'</button>',
+        off.ok ? esc('back on the active roster, and his '+money(grossHit(p, y))+' counts against the cap') : esc(off.why));
+      const on = irOnCheck(p);
+      if(on.none) return '';
+      return row('<button class="btn wide" data-a="'+(on.ok ? 'setSlot' : 'irWhy')+'" data-id="'+p.id+'"'+
+          (on.ok ? ' data-s="ir"' : ' data-w="on" aria-disabled="true"')+'>Put him on IR</button>',
+        on.ok ? 'frees a roster place; his salary still counts' : esc(on.why));
+    })()+
+    (()=>{
       const ck = seasonIRCheck(p);
       if(ck.done) return '<div class="ractrow"><div class="tiny"><b>On season-ending IR</b> — out until '+(y+1)+'</div></div>';
       let note = ck.why;
@@ -11211,6 +11262,7 @@ VIEWS.teams = function(){
         injured reserve. The limit is ${+S.settings.roster.maxRoster||0} and there
         ${slotPlayers(tid,'active').length===1?'is':'are'} ${slotPlayers(tid,'active').length} on the active roster.</div>
     </div></div>` : ''}
+    ${sub==='roster' ? irPanelHTML(tid, mine) : ''}
     ${sub==='roster' ? `<div class="panel"><div class="ph"><h3>Contracts</h3><div class="spacer"></div>
       ${mine ? '<button class="btn sm" data-a="signFree">Sign a free agent</button>' : ''}</div>
       <div class="pb tight scrollx"><table class="rostbl">
@@ -11255,7 +11307,7 @@ VIEWS.teams = function(){
             ${(S.settings.tag.on && !isWaiver(p))?'<button class="btn sm ghost" data-a="tagPlayer" data-id="'+p.id+'">'+(isTagged(p)?'Tagged':'Tag')+'</button>':''}
             ${isCommish()?'<button class="btn sm ghost" data-a="editContract" data-id="'+p.id+'">Edit</button>':''}
             <button class="btn sm ghost" data-a="blockPlayer" data-id="${p.id}">Block</button>
-            ${sirRowBtn(p)}
+            ${irRowBtns(p)}${sirRowBtn(p)}
             ${isCommish() && freeCutOk(p).ok
               ? '<button class="btn sm" data-a="hurtCut" data-id="'+p.id+'" '+
                 'title="minimum deal and on injured reserve — he can go for nothing">Let go free</button> '
@@ -14764,14 +14816,15 @@ ACT.setSlot = (d)=>{
 };
 /* ---- May he go on season-ending IR now? ------------------------------------------
    On a listing that allows IR, with an IR spot for him if he is not on IR
-   already — and never in a week his club is on its bye (2026-12-08p). */
+   already. His club's bye week neither stops it nor counts as a reason for it:
+   a man who is hurt can go on it in his bye week, and a man who is not, cannot
+   (2026-12-08q). */
 function seasonIRCheck(p){
   if(!p || !p.contract) return {ok:false, why:'He is not under contract'};
   if(p.ir && p.ir.seasonEnding && +p.ir.year === +S.league.season) return {ok:false, done:true, why:p.name+' is already on season-ending IR'};
   if(onIR(p) ? !irEligible(p) : !canPlaceIR(p).ok)
-    return {ok:false, why:p.name+' has no listing that allows IR, so he cannot go on season-ending IR'};
-  if(onByeNow(p)) return {ok:false, bye:true, why:p.name+'\u2019s club is on its bye in week '+(+S.live.week||1)+
-    ', so he cannot go on season-ending IR this week'};
+    return {ok:false, why:p.name+' has no listing that allows IR, so he cannot go on season-ending IR'+
+      (onByeNow(p) ? ' \u2014 his club being on its bye is not an injury' : '')};
   if(!onIR(p) && slotRoom(p.contract.teamId, 'ir') <= 0) return {ok:false, why:'No IR spots left'};
   return {ok:true};
 }
@@ -14783,6 +14836,64 @@ function sirRowBtn(p){
   return ck.ok
     ? '<button class="btn sm danger" data-a="seasonIR" data-id="'+p.id+'" title="he is done for the year: make it season-ending and take the cap back">Season IR</button>'
     : '<button class="btn sm ghost" data-a="seasonIR" data-id="'+p.id+'" aria-disabled="true" title="'+esc(ck.why)+'">Season IR</button>';
+}
+/* ---- Plain IR from the Roster tab (2026-12-08q) --------------------------------- */
+/* Going on IR: from the active roster, on a listing that allows it, with a spot. */
+function irOnCheck(p){
+  if(!p || !p.contract) return {ok:false, none:true};
+  const sl = playerSlot(p);
+  if(sl !== 'active') return {ok:false, none:true};
+  const g = canPlaceIR(p);
+  if(!g.ok) return {ok:false, why: unesc(g.why || (p.name+' has no listing that allows IR'))};
+  if(slotRoom(p.contract.teamId, 'ir') <= 0) return {ok:false, why:'No IR spots left'};
+  return {ok:true};
+}
+/* Coming off IR: any time, except that season-ending IR holds until the year
+   turns over (a commissioner can override it). */
+function irOffCheck(p){
+  if(!p || !p.contract || playerSlot(p) !== 'ir') return {ok:false, none:true};
+  if(p.ir && p.ir.seasonEnding && +p.ir.year === +S.league.season && !isCommish())
+    return {ok:false, why:'Season-ending IR holds until the year turns over'};
+  return {ok:true, override: !!(p.ir && p.ir.seasonEnding && +p.ir.year === +S.league.season)};
+}
+function irRowBtns(p){
+  const off = irOffCheck(p);
+  if(!off.none) return off.ok
+    ? '<button class="btn sm" data-a="setSlot" data-id="'+p.id+'" data-s="active">'+(off.override ? 'Override' : 'Activate')+'</button>'
+    : '<button class="btn sm ghost" data-a="irWhy" data-id="'+p.id+'" data-w="off" aria-disabled="true" title="'+esc(off.why)+'">Activate</button>';
+  const on = irOnCheck(p);
+  if(on.none) return '';
+  return on.ok
+    ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="ir" title="put him on injured reserve">IR</button>'
+    : '<button class="btn sm ghost" data-a="irWhy" data-id="'+p.id+'" data-w="on" aria-disabled="true" title="'+esc(on.why)+'">IR</button>';
+}
+ACT.irWhy = (d)=>{
+  const p = byId(S.players, d.id);
+  const ck = d.w === 'off' ? irOffCheck(p) : irOnCheck(p);
+  toast(ck.why || (d.w === 'off' ? 'He cannot come off IR now' : 'He cannot go on IR now'), 'bad', 6000);
+};
+/* The team's injured reserve, at the top of the Roster tab. */
+function irPanelHTML(tid, mine){
+  const R = S.settings.roster || {}, spots = +R.ir || 0;
+  const on = slotPlayers(tid, 'ir');
+  if(!spots && !on.length) return '';
+  const y = S.league.season;
+  const rows = byPosition(on, y).map(p=>{
+    const notes = [];
+    if(p.ir && p.ir.seasonEnding && +p.ir.year === +y)
+      notes.push('<span class="pill">season-ending \u2014 out until '+(+y+1)+'</span>'+(p.ir.relief ? ' <span class="tiny good">'+money(p.ir.relief)+' back</span>' : ''));
+    if(irByeNote(p)) notes.push('<span class="pill" title="No injury report is issued for a club on its bye, so he keeps his IR spot this week">bye \u2014 stays on IR</span>');
+    if(!irEligible(p)) notes.push('<span class="pill live" title="His listing no longer allows IR \u2014 this is what locks the lineup">can\u2019t stay on IR \u2014 '+esc(irListing(p))+'</span>');
+    return '<div class="irrow" data-irrow="'+p.id+'">'+
+      '<div class="irwho">'+posTag(p.pos)+' <a href="#" data-a="playerCard" data-id="'+p.id+'" style="color:inherit;font-weight:500">'+esc(p.name)+'</a> '+
+        injuryTag(p)+' '+clubTag(p.nfl)+(notes.length ? '<div style="margin-top:3px">'+notes.join(' ')+'</div>' : '')+'</div>'+
+      (mine ? '<div class="iracts">'+irRowBtns(p)+sirRowBtn(p)+'</div>' : '')+
+    '</div>';
+  }).join('');
+  return '<div class="panel" style="margin-bottom:14px" data-irpanel="1"><div class="ph"><h3>Injured reserve</h3><div class="spacer"></div>'+
+      '<span class="tiny dim">'+on.length+' of '+spots+' spot'+(spots === 1 ? '' : 's')+' used</span></div>'+
+    '<div class="pb">'+(rows || '<div class="tiny dim">Nobody on injured reserve'+(spots ? ' \u2014 '+spots+' spot'+(spots === 1 ? '' : 's')+' free' : '')+'.'+
+      (mine ? ' Put a man there with IR on his row below.' : '')+'</div>')+'</div></div>';
 }
 /* Season-ending IR hands back the share of the year he will not play. */
 ACT.seasonIR = (d)=>{
@@ -17958,6 +18069,131 @@ function tradeWatchRun(){
 /* Everything that changed hands in a deal, side by side — so a reporter asking
    who won it can be answered without going off to look the trade up. Each name
    opens his card. Built from the trade itself, so nothing extra is saved. */
+/* ---- Who gets what --------------------------------------------------------------
+   Every team in a trade, with what comes in (+) and what goes out (-): players in
+   position order, then picks, then cap dollars. In a deal of three or more teams
+   each piece also says who it comes from or goes to (2026-12-08r). */
+function tradeFlows(tr){
+  const by = {}, order = [];
+  const team = (t)=>{ if(!by[t]){ by[t] = {tid:t, gets:[], sends:[]}; order.push(t); } return by[t]; };
+  let legs;
+  if(tr.type === 'multi'){ (tr.teams||[]).forEach(t=>{ if(t) team(t); }); legs = tr.legs || []; }
+  else {
+    const A = tr.a || {}, B = tr.b || {};
+    if(A.teamId) team(A.teamId); if(B.teamId) team(B.teamId);
+    legs = [{from:A.teamId, to:B.teamId, players:A.players, picks:A.picks, cash:A.cash},
+            {from:B.teamId, to:A.teamId, players:B.players, picks:B.picks, cash:B.cash}];
+  }
+  legs.forEach(l=>{
+    if(!l || !l.from || !l.to) return;
+    const f = team(l.from), t = team(l.to);
+    (l.players||[]).forEach(id=>{ f.sends.push({kind:'players', id, other:l.to}); t.gets.push({kind:'players', id, other:l.from}); });
+    (l.picks||[]).forEach(id=>{ f.sends.push({kind:'picks', id, other:l.to}); t.gets.push({kind:'picks', id, other:l.from}); });
+    const c = +l.cash || 0;
+    if(c){ f.sends.push({kind:'cash', amt:c, other:l.to}); t.gets.push({kind:'cash', amt:c, other:l.from}); }
+  });
+  const sorted = (xs)=>{
+    const pl = xs.filter(x=> x.kind === 'players'), used = {};
+    const plS = posSortIds(pl.map(x=> x.id)).map(id=>{
+      const i = pl.findIndex((x, j)=> x.id === id && !used[j]); if(i < 0) return null; used[i] = 1; return pl[i];
+    }).filter(Boolean);
+    const pk = xs.filter(x=> x.kind === 'picks').sort((a, b)=>{
+      const ka = byId(S.picks||[], a.id) || {}, kb = byId(S.picks||[], b.id) || {};
+      return ((+ka.year||0) - (+kb.year||0)) || ((+ka.round||0) - (+kb.round||0)) || ((+ka.pick||0) - (+kb.pick||0));
+    });
+    return plS.concat(pk, xs.filter(x=> x.kind === 'cash'));
+  };
+  return order.map(t=> ({tid:t, gets:sorted(by[t].gets), sends:sorted(by[t].sends)}));
+}
+/* "2029 1st Rd (Amon Coke)" - the year, the round and the team it began with;
+   in the chat, that team's Sleeper name, as Sleeper shows it ("(ko1994)"). */
+function teamHandle(tid){ const t = byId(S.teams, tid); return t && String(t.owner||'').trim() ? String(t.owner).trim() : ''; }
+function pickNice(k, short){
+  const r = +k.round || 0;
+  const ord = r === 1 ? '1st' : r === 2 ? '2nd' : r === 3 ? '3rd' : r+'th';
+  const who = !k.originTeamId ? '' : short ? (teamHandle(k.originTeamId) || teamName(k.originTeamId)) : teamName(k.originTeamId);
+  return k.year+' '+ord+' Rd'+(who ? ' ('+who+')' : '');
+}
+/* "J. Allen" - as a card in the chat shows him. */
+function shortPlayerName(p){
+  const n = String((p && p.name) || '').trim();
+  if(!n || posKey(p.pos) === 'DEF') return n;
+  const parts = n.split(/\s+/);
+  return parts.length < 2 ? n : parts[0].charAt(0)+'. '+parts.slice(1).join(' ');
+}
+function tradeWhoHTML(tr, opts){
+  opts = opts || {};
+  if(!tr) return '';
+  const flows = tradeFlows(tr), multi = flows.length > 2, season = +S.league.season;
+  const item = (x, dir)=>{
+    const other = multi ? '<div class="twg-s twg-o">'+(dir === 'in' ? 'from ' : 'to ')+esc(teamName(x.other))+'</div>' : '';
+    const badge = '<span class="twg-b '+dir+'" role="img" aria-label="'+(dir === 'in' ? 'coming in' : 'going out')+'">'+(dir === 'in' ? '+' : '\u2212')+'</span>';
+    if(x.kind === 'players'){
+      const p = byId(S.players, x.id);
+      if(!p) return '<div class="twg-i"><span class="twg-av"><span class="twg-pick">?</span>'+badge+'</span>'+
+        '<div class="twg-n"><div class="twg-nm dim">A player no longer in the league</div>'+other+'</div></div>';
+      const pos = posKey(p.pos);
+      const sal = p.contract && !opts.short ? money(grossHit(p, season)) : '';
+      return '<div class="twg-i" data-twg="'+esc(p.id)+'" data-dir="'+dir+'"><span class="twg-av" data-pos="'+esc(pos)+'">'+playerFace(p, 44)+badge+'</span>'+
+        '<div class="twg-n"><a href="#" class="twg-nm" data-a="playerCard" data-id="'+esc(p.id)+'">'+esc(opts.short ? shortPlayerName(p) : p.name)+'</a>'+
+        '<div class="twg-s">'+esc(pos)+(p.nfl ? ' - '+esc(p.nfl) : '')+(sal ? ' \u00b7 '+sal : '')+'</div>'+other+'</div></div>';
+    }
+    if(x.kind === 'picks'){
+      const k = byId(S.picks||[], x.id);
+      return '<div class="twg-i" data-twg="'+esc(x.id)+'" data-dir="'+dir+'"><span class="twg-av"><span class="twg-pick">PICK</span>'+badge+'</span>'+
+        '<div class="twg-n"><div class="twg-nm">'+(k ? esc(pickNice(k, opts.short)) : 'A draft pick since used')+'</div>'+other+'</div></div>';
+    }
+    return '<div class="twg-i" data-dir="'+dir+'"><span class="twg-av"><span class="twg-pick">$</span>'+badge+'</span>'+
+      '<div class="twg-n"><div class="twg-nm">'+money(x.amt)+'</div><div class="twg-s">cap dollars</div>'+other+'</div></div>';
+  };
+  return '<div class="twg'+(opts.chat ? ' tchat' : '')+'" data-twg-trade="'+esc(tr.id)+'">'+flows.map(f=>{
+    const ins = f.gets.map(x=> item(x, 'in')).join(''), outs = f.sends.map(x=> item(x, 'out')).join('');
+    const h = opts.chat ? teamHandle(f.tid) : '';
+    return '<div class="twg-team" data-twg-team="'+esc(f.tid)+'"><div class="twg-h">'+esc(teamName(f.tid))+(h ? ' <span class="twg-hh">@'+esc(h)+'</span>' : '')+'</div>'+
+      (opts.labels
+        ? (ins ? '<div class="twg-lab">Gets</div><div class="twg-l">'+ins+'</div>' : '')+
+          (outs ? '<div class="twg-lab">Sends</div><div class="twg-l">'+outs+'</div>' : '')
+        : '<div class="twg-l">'+ins+outs+'</div>')+
+      (!ins && !outs ? '<div class="tiny dim">Nothing</div>' : '')+'</div>';
+  }).join('')+'</div>';
+}
+/* ---- Trades in review, in the league chat ----------------------------------------- */
+function tradeChatOn(){ return ((S.settings||{}).chat||{}).tradeReview !== false; }
+function tradeToChat(tr){
+  if(!tr || tr.status !== 'review' || !tradeChatOn()) return null;
+  if(typeof viewAsTeam === 'function' && viewAsTeam()) return null;
+  return engPost('trv:'+tr.id, null, 'A trade is now in review.', {tradeReview:tr.id});
+}
+/* Any trade in review not yet in the chat - one that went in on another phone
+   before this build, say. Each is posted once: the post's id is the trade's. */
+function tradeReviewChatRun(){
+  if(!tradeChatOn()) return 0;
+  let n = 0;
+  (S.trades||[]).forEach(tr=>{ if(tr && tr.status === 'review' && tradeToChat(tr)) n++; });
+  return n;
+}
+function tradeChatStatus(tr){
+  if(!tr) return '';
+  if(tr.status === 'review') return 'In review'+(!tr.clock ? '' : clockPaused(tr.clock) ? ' \u2014 the clock is paused' : ' \u2014 goes through '+dstr(clockEta(tr.clock)));
+  if(tr.status === 'approved') return 'Went through'+(tr.processedAt ? ' '+dstr(tr.processedAt) : '');
+  if(tr.status === 'replaced') return 'Replaced by a counter';
+  if(tr.status === 'rejected') return tr.acceptedAt ? 'Vetoed' : 'Turned down';
+  if(tr.status === 'reversed') return 'Reversed';
+  if(tr.status === 'expired') return 'Ran out of time';
+  return '';
+}
+function tradeChatBubble(mm){
+  const tr = byId(S.trades||[], mm.tradeReview);
+  const st = tradeChatStatus(tr);
+  return '<div class="chatrow reporterrow"><div class="chatbub reporterbub tradebub">'+
+    '<div class="chathead"><b>\u{1F4E3} The Front Office</b><span class="dim tiny">'+dstr(mm.at)+'</span></div>'+
+    '<div class="chattext">'+esc(mm.text||'')+'</div>'+
+    (tr ? tradeWhoHTML(tr, {chat:true, short:true}) : '<div class="tiny dim">That trade is no longer on record.</div>')+
+    (tr ? '<div class="tiny dim" style="margin-top:6px">'+esc(st)+(st ? ' \u00b7 ' : '')+
+      '<a href="#" data-a="openTrade" data-id="'+esc(tr.id)+'">See it in Trades</a></div>' : '')+
+    reactRow(mm)+
+  '</div></div>';
+}
 /* The grade and the vote go up together; the deal is shown once, on the vote. */
 function tradePollPosted(tradeId){
   return (S.chat||[]).some(m=> m && m.poll && m.poll.kind === 'trade' && m.poll.tradeId === tradeId);
@@ -21032,7 +21268,7 @@ function engTick(){
   engTickAt = now;
   if(!engHistAsked){ engHistAsked = true; try{ histFromCache().then(()=>{}, ()=>{}); }catch(e){} }
   let n = 0;
-  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun, tbRemindRun].forEach(fn=>{
+  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun, tbRemindRun, tradeReviewChatRun].forEach(fn=>{
     try{ n += +fn() || 0; }catch(e){ try{ console.warn('engTick', fn.name, e); }catch(e2){} }
   });
   if(n) save();
@@ -26457,6 +26693,7 @@ ACT.multiAccept = (d)=>{
   if(!left.length){
     tr.status='review'; tr.acceptedAt = Date.now(); tr.clock = newClock(S.settings.trades.reviewHours);
     tr.log.unshift({at:Date.now(), text:'Everybody in — review has started'});
+    try{ tradeToChat(tr); }catch(e){}
     notify('Trade in review', tr.teams.map(teamName).join(', ')+' all agreed.','warn', tr.teams);
   } else {
     notify('Trade accepted', teamName(me)+' agreed. Waiting on '+left.map(teamName).join(', ')+'.',
@@ -26491,6 +26728,7 @@ ACT.acceptTrade = (d)=>{
   if(no) return toast(no.charAt(0).toUpperCase()+no.slice(1),'bad');
   tr.status='review'; tr.acceptedAt=Date.now(); tr.clock=newClock(S.settings.trades.reviewHours);
   tr.log.unshift({at:Date.now(), text:'Accepted by '+teamName(tr.b.teamId)+' — '+S.settings.trades.reviewHours+'h review window opened'});
+  try{ tradeToChat(tr); }catch(e){}
   notify('Trade accepted', 'In review for '+S.settings.trades.reviewHours+' hours'+(S.settings.trades.counters.on?'. Counters are open.':'.'),'warn',
     tr.type==='multi' ? tr.teams : [tr.a.teamId, tr.b.teamId]);
   logIt('Trade accepted, in review — '+tradeLine(tr), txMeta(tr));
@@ -27267,6 +27505,7 @@ ACT.acceptCounter = (d)=>{
     }
     const withWho = ctIsMulti(ct) ? ' with '+ctTeams(tr, ct).filter(t=> t !== ct.byTeamId && t !== tr[ct.side].teamId).map(teamName).join(' and ') : '';
     S.trades.unshift(nt);
+    try{ tradeToChat(nt); }catch(e){}
     notify('Trade replaced', teamName(ct.byTeamId)+' stepped in'+withWho+'. '+
       (bumped ? 'The counter landed late, so the clock is back to '+snipeLabel()+'.'
               : 'The original review window carries on.'),'warn');
@@ -27979,6 +28218,7 @@ function chatBubble(mm){
   const mine = mm.teamId===(me&&me.id);
   const pinged = mm.notify && mm.notify!=='all' && mm.notify!=='none'
     ? '<span class="chatping">\u{1F514} '+esc((byId(S.teams,mm.notify)||{}).name||'a team')+'</span>' : '';
+  if(mm.tradeReview) return tradeChatBubble(mm);
   if(mm.reporter){
     /* A hack, not a manager — set apart so nobody mistakes it for a team. */
     return '<div class="chatrow reporterrow">'+
@@ -33075,6 +33315,11 @@ VIEWS.schedule = function(){
     </div>
   </section>`;
 };
+function trViewWho(){
+  if(ui.tmp.trView) return ui.tmp.trView === 'who';
+  try{ return localStorage.getItem('fo-trview') === 'who'; }catch(e){ return false; }
+}
+ACT.trView = (d)=>{ ui.tmp.trView = d.v === 'who' ? 'who' : 'deal'; try{ localStorage.setItem('fo-trview', ui.tmp.trView); }catch(e){} render(); };
 VIEWS.trades = function(){
   const me = actingTeam(), sub = ui.sub || 'review';
   const inbox = S.trades.filter(t=> t.status==='proposed' && seesTrade(t, me));
@@ -33094,7 +33339,10 @@ VIEWS.trades = function(){
       ${tr.clock && clockPaused(tr.clock) ? '<div class="pb" style="padding-top:0"><div class="tiny dim">\u23F8 Timer '+pausedNote(tr)+'</div></div>' : ''}
       ${tradeTimes(tr)}
       <div class="pb">
-        <div class="stack">
+        ${trViewWho() ? tradeWhoHTML(tr, {labels:true})+(tr.legs||[]).filter(l=> Object.keys(l.retain||{}).length).map(l=>
+            '<div class="tiny good" style="margin-top:6px">'+Object.keys(l.retain).map(pid=> esc(playerName(pid))+' \u2014 '+esc(teamName(l.from))+' keeps '+
+              money(sum(Object.keys(l.retain[pid].byYear||{}).map(y=> +l.retain[pid].byYear[y]||0)))).join(' \u00b7 ')+'</div>').join('') : ''}
+        <div class="stack"${trViewWho() ? ' hidden' : ''}>
         ${(tr.legs||[]).map(l=>`<div class="assetbox">
           <div class="tiny muted" style="margin-bottom:5px"><b>${esc(teamName(l.from))}</b> → <b>${esc(teamName(l.to))}</b></div>
           ${assetChips({players:l.players, picks:l.picks, cash:l.cash})}
@@ -33158,10 +33406,10 @@ VIEWS.trades = function(){
       </div>
       ${tradeTimes(tr)}
       <div class="pb">
-        <div class="grid g2">
+        ${trViewWho() ? tradeWhoHTML(tr, {labels:true}) : `<div class="grid g2">
           <div><div class="flabel">${esc(teamName(tr.a.teamId))} sends</div><div class="assetbox">${assetChips(tr.a)}</div></div>
           <div><div class="flabel">${esc(teamName(tr.b.teamId))} sends</div><div class="assetbox">${assetChips(tr.b)}</div></div>
-        </div>
+        </div>`}
         ${(tr.status==='proposed' || tr.status==='review') ? '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="tradeTable" data-id="'+tr.id+'">See both rosters as a table</button><button class="btn sm ghost" data-a="gmAsk" data-id="'+tr.id+'">\u2726 GM Advisor\u2019s read</button></div>' : ''}
         ${retainNote(tr.a)}${retainNote(tr.b)}
         ${capHoldHTML(tr)}
@@ -33216,6 +33464,9 @@ VIEWS.trades = function(){
         ? '<div class="hint bad" style="margin-bottom:10px">The trade deadline has passed — trades shut at the first kickoff of week '+tw+'. Trades accepted before it finish their review.</div>'
         : '<div class="hint" style="margin-bottom:10px">Trade deadline: the first kickoff of week '+tw+(at ? ' — '+esc(whenText(at)) : '')+'.</div>'; })()}
 
+    ${sub !== 'rules' ? '<div class="row" style="margin-bottom:10px;gap:8px;align-items:center"><span class="tiny dim">Show</span>'+
+      '<div class="seg" role="group" aria-label="How trades are shown"><button class="'+(trViewWho() ? '' : 'on')+'" data-a="trView" data-v="deal">Each side</button>'+
+      '<button class="'+(trViewWho() ? 'on' : '')+'" data-a="trView" data-v="who">Who gets what</button></div></div>' : ''}
     <div class="tabs">
       <button class="${sub==='review'?'on':''}" data-a="sub" data-s="review">In review (${review.length})</button>
       <button class="${sub==='inbox'?'on':''}" data-a="sub" data-s="inbox">Offers (${inbox.length})</button>
@@ -44607,6 +44858,8 @@ VIEWS.settings = function(){
             <span class="dim">— highest and lowest, the blowout, the closest game, best and worst managed</span></span></label>
         <label class="check"><input type="checkbox" data-set="settings.chat.reporters" ${(S.settings.chat||{}).reporters!==false?'checked':''}>
           <span>Beat reporters <span class="dim">— a few hacks drop into the chat each week to praise and needle</span></span></label>
+        <label class="check"><input type="checkbox" data-set="settings.chat.tradeReview" ${(S.settings.chat||{}).tradeReview!==false?'checked':''}>
+          <span>Post each trade that goes into review <span class="dim">— who gets what, as a card in the chat</span></span></label>
         <label class="f"><span>GIF service</span>
           <select data-set="settings.chat.gifProvider">
             <option value="giphy"${gifProvider()==='giphy'?' selected':''}>Giphy — what X, WhatsApp and Windows moved to</option>
