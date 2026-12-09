@@ -2102,7 +2102,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08r · Who gets what: a view on the Trades page, and each trade in review posted to the league chat';
+const APP_BUILD = '2026-12-09a · A manager’s change is never undone because of something the app worked out on its own';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -47616,7 +47616,13 @@ const USER_WINDOW = 2500;
 /* The browser's own timer, kept before it is wrapped further down. */
 const plainTimer = (()=>{ try{ return window.setTimeout.bind(window); }catch(e){ return (f)=> f(); } })();
 ['pointerup','click','change','input','keydown','submit','drop','paste','focusout','dragend'].forEach(type=>{
-  try{ window.addEventListener(type, (e)=>{ userAt = Date.now(); userEvts.push(e); if(userEvts.length > 6) userEvts.shift(); }, true); }catch(e){}
+  try{ window.addEventListener(type, (e)=>{
+    /* Somebody starting something after a pause: what the app changed by itself
+       since the last save is the app's, not part of what they are about to do
+       (see Journal.fresh). Focus leaving a box is not the start of anything. */
+    if(type !== 'focusout' && Date.now() - userAt >= USER_WINDOW){ try{ Journal.fresh(); }catch(_){} }
+    userAt = Date.now(); userEvts.push(e); if(userEvts.length > 6) userEvts.shift();
+  }, true); }catch(e){}
 });
 /* A tap being handled this very instant, or something run in a person's name. */
 function userNow(){
@@ -47805,6 +47811,18 @@ const Journal = {
       this.keep();
     }
     return ops.length;
+  },
+  /* A person is starting something after a pause. Whatever the app changed by
+     itself without a save since the last one - a season's dues line filled in
+     as a page was drawn, say - is taken as read first, so it is never written
+     down as part of what they do. A league server that will not take that part
+     from a manager then refuses only that: what they did still goes up on the
+     server's copy. Not while a run of their own changes is waiting to be
+     written down, or while something they set going is still running. */
+  fresh(){
+    if(!this.shadow || this.owing || !this.on()) return;
+    if(userAsync > 0 || userForce > 0) return;
+    this.step(false);
   },
   /* Now and then, while nobody is doing anything: whatever the app has changed
      by itself without a save is taken as read, so it is not mistaken for part
