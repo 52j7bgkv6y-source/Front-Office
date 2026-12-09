@@ -2004,6 +2004,40 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .extstep{display:flex;gap:6px;align-items:stretch}
 .extstep input{flex:1 1 auto;min-width:0;text-align:center}
 .extstep .btn{flex:none;min-width:44px;padding-left:0;padding-right:0}
+@media (max-width:860px){
+  /* Every link that does something answers a tap over more than its letters
+     (2026-12-08k) - the rule tables had, now for links anywhere. */
+  a[data-a]:not(.btn){position:relative}
+  a[data-a]:not(.btn)::after{content:"";position:absolute;left:-4px;right:-4px;top:-9px;bottom:-9px}
+  /* A name in a box that cut it short: the name wraps instead, so the bigger
+     area is not cut off with it. A pill beside it stays on top. */
+  .ladder .lname .pn{white-space:normal;overflow:visible;text-overflow:clip}
+  .ladder .lname .pm .pill{position:relative;z-index:1}
+  .gm .gm-list .n{overflow:visible;text-overflow:clip;white-space:normal}
+  /* chips with a name in them get the height to match */
+  .gm .gm-side .chip{padding-top:6px;padding-bottom:6px}
+  /* a heading you can type over is as tall as any other box */
+  .panel .ph input[data-a="ruleTitle"]{min-height:34px}
+}
+@media (min-width:861px){
+  /* A row of tabs wider than the page goes onto a second line instead of
+     hiding the last few off the side (2026-12-08k). */
+  .tabs{flex-wrap:wrap;overflow-x:visible}
+}
+.ctlegteams{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.ctlegteams select{flex:1 1 160px;min-width:0}
+@media (max-width:640px){ .ctlegteams select, .ctlegteams span{flex-basis:100%} }
+/* a counter's table with more than two teams: two columns on screen, the rest a scroll away */
+.ttwrap.ttmulti{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(50% - 4px);overflow-x:auto;
+  scroll-snap-type:x mandatory;position:relative;padding-bottom:6px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.ttwrap.ttmulti > .ttcol{scroll-snap-align:start}
+.ttnav{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}
+.ttnavteams{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.ttnavteams .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttnavarrows{display:flex;gap:4px;flex:0 0 auto}
+.ttcol .ttto{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.ttcol .ttto select{width:100%;min-width:0}
+.ttrow .ttdest{color:inherit;font-weight:600}
 </style>
 </head>
 <body>
@@ -2026,7 +2060,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-08j · Signing week: runs a week from the last pick, then on to the next midnight (Central)';
+const APP_BUILD = '2026-12-08l · Counters can bring in more teams, with a table you scroll across; faces that will not load stay put; extensions work with no games required';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -9452,10 +9486,20 @@ function initialsOf(name){
   const bits = String(name||'').replace(/\b(jr|sr|ii|iii|iv)\.?$/i,'').trim().split(/\s+/).filter(Boolean);
   return ((bits[0]||'')[0]||'') + ((bits.length>1 ? bits[bits.length-1] : '')[0]||'');
 }
+/* A picture that would not load is remembered for half an hour, so the next
+   redraw starts from the one after it: no flash of initials each time the page
+   is drawn, and no second trip for a face that is not there. Not while the
+   phone is offline, when nothing loads and nothing is really missing. */
+const FACE_BAD = new Map(), FACE_BAD_MS = 30*60000;
+function faceBad(u){ const t = FACE_BAD.get(u); return !!t && Date.now() - t < FACE_BAD_MS; }
+function faceNoted(img){
+  try{ const u = img.getAttribute('src'); if(u && navigator.onLine !== false) FACE_BAD.set(u, Date.now()); }catch(e){}
+}
 /* When one picture will not load, try the next; when none will, the initials
    underneath are simply left showing. */
 function faceFail(img){
   try{
+    faceNoted(img);
     const rest = String(img.dataset.next||'').split('|').filter(Boolean);
     if(rest.length){ img.dataset.next = rest.slice(1).join('|'); img.src = rest[0]; return; }
     img.remove();
@@ -9463,7 +9507,7 @@ function faceFail(img){
 }
 function playerFace(p, px){
   px = px || 30;
-  const urls = faceUrls(p, px);
+  const urls = faceUrls(p, px).filter(u=> !faceBad(u));
   const def = String((p&&p.pos)||'').toUpperCase()==='DEF';
   return '<span class="pface'+(def?' def':'')+'" style="width:'+px+'px;height:'+px+'px" aria-hidden="true">'+
     (urls.length ? '<img src="'+esc(urls[0])+'" data-next="'+esc(urls.slice(1).join('|'))+
@@ -9473,11 +9517,13 @@ function playerFace(p, px){
 /* His club, as a badge with its letters beside it. Free agents have none. */
 function clubLogo(code, px){
   const u = clubLogoUrl(code, px || 16); if(!u) return '';
+  /* one that would not load keeps its room, without asking for it again */
+  if(faceBad(u)) return '<img class="plogo" width="'+(px||16)+'" height="'+(px||16)+'" alt="" style="visibility:hidden">';
   /* A badge that cannot be fetched keeps its room rather than leaving: taken
      out, the row it was in could reflow a moment after it was drawn, and a
      table being scrolled jumped under the reader's thumb. */
   return '<img class="plogo" src="'+esc(u)+'" width="'+(px||16)+'" height="'+(px||16)+
-    '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">';
+    '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\';faceNoted(this)">';
 }
 function clubTag(code, px){
   if(!code) return '';
@@ -22681,7 +22727,8 @@ function extSeasonLine(p, g){
     const l = seasonLine(p.id, S.league.season);
     return 'this season — '+(l ? +l.gp : 0)+' games, '+(l && +l.gp ? (l.fpts / l.gp).toFixed(1) : '0.0')+' points a game';
   }
-  return (g.rank.short ? 'the last season he played (never '+minGames()+' in one)' : 'the last season he played '+minGames()+' or more games')+' — '+
+  return (g.rank.short ? 'the last season he played (never '+minGames()+' in one)'
+    : minGames() > 0 ? 'the last season he played '+minGames()+' or more games' : 'the last season he played')+' — '+
     (g.rank.gp != null ? g.rank.gp+' game'+(+g.rank.gp === 1 ? '' : 's')+', ' : '')+
     (g.rank.ppg != null ? (+g.rank.ppg).toFixed(1)+' points a game' : '')+(LSTAT_POS.indexOf(p.pos) >= 0 ? ', from Sleeper' : '');
 }
@@ -23234,7 +23281,7 @@ VIEWS.cap = function(){
     else {
       hand(tr.a.teamId, tr.b.teamId, tr.a); hand(tr.b.teamId, tr.a.teamId, tr.b);
       const ch = (tr.counters||[]).find(c=> c.status==='accepted');
-      if(ch){ const target = tr[ch.side].teamId; hand(ch.byTeamId, target, ch.gives); hand(target, ch.byTeamId, ch.wants); }
+      if(ch) counterAllLegs(tr, ch).forEach(l=> hand(l.from, l.to, l));
     }
   });
   /* Anyone passing straight through (in one trade and out in another) is neither. */
@@ -23764,21 +23811,29 @@ function processMulti(tr){
       return;
     }
   }
+  /* Over the cap: it waits in review until everybody is back inside what the
+     league allows, the same as a two-team trade — it used to be thrown out. */
   if(S.settings.trades.capMustBeLegal){
-    const bad = multiCapProblem(tr);
-    if(bad){
-      tr.status='rejected';
-      tr.reason = 'Would put '+teamName(bad.team)+' '+money(bad.over)+' over the '+S.league.season+' cap';
-      tr.log.unshift({at:Date.now(), text:'Blocked — '+tr.reason});
-      notify('Trade blocked', tr.reason, 'bad', legTeams(tr));
-      logIt('Multi-team trade rejected — '+tr.reason, {type:'trade', teams:legTeams(tr), only:rejectTeams(tr)});
+    if(tr.capHold && Date.now() - (+tr.capHold.checkedAt||0) < 20000) return;
+    const probs = tradeCapProblems(tr);
+    if(probs.length){
+      const sig = probs.map(x=> x.team+':'+x.year+':'+x.need).join('|');
+      if(!tr.capHold || tr.capHold.sig !== sig){
+        tr.capHold = {at:Date.now(), sig};
+        const txt = capHoldText(probs);
+        tr.log = tr.log||[]; tr.log.unshift({at:Date.now(), text:'On hold — '+txt});
+        notify('Trade on hold — over the cap', txt, 'bad', uniq(legTeams(tr).concat(probs.map(x=> x.team))));
+      }
+      tr.capHold.checkedAt = Date.now();
       return;
     }
+    if(tr.capHold){ delete tr.capHold; tr.log = tr.log||[]; tr.log.unshift({at:Date.now(), text:'Back under the line — going through'}); }
   }
   const graded = tradeGradePre(tr);
   tr.undo = tradeSnapshot(tr);
-  applyMultiLegs(tr);
-  (tr.legs||[]).forEach(l=> (l.players||[]).forEach(pid=> arrivedBack(byId(S.players, pid), l.to)));
+  /* handed over the way a two-team trade is: off the taxi squad, salary kept,
+     cap dollars written down, anyone coming back to a team still eating his salary asked */
+  (tr.legs||[]).forEach(l=> moveAssets(l.from, l.to, l));
   tr.status='approved'; tr.processedAt=Date.now();
   tradeGradeDone(tr, graded);
   tr.log.unshift({at:Date.now(), text:'Processed'});
@@ -24915,7 +24970,47 @@ function seesTrade(tr, me){
   const who = viewerTeam(me);
   return !!who && rejectTeams(tr).indexOf(who) >= 0;
 }
-function counterParties(tr, ct){ return [ct && ct.byTeamId, tr && ct && (tr[ct.side]||{}).teamId].filter(Boolean); }
+/* ---- Counters with more than two teams in them --------------------------------
+   The countering team can bring other teams in. The core is as it always was —
+   what you want from the team you are countering, and what you send them — and
+   the teams brought in come with hand-overs of their own. Every team in it has
+   to say yes before it lands. */
+function ctIsMulti(ct){ return !!ct && ((ct.legs||[]).length > 0 || (ct.teams||[]).length > 2); }
+function ctTeams(tr, ct){
+  if(!ct) return [];
+  const core = [ct.byTeamId, tr && (tr[ct.side]||{}).teamId];
+  const legs = [].concat.apply([], (ct.legs||[]).map(l=> [l.from, l.to]));
+  return uniq(core.concat(ct.teams||[], legs).filter(Boolean));
+}
+/* Every hand-over in a counter: you to them, them to you, then the rest. */
+function counterAllLegs(tr, ct){
+  const target = (tr[ct.side]||{}).teamId;
+  return [Object.assign({from:ct.byTeamId, to:target}, deep(ct.gives||{}), {retain:deep(ct.giveRetain||{})}),
+          Object.assign({from:target, to:ct.byTeamId}, deep(ct.wants||{}), {retain:deep(ct.retain||{})})]
+    .concat(deep(ct.legs||[]))
+    /* a side with nothing in it is not a hand-over (you can send the team you
+       are countering nothing yourself when a team you brought in pays them) */
+    .filter(l=> (l.players||[]).length || (l.picks||[]).length || +l.cash);
+}
+/* Who still has to say yes. A two-team counter waits on the team countered. */
+function counterWaiting(tr, ct){
+  return ctTeams(tr, ct).filter(t=> t !== ct.byTeamId && (ct.accepted||[]).indexOf(t) < 0);
+}
+/* Anything in it no longer with the team that was to give it. */
+function counterGone(tr, ct){
+  for(const l of counterAllLegs(tr, ct)){
+    for(const pid of (l.players||[])){
+      const p = byId(S.players, pid);
+      if(!p || !p.contract || p.contract.teamId !== l.from) return (p ? p.name : 'A player in it')+' is no longer with '+teamName(l.from);
+    }
+    for(const kid of (l.picks||[])){
+      const k = byId(S.picks, kid);
+      if(!k || k.ownerTeamId !== l.from) return (k ? pickLabel(k) : 'A pick in it')+' is no longer with '+teamName(l.from);
+    }
+  }
+  return null;
+}
+function counterParties(tr, ct){ return ctTeams(tr, ct); }
 function seesCounter(tr, ct, me){
   if(!ct || ct.status !== 'declined') return true;
   const who = viewerTeam(me);
@@ -25036,7 +25131,7 @@ function tradeSnapshot(tr){
     (tr.legs||[]).forEach(l=>{ (l.players||[]).forEach(i=>ids[i]=1); (l.picks||[]).forEach(i=>kids[i]=1); });
   } else
   [tr.a, tr.b].forEach(sd=>{ (sd.players||[]).forEach(i=>ids[i]=1); (sd.picks||[]).forEach(i=>kids[i]=1); });
-  if(ct) [ct.wants, ct.gives].forEach(sd=>{ (sd.players||[]).forEach(i=>ids[i]=1); (sd.picks||[]).forEach(i=>kids[i]=1); });
+  if(ct) counterAllLegs(tr, ct).forEach(sd=>{ (sd.players||[]).forEach(i=>ids[i]=1); (sd.picks||[]).forEach(i=>kids[i]=1); });
   return {
     players: Object.keys(ids).map(id=>{ const p=byId(S.players,id); return p&&p.contract ? {id, t:p.contract.teamId, r:deep(p.contract.retained||[])} : null; }).filter(Boolean),
     picks: Object.keys(kids).map(id=>{ const k=byId(S.picks,id); return k ? {id, t:k.ownerTeamId} : null; }).filter(Boolean),
@@ -25064,7 +25159,9 @@ function tradesInReview(teamId){
     if(tr.status!=='review') return false;
     if(!teamId) return true;
     if(tr.type==='multi') return (tr.teams||[]).indexOf(teamId) >= 0;
-    return tr.a.teamId===teamId || tr.b.teamId===teamId;
+    if(tr.a.teamId===teamId || tr.b.teamId===teamId) return true;
+    const ch = (tr.counters||[]).find(c=> c.status==='accepted');
+    return !!ch && ctTeams(tr, ch).indexOf(teamId) >= 0;
   });
 }
 /* ---- Reading the books as if the trades in review had gone through ----------
@@ -25099,11 +25196,7 @@ function dryApplyTrade(tr, slots){
   dryMove(tr.a.teamId, tr.b.teamId, tr.a, slots);
   dryMove(tr.b.teamId, tr.a.teamId, tr.b, slots);
   const ch = (tr.counters||[]).find(c=> c.status==='accepted');
-  if(ch){
-    const target = tr[ch.side].teamId;
-    dryMove(ch.byTeamId, target, ch.gives, slots);
-    dryMove(target, ch.byTeamId, ch.wants, slots);
-  }
+  if(ch) counterAllLegs(tr, ch).forEach(l=> dryMove(l.from, l.to, l, slots));
 }
 /* Run fn with every trade in review applied, then undo them. Nested calls just
    run — the trades are already on the books. */
@@ -25150,23 +25243,29 @@ function capRoomAfterPending(teamId, year){
    review rather than being thrown out, and says who has to clear what. */
 let tradeSimming = 0;
 function tradeCapProblems(tr){
-  if(!tr || tr.type==='multi' || !S.settings.trades.capMustBeLegal) return [];
-  const ch = (tr.counters||[]).find(c=> c.status==='accepted');
-  const key = 'tcap:'+tr.id+':'+JSON.stringify([tr.a, tr.b, ch ? [ch.byTeamId, ch.side, ch.gives, ch.wants, ch.retain, ch.giveRetain] : 0]);
+  if(!tr || !S.settings.trades.capMustBeLegal) return [];
+  const multi = tr.type === 'multi';
+  const ch = multi ? null : (tr.counters||[]).find(c=> c.status==='accepted');
+  const key = 'tcap:'+tr.id+':'+JSON.stringify(multi ? [tr.legs] :
+    [tr.a, tr.b, ch ? [ch.byTeamId, ch.side, ch.gives, ch.wants, ch.retain, ch.giveRetain, ch.legs||0] : 0]);
   return memo(key, ()=>{
     const keepS = S, keepCap = capCache, keepMemo = memoBook, out = [];
     tradeSimming++;
     try{
       S = Object.assign({}, keepS, {players:deep(keepS.players), picks:deep(keepS.picks), teams:deep(keepS.teams), log:[], notices:[]});
       capCache = {}; memoBook = {};
-      moveAssets(tr.a.teamId, tr.b.teamId, tr.a);
-      moveAssets(tr.b.teamId, tr.a.teamId, tr.b);
-      const who = [tr.a.teamId, tr.b.teamId];
-      if(ch){
-        const target = tr[ch.side].teamId;
-        moveAssets(ch.byTeamId, target, Object.assign({}, ch.gives, {retain:ch.giveRetain||{}}));
-        moveAssets(target, ch.byTeamId, Object.assign({}, ch.wants, {retain:ch.retain||{}}));
-        if(who.indexOf(ch.byTeamId) < 0) who.push(ch.byTeamId);
+      let who;
+      if(multi){
+        (tr.legs||[]).forEach(l=> moveAssets(l.from, l.to, l));
+        who = legTeams(tr);
+      } else {
+        moveAssets(tr.a.teamId, tr.b.teamId, tr.a);
+        moveAssets(tr.b.teamId, tr.a.teamId, tr.b);
+        who = [tr.a.teamId, tr.b.teamId];
+        if(ch){
+          counterAllLegs(tr, ch).forEach(l=> moveAssets(l.from, l.to, l));
+          ctTeams(tr, ch).forEach(t=>{ if(who.indexOf(t) < 0) who.push(t); });
+        }
       }
       const yrs = (projYears()||[]).map(Number).filter(y=> y >= +S.league.season);
       who.forEach(id=>{
@@ -25240,12 +25339,11 @@ function processTrade(tr){
   notify('Trade processed', teamName(tr.a.teamId)+' and '+teamName(tr.b.teamId)+' are done.','good');
   const ch = (tr.counters||[]).find(c=> c.status==='accepted');
   if(ch){
-    const target = tr[ch.side].teamId;
-    moveAssets(ch.byTeamId, target, Object.assign({}, ch.gives, {retain:ch.giveRetain||{}}));
-    moveAssets(target, ch.byTeamId, Object.assign({}, ch.wants, {retain:ch.retain||{}}));
+    const chLegs = counterAllLegs(tr, ch), chTeams = ctTeams(tr, ch);
+    chLegs.forEach(l=> moveAssets(l.from, l.to, l));
     ch.status='processed';
-    logIt('Follow-on counter processed — '+teamName(ch.byTeamId)+' ⇄ '+teamName(target),
-      {type:'trade', teams:[ch.byTeamId, target], players:[].concat(ch.wants.players||[], ch.gives.players||[])});
+    logIt('Follow-on counter processed — '+chTeams.map(teamName).join(' ⇄ '),
+      {type:'trade', teams:chTeams, players:[].concat.apply([], chLegs.map(l=> l.players||[]))});
     notify('Counter processed', teamName(ch.byTeamId)+' picked up assets out of that trade.','good');
   }
 }
@@ -25464,7 +25562,7 @@ function ttColumn(tid, side, deal, editable, opt){
       (editable ? '<span class="tttog" aria-hidden="true">'+(on ? (ed ? '\u2713' : '\u2605') : '+')+'</span>' : (on ? '<span class="tttog" aria-hidden="true">\u21c4</span>' : ''))+
       '<div class="ttn"><a href="#" data-a="ttCard" data-id="'+esc(p.id)+'">'+esc(p.name)+'</a>'+
         '<div class="tts">'+(g.mixed ? esc(posKey(p.pos)||'')+' \u00b7 ' : '')+'<span class="money">'+money(tradeHit(p, y))+'</span>'+
-          (p.nfl ? ' \u00b7 '+esc(p.nfl) : '')+(g.taxi ? ' \u00b7 <b class="tttaxi">taxi</b>' : '')+'</div></div>'+
+          (p.nfl ? ' \u00b7 '+esc(p.nfl) : '')+(g.taxi ? ' \u00b7 <b class="tttaxi">taxi</b>' : '')+'</div>'+ttDestHTML(opt, on, p.id)+'</div>'+
       (pts ? '<div class="ttp num'+(v == null ? ' dim' : '')+'">'+(v == null ? '\u2014' : v.toFixed(1))+'</div>' : '')+
     '</div>';
   };
@@ -25473,7 +25571,7 @@ function ttColumn(tid, side, deal, editable, opt){
   return '<div class="ttcol" data-ttcol="'+esc(side)+'">'+
     '<div class="tth"><div class="tthn">'+esc(teamName(tid))+'</div>'+
       '<div class="tiny">'+teamStandingHTML(tid)+'</div>'+
-      '<div class="tiny dim">'+all.length+' players \u00b7 <span class="money">'+money(total)+'</span> this year</div></div>'+
+      '<div class="tiny dim">'+all.length+' players \u00b7 <span class="money">'+money(total)+'</span> this year</div>'+(opt.head||'')+'</div>'+
     (pts ? '<div class="ttph"><span>'+y+' price</span><span>Wk '+w+'</span></div>' : '<div class="ttph"><span>'+y+' price</span><span></span></div>')+
     groups.map(g=> '<div class="ttg'+(g.taxi?' taxi':'')+'">'+esc(g.label)+' <span class="dim">'+g.list.length+'</span></div>'+
       g.list.map(p=> row(p, g)).join('')).join('')+
@@ -25483,13 +25581,141 @@ function ttColumn(tid, side, deal, editable, opt){
         const tag = ed ? ' data-a="'+act+'" data-side="'+side+'" data-kind="picks" data-id="'+esc(k.id)+'"' : '';
         return '<div class="ttrow'+(on?' on':'')+(ed?' tap':'')+'"'+tag+'>'+
           (editable ? '<span class="tttog" aria-hidden="true">'+(on ? (ed ? '\u2713' : '\u2605') : '+')+'</span>' : (on ? '<span class="tttog" aria-hidden="true">\u21c4</span>' : ''))+
-          '<div class="ttn"><span class="ttpk">'+esc(pickLabel(k))+'</span></div></div>'; }).join('') : '')+
+          '<div class="ttn"><span class="ttpk">'+esc(pickLabel(k))+'</span>'+ttDestHTML(opt, on, k.id)+'</div></div>'; }).join('') : '')+
   '</div>';
 }
 /* The counter's table: what you want from the countered side, everything you
    could ask for; what you send, your own roster. Tap a row in or out; the
    original trade's own pieces are starred and stay in. */
+/* Where a man in the deal is headed, under his name, when a table has more than two teams. */
+function ttDestHTML(opt, on, id){
+  if(!on || !opt || !opt.dest) return '';
+  const t = opt.dest(id);
+  return t ? '<div class="tts ttdest">\u2192 '+esc(teamName(t))+'</div>' : '';
+}
+/* Who a team's players go to when tapped in the table: what was chosen above
+   its column, or else the team countered and anyone brought in send to you,
+   and you send to the team you are countering. */
+function ctTTDest(tr, ct, t){
+  const me = actingTeam(), target = tr[ct.side].teamId;
+  const order = uniq([target, me].concat(ct.extra||[]));
+  const pick = (ct.ttTo||{})[t];
+  if(pick && pick !== t && order.indexOf(pick) >= 0) return pick;
+  return t === me ? target : me;
+}
+/* Everything a team is sending in the counter, and to whom. */
+function ctTTSent(tr, ct, t){
+  const me = actingTeam(), target = tr[ct.side].teamId, out = {players:[], picks:[], dest:{}};
+  const put = (o, to)=>{ ['players','picks'].forEach(k=> (o[k]||[]).forEach(id=>{ out[k].push(id); out.dest[id] = to; })); };
+  if(t === target) put(ct.wants, me);
+  if(t === me) put(ct.gives, target);
+  (ct.legs||[]).forEach(l=>{ if(l.from === t && l.to && l.to !== t) put(l, l.to); });
+  return out;
+}
+/* Bringing a team in, from the table. */
+function ctTTAddHTML(tr, ct, me){
+  const target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId, extra = ct.extra || [];
+  const can = S.teams.filter(t=> t.id !== me && t.id !== target && t.id !== other && extra.indexOf(t.id) < 0);
+  if(!can.length) return '';
+  return '<div class="row" style="margin-bottom:8px"><select data-a="ctAddTeam" data-tt="1" style="flex:1;min-width:0" aria-label="Bring in another team">'+
+    '<option value="">+ Bring in another team\u2026</option>'+can.map(t=> '<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</select></div>';
+}
+function ctMultiTableHTML(ct, tr, me){
+  const w = +S.live.week || 1, pts = ttPtsOn();
+  const target = tr[ct.side].teamId, order = uniq([target, me].concat(ct.extra||[]));
+  const av = counterAvail(tr, ct.side), lock = counterLocks(tr, ct.side);
+  ui.tmp.ttCtx = 'counter'; ui.tmp.ttTradeId = null;
+  const cols = order.map(t=>{
+    const to = ctTTDest(tr, ct, t), sent = ctTTSent(tr, ct, t);
+    const opt = {act:'ctTT', dest:(id)=> sent.dest[id] || null,
+      head:'<label class="ttto"><span class="tiny dim">Tap to send to</span>'+
+        '<select data-a="ctTTTo" data-team="'+t+'" aria-label="'+esc(teamName(t))+' sends to">'+
+        order.filter(x=> x !== t).map(x=> '<option value="'+x+'"'+(x===to?' selected':'')+'>'+esc(teamName(x))+(x===me?' (you)':'')+'</option>').join('')+
+        '</select></label>'};
+    if(t === target){
+      opt.players = av.players.map(id=> byId(S.players, id)).filter(Boolean);
+      opt.picks = av.picks.map(id=> byId(S.picks, id)).filter(Boolean);
+      opt.lock = lock;
+    }
+    return ttColumn(t, t, {players:sent.players, picks:sent.picks}, true, opt);
+  }).join('');
+  /* Put the table back where it was scrolled to once it is on the page again. */
+  Promise.resolve().then(()=>{
+    const wrap = $('#modalBox .ttwrap.ttmulti'); if(!wrap) return;
+    if(ct.ttLeft) wrap.scrollLeft = ct.ttLeft;
+    ctTTSeen(wrap);
+  });
+  return '<div class="ttbar"><span class="tiny dim">Tap a row to put him in your counter or take him out \u2014 he goes to the team picked at the top of his column. Tap a name for his card.</span>'+
+      '<button class="btn sm '+(pts?'pri':'ghost')+'" data-a="ttPts" aria-pressed="'+(pts?'true':'false')+'">Week '+w+' points: '+(pts?'on':'off')+'</button></div>'+
+    ctTTAddHTML(tr, ct, me)+
+    '<div class="ttnav"><div class="ttnavteams" role="group" aria-label="Teams in your counter">'+
+      order.map(t=> '<button class="btn sm ghost" data-a="ctTTGo" data-team="'+t+'">'+esc(teamName(t))+(t===me?' (you)':'')+'</button>').join('')+'</div>'+
+      '<div class="ttnavarrows"><button class="btn sm ghost" data-a="ctTTGo" data-dir="-1" aria-label="Back a team">\u2039</button>'+
+      '<button class="btn sm ghost" data-a="ctTTGo" data-dir="1" aria-label="On a team">\u203A</button></div></div>'+
+    '<div class="tiny dim" style="margin:0 0 6px">'+order.length+' teams \u2014 '+(coarsePointer() ? 'swipe' : 'scroll')+' across the table, or tap a team above, to move between them.</div>'+
+    '<div class="ttwrap ttmulti" onscroll="ctTTSeen(this)">'+cols+'</div>';
+}
+/* Which teams are on screen, lit up above the table; and where it was left. */
+function ctTTSeen(wrap){
+  if(!wrap) return;
+  if(ui.tmp.ct) ui.tmp.ct.ttLeft = wrap.scrollLeft;
+  const l = wrap.scrollLeft, r = l + wrap.clientWidth;
+  wrap.querySelectorAll('.ttcol').forEach(c=>{
+    const mid = c.offsetLeft + c.offsetWidth / 2, seen = mid >= l && mid <= r;
+    const b = document.querySelector('#modalBox .ttnav [data-a="ctTTGo"][data-team="'+c.dataset.ttcol+'"]');
+    if(b){ b.classList.toggle('pri', seen); b.classList.toggle('ghost', !seen); b.setAttribute('aria-pressed', seen ? 'true' : 'false'); }
+  });
+}
+ACT.ctTTGo = (d)=>{
+  const wrap = $('#modalBox .ttwrap.ttmulti'); if(!wrap) return;
+  const cols = Array.from(wrap.querySelectorAll('.ttcol')); if(!cols.length) return;
+  let i;
+  if(d.dir){
+    const step = cols.length > 1 ? cols[1].offsetLeft - cols[0].offsetLeft : wrap.clientWidth;
+    i = Math.max(0, Math.min(cols.length - 1, Math.round(wrap.scrollLeft / Math.max(1, step)) + (+d.dir)));
+  } else i = cols.findIndex(c=> c.dataset.ttcol === d.team);
+  if(i < 0) return;
+  const left = Math.min(cols[i].offsetLeft, wrap.scrollWidth - wrap.clientWidth);
+  try{ wrap.scrollTo({left, behavior:'smooth'}); }catch(e){ wrap.scrollLeft = left; }
+  if(ui.tmp.ct) ui.tmp.ct.ttLeft = left;
+};
+ACT.ctTTTo = (d, el)=>{
+  const ct = ui.tmp.ct; if(!ct || !el) return;
+  ct.ttTo = ct.ttTo || {}; ct.ttTo[d.team] = el.value;
+};
+/* A tap in the table: out of the counter if he is in it, otherwise in, going
+   to the team picked at the top of his column. */
+ACT.ctTT = (d)=>{
+  const ct = ui.tmp.ct, tr = ct && byId(S.trades, ct.tradeId); if(!tr) return;
+  const t = d.side, kind = d.kind, id = d.id, me = actingTeam(), target = tr[ct.side].teamId;
+  if(kind !== 'players' && kind !== 'picks') return;
+  const homes = [];
+  if(t === target) homes.push({o:ct.wants, keep:'retain'});
+  if(t === me) homes.push({o:ct.gives, keep:'giveRetain'});
+  (ct.legs||[]).forEach(l=>{ if(l.from === t) homes.push({o:l, leg:true}); });
+  const hit = homes.find(x=> (x.o[kind]||[]).indexOf(id) >= 0);
+  if(hit){
+    if(hit.o === ct.wants && counterLocks(tr, ct.side)[id]) return toast('That is part of the original trade, so it stays in','bad');
+    hit.o[kind].splice(hit.o[kind].indexOf(id), 1);
+    if(kind === 'players'){
+      if(hit.keep && ct[hit.keep]) delete ct[hit.keep][id];
+      if(hit.leg && hit.o.retain) delete hit.o.retain[id];
+    }
+    return ctRedraw();
+  }
+  const to = ctTTDest(tr, ct, t);
+  if(t === me && to === target) (ct.gives[kind] = ct.gives[kind] || []).push(id);
+  else if(t === target && to === me) (ct.wants[kind] = ct.wants[kind] || []).push(id);
+  else {
+    ct.legs = ct.legs || [];
+    let l = ct.legs.find(x=> x.from === t && x.to === to);
+    if(!l){ l = {from:t, to, players:[], picks:[], cash:0, retain:{}}; ct.legs.push(l); }
+    (l[kind] = l[kind] || []).push(id);
+  }
+  ctRedraw();
+};
 function counterTableHTML(ct, tr, me){
+  if((ct.extra||[]).length) return ctMultiTableHTML(ct, tr, me);
   const w = +S.live.week || 1, pts = ttPtsOn();
   const av = counterAvail(tr, ct.side), lock = counterLocks(tr, ct.side);
   const wantsP = av.players.map(id=> byId(S.players, id)).filter(Boolean);
@@ -25497,6 +25723,7 @@ function counterTableHTML(ct, tr, me){
   ui.tmp.ttCtx = 'counter'; ui.tmp.ttTradeId = null;
   return '<div class="ttbar"><span class="tiny dim">Tap a row to put him in your counter or take him out. Tap a name for his card.</span>'+
       '<button class="btn sm '+(pts?'pri':'ghost')+'" data-a="ttPts" aria-pressed="'+(pts?'true':'false')+'">Week '+w+' points: '+(pts?'on':'off')+'</button></div>'+
+    ctTTAddHTML(tr, ct, me)+
     '<div class="ttwrap">'+
       ttColumn(tr[ct.side].teamId, 'wants', ct.wants, true, {players:wantsP, picks:wantsK, act:'ctTog', lock})+
       ttColumn(me, 'gives', ct.gives, true, {act:'ctTog'})+
@@ -26126,8 +26353,10 @@ function trEditLegs(tr, cid){
     const ct = (tr.counters||[]).find(c=> c.id === cid); if(!ct) return [];
     const target = tr[ct.side].teamId;
     return [{key:'giveRetain', obj:ct, payer:ct.byTeamId, players:(ct.gives||{}).players||[]},
-            {key:'retain',     obj:ct, payer:target,      players:(ct.wants||{}).players||[]}];
+            {key:'retain',     obj:ct, payer:target,      players:(ct.wants||{}).players||[]}]
+      .concat((ct.legs||[]).map(l=> ({key:'retain', obj:l, payer:l.from, players:l.players||[]})));
   }
+  if(tr.type === 'multi') return (tr.legs||[]).map(l=> ({key:'retain', obj:l, payer:l.from, players:l.players||[]}));
   return [{key:'retain', obj:tr.a, payer:tr.a.teamId, players:tr.a.players||[]},
           {key:'retain', obj:tr.b, payer:tr.b.teamId, players:tr.b.players||[]}];
 }
@@ -26209,10 +26438,10 @@ ACT.trEditGo = ()=>{
   closeModal();
   if(!said.length) return toast('Nothing changed','warn');
   const txt = 'The commissioner changed the salary kept'+(done ? ' after the trade went through' : '')+': '+said.join('; ');
-  if(done) logIt(txt+' — '+teamName(tr.a.teamId)+' \u21C4 '+teamName(tr.b.teamId), Object.assign(txMeta(tr), {type:'trade'}));
+  if(done) logIt(txt+' — '+tradeTeams(tr).map(teamName).join(' \u21C4 '), Object.assign(txMeta(tr), {type:'trade'}));
   tr.log = tr.log||[]; tr.log.unshift({at:Date.now(), text:txt});
   delete tr.capHold;
-  notify('Trade changed by the commissioner', txt, 'warn', uniq([tr.a.teamId, tr.b.teamId].concat(e.cid ? [((tr.counters||[]).find(c=> c.id===e.cid)||{}).byTeamId] : [])));
+  notify('Trade changed by the commissioner', txt, 'warn', uniq(tradeTeams(tr).concat(ct0 ? ctTeams(tr, ct0) : [])));
   ui.tmp.trEdit = null; clearCapCache(); save(); render();
   /* Done trades are not held up, but anyone it leaves below the line is told. */
   const under = done ? uniq(legs.map(lg=> lg.payer)).map(id=>{
@@ -26328,7 +26557,8 @@ ACT.counter = (d)=>{
     retain: start ? retainToYears({retain:o.retain||{}}) : {},
     retainFloor: start ? retainToYears({retain:o.retain||{}}) : {},
     giveRetain: {},
-    gives:{players:[],picks:[],cash:0}};
+    gives:{players:[],picks:[],cash:0},
+    extra:[], legs:[]};
   modal('Counter '+teamName(tr[side].teamId), counterForm(),
     '<button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn pri" data-a="sendCounter">Send the counter</button>');
 };
@@ -26478,6 +26708,7 @@ function counterForm(){
         ${ctMoneyLine(me, counterLegs(ct, tr))}
       </div></div>
   </div>
+  ${ctExtraHTML(tr, ct, me)}
   <div id="ctCapBox">${capBoard(counterLegs(ct, tr))}</div>
   ${(()=>{
     const gone = c.mustIncludeOriginal ? counterMissing(byId(S.trades, ct.tradeId), ct) : [];
@@ -26501,7 +26732,201 @@ function counterLegs(ct, tr){
   const them = tr[ct.side].teamId, me = actingTeam();
   return {legs:[
     {from:them, to:me, players:ct.wants.players||[], picks:ct.wants.picks||[], cash:+ct.wants.cash||0, retain:retainToYears({retain:ct.retain||{}})},
-    {from:me, to:them, players:ct.gives.players||[], picks:ct.gives.picks||[], cash:+ct.gives.cash||0, retain:retainToYears({retain:ct.giveRetain||{}})}]};
+    {from:me, to:them, players:ct.gives.players||[], picks:ct.gives.picks||[], cash:+ct.gives.cash||0, retain:retainToYears({retain:ct.giveRetain||{}})}]
+    .concat((ct.legs||[]).filter(l=> l.from && l.to && l.from !== l.to).map(l=>
+      ({from:l.from, to:l.to, players:l.players||[], picks:l.picks||[], cash:+l.cash||0, retain:retainToYears({retain:l.retain||{}})})))};
+}
+/* ---- Bringing other teams into a counter ----------------------------------------
+   Any team but the two in the original trade. Each comes with hand-overs: one
+   team giving something to another, between any of the teams in the counter. */
+function ctExtraHTML(tr, ct, me){
+  const target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
+  const extra = ct.extra || [], asTable = tbViewIsTable();
+  if(asTable && !extra.length) return '';
+  const can = S.teams.filter(t=> t.id !== me && t.id !== target && t.id !== other && extra.indexOf(t.id) < 0);
+  return '<div class="hr"></div><div class="flabel">Other teams in your counter</div>'+
+    (extra.length ? '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px" data-ctextra="1">'+extra.map(t=>
+      '<span class="chip">'+esc(teamName(t))+'<button data-a="ctDropTeam" data-id="'+t+'" aria-label="Take '+esc(teamName(t))+' out">\u00d7</button></span>').join('')+'</div>' : '')+
+    (can.length && !asTable ? '<div class="row" style="margin-bottom:8px"><select data-a="ctAddTeam" style="flex:1;min-width:160px" aria-label="Bring in another team">'+
+      '<option value="">Bring in another team\u2026</option>'+can.map(t=> '<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</select></div>' : '')+
+    (extra.length
+      ? '<div class="stack">'+(ct.legs||[]).map((l,i)=> ctLegHTML(tr, ct, l, i)).join('')+'</div>'+
+        '<button class="btn sm" data-a="ctAddLeg" style="margin-top:8px">Add a hand-over</button>'+
+        '<div class="hint" style="margin-top:8px">Each row is one team giving something to another. Every team in your counter has to say yes before it can replace the trade.</div>'
+      : '<div class="tiny dim">Need another team to make it work? Bring one in, and say what they give and get.</div>');
+}
+/* What a team can put into a hand-over: anything it holds that is not already
+   somewhere in the counter. The team being countered offers what it could be
+   asked for in the counter itself. */
+function ctLegPool(tr, ct, from){
+  const target = tr[ct.side].teamId, used = {};
+  [ct.wants, ct.gives].concat(ct.legs||[]).forEach(o=> [].concat((o||{}).players||[], (o||{}).picks||[]).forEach(id=> used[id] = 1));
+  let players, picks;
+  if(from === target){
+    const av = counterAvail(tr, ct.side);
+    players = av.players.map(id=> byId(S.players, id)).filter(Boolean);
+    picks = av.picks.map(id=> byId(S.picks, id)).filter(Boolean);
+  } else { players = ownedPlayers(from); picks = ownedPicks(from); }
+  return {players: players.filter(p=> !used[p.id]), picks: picks.filter(k=> !used[k.id])};
+}
+function ctLegHTML(tr, ct, l, i){
+  const me = actingTeam(), target = tr[ct.side].teamId;
+  const pool = uniq([me, target].concat(ct.extra||[]));
+  const opt = (sel)=> pool.map(t=> '<option value="'+t+'"'+(t===sel?' selected':'')+'>'+esc(teamName(t))+'</option>').join('');
+  const av = ctLegPool(tr, ct, l.from);
+  return '<div class="assetbox" data-ctleg="'+i+'">'+
+    '<div class="row" style="margin-bottom:6px;align-items:center"><span class="tiny dim" style="flex:1">Hand-over '+(i+1)+'</span>'+
+      '<button class="btn sm ghost danger" data-a="ctRmLeg" data-i="'+i+'" aria-label="Take hand-over '+(i+1)+' out">×</button></div>'+
+    '<div class="ctlegteams">'+
+      '<select data-a="ctLegField" data-i="'+i+'" data-f="from" aria-label="Team giving">'+opt(l.from)+'</select>'+
+      '<span class="tiny dim">gives to</span>'+
+      '<select data-a="ctLegField" data-i="'+i+'" data-f="to" aria-label="Team getting">'+opt(l.to)+'</select></div>'+
+    '<div style="margin-bottom:8px">'+assetChips({players:l.players, picks:l.picks, cash:l.cash}, {rm:'ctLegRm', side:String(i), price:true})+'</div>'+
+    ctLegKeepHTML(l, i)+
+    (tbViewIsTable() ? '' : adderHTML({f:'ct', act:'ctLegAdd', side:String(i), key:'ctl_'+i, pid:'ctlp_'+i, kid:'ctlk_'+i,
+      players:av.players, picks:av.picks,
+      tail:p=> ' · '+money(tradeHit(p, S.league.season))+(offCap(p)?' (off the cap now)':'')}))+
+    '<div class="row" style="margin-top:6px"><input type="number" id="ctlc_'+i+'" min="0" step="'+S.settings.cap.increment+'" placeholder="Cap dollars…" style="flex:1;min-width:130px">'+
+      '<button class="btn sm" data-a="ctLegAdd" data-side="'+i+'" data-kind="cash">'+(l.cash ? 'Replace' : 'Add')+'</button></div>'+
+  '</div>';
+}
+/* Salary the giving team keeps paying on a man in a hand-over, year by year. */
+function ctLegKeepHTML(l, i){
+  const ids = (l.players||[]).filter(pid=>{ const p = byId(S.players, pid); return p && p.contract; });
+  if(!ids.length) return '';
+  return '<div style="margin-top:9px"><div class="flabel">Salary '+esc(teamName(l.from))+' keeps paying</div>'+
+    posSortIds(ids).map(pid=>{
+      const pl = byId(S.players, pid), keep = ((l.retain||{})[pid]||{}).byYear || {};
+      const tot = sum(Object.keys(keep).map(k=> +keep[k]||0));
+      return '<div style="margin-bottom:8px"><div class="tiny" style="margin-bottom:3px">'+esc(pl.name)+'</div>'+
+        '<div class="scrollx"><table><tbody><tr>'+contractYears(pl).map(x=>
+          '<td style="padding:1px 3px"><div class="tiny dim" style="text-align:center">'+x.year+'</div>'+
+          '<input type="number" min="0" max="'+x.salary+'" step="'+S.settings.cap.increment+'" value="'+(+keep[x.year]||0)+'" style="width:86px;text-align:right"'+
+          ' data-oninput="ctLegKeep" data-i="'+i+'" data-pid="'+pid+'" data-y="'+x.year+'">'+
+          '<div class="tiny dim" style="text-align:center">of '+money(x.salary)+'</div></td>').join('')+'</tr></tbody></table></div>'+
+        '<div class="tiny good" id="ctlt_'+i+'_'+pid+'">'+(tot ? 'keeping '+money(tot)+' across the deal' : '')+'</div></div>';
+    }).join('')+'</div>';
+}
+function ctRedraw(){
+  const box = $('#modalBox'), top = box ? box.scrollTop : 0;
+  const wrap = $('#modalBox .ttwrap.ttmulti'); if(wrap && ui.tmp.ct && ui.tmp.ct.ttLeft !== 1e6) ui.tmp.ct.ttLeft = wrap.scrollLeft;
+  const mb = $('#modalBox .mb'); if(mb) mb.innerHTML = counterForm();
+  if(box) box.scrollTop = top;
+}
+ACT.ctAddTeam = (d, el)=>{
+  const ct = ui.tmp.ct; if(!ct || !el || !el.value) return;
+  const tr = byId(S.trades, ct.tradeId); if(!tr) return;
+  const id = el.value, me = actingTeam(), target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
+  if(id === me || id === target || id === other) return;
+  ct.extra = ct.extra || []; ct.legs = ct.legs || [];
+  if(ct.extra.indexOf(id) < 0){
+    ct.extra.push(id);
+    ct.ttLeft = 1e6;   /* in the table, move along to the team just brought in */
+    /* starting with them giving something to you; who gives to whom can be changed */
+    ct.legs.push({from:id, to:me, players:[], picks:[], cash:0, retain:{}});
+  }
+  ctRedraw();
+};
+ACT.ctDropTeam = (d)=>{
+  const ct = ui.tmp.ct; if(!ct) return;
+  ct.extra = (ct.extra||[]).filter(t=> t !== d.id);
+  ct.legs = (ct.legs||[]).filter(l=> l.from !== d.id && l.to !== d.id);
+  ctRedraw();
+};
+ACT.ctAddLeg = ()=>{
+  const ct = ui.tmp.ct; if(!ct || !(ct.extra||[]).length) return;
+  ct.legs = ct.legs || [];
+  ct.legs.push({from:actingTeam(), to:ct.extra[0], players:[], picks:[], cash:0, retain:{}});
+  ctRedraw();
+};
+ACT.ctRmLeg = (d)=>{ const ct = ui.tmp.ct; if(!ct) return; (ct.legs||[]).splice(+d.i, 1); ctRedraw(); };
+ACT.ctLegField = (d, el)=>{
+  const ct = ui.tmp.ct, l = ct && (ct.legs||[])[+d.i]; if(!l || !el) return;
+  const was = l[d.f];
+  l[d.f] = el.value;
+  if(d.f === 'from' && was !== el.value){ l.players = []; l.picks = []; l.cash = 0; l.retain = {}; }
+  ctRedraw();
+};
+ACT.ctLegAdd = (d)=>{
+  const i = +d.side, ct = ui.tmp.ct, l = ct && (ct.legs||[])[i]; if(!l) return;
+  if(d.kind === 'cash') return setCashFrom('#ctlc_'+i, v=>{ l.cash = v; }, ctFormHTML);
+  const got = addPicked(d, d.kind === 'players' ? '#ctlp_'+i : '#ctlk_'+i);
+  if(!got.length) return toast(d.kind === 'list' ? 'Tick the ones to add first' : 'Pick one or more first');
+  got.forEach(x=>{ l[x.kind] = l[x.kind] || []; if(l[x.kind].indexOf(x.id) < 0) l[x.kind].push(x.id); });
+  ctRedraw();
+};
+/* setCashFrom redraws with whatever it is handed; this keeps the place in the form. */
+function ctFormHTML(){ const box = $('#modalBox'), top = box ? box.scrollTop : 0; setTimeout(()=>{ if(box) box.scrollTop = top; }, 0); return counterForm(); }
+ACT.ctLegRm = (d)=>{
+  const ct = ui.tmp.ct, l = ct && (ct.legs||[])[+d.side]; if(!l) return;
+  if(d.kind === 'cash') l.cash = 0;
+  else {
+    const a = l[d.kind] || [], i = a.indexOf(d.id);
+    if(i >= 0) a.splice(i, 1);
+    if(d.kind === 'players' && l.retain) delete l.retain[d.id];
+  }
+  ctRedraw();
+};
+ACT.ctLegKeep = (d, el)=>{
+  const ct = ui.tmp.ct, l = ct && (ct.legs||[])[+d.i]; if(!l) return;
+  l.retain = l.retain || {};
+  const r = l.retain[d.pid] = l.retain[d.pid] || {byYear:{}};
+  r.byYear = r.byYear || {};
+  const p = byId(S.players, d.pid), yr = (contractYears(p).find(x=> x.year === +d.y) || {}).salary || 0;
+  const v = Math.min(yr, Math.max(0, +el.value||0));
+  if(v) r.byYear[d.y] = fixInc(v); else delete r.byYear[d.y];
+  const tot = sum(Object.keys(r.byYear).map(k=> +r.byYear[k]||0));
+  const line = $('#ctlt_'+d.i+'_'+d.pid); if(line) line.innerHTML = tot ? 'keeping '+money(tot)+' across the deal' : '';
+  const box = $('#ctCapBox'), tr = byId(S.trades, ct.tradeId);
+  if(box && tr) box.innerHTML = capBoard(counterLegs(ct, tr));
+};
+/* The hand-overs that actually move something. */
+function ctLegsOut(ct){
+  return (ct.legs||[]).filter(l=> l.from && l.to && l.from !== l.to &&
+    ((l.players||[]).length || (l.picks||[]).length || +l.cash));
+}
+/* What stops a counter with other teams in it from being sent, if anything. */
+function ctExtraProblem(tr, ct, legs){
+  const extra = ct.extra || [];
+  if(!extra.length) return null;
+  const me = actingTeam(), target = tr[ct.side].teamId, other = tr[ct.side==='a'?'b':'a'].teamId;
+  if(extra.indexOf(other) >= 0) return teamName(other)+' is the other side of the original trade, so it cannot be in the counter';
+  const inIt = uniq([me, target].concat(extra));
+  if(legs.some(l=> inIt.indexOf(l.from) < 0 || inIt.indexOf(l.to) < 0)) return 'Every hand-over has to be between the teams in your counter';
+  const idle = extra.filter(t=> !legs.some(l=> l.from === t || l.to === t));
+  if(idle.length) return teamName(idle[0])+' is in your counter but is not giving or getting anything \u2014 add a hand-over for them, or take them out';
+  const seen = {};
+  for(const o of [ct.wants, ct.gives].concat(legs)){
+    for(const id of [].concat((o||{}).players||[], (o||{}).picks||[])){
+      if(seen[id]) return nameOfAsset(id)+' is in your counter twice';
+      seen[id] = 1;
+    }
+  }
+  for(const l of legs){
+    const av = l.from === target ? counterAvail(tr, ct.side) : null;
+    for(const pid of (l.players||[])){
+      const p = byId(S.players, pid);
+      const ok = av ? av.players.indexOf(pid) >= 0 : !!(p && p.contract && p.contract.teamId === l.from);
+      if(!ok) return nameOfAsset(pid)+' is not '+teamName(l.from)+'\u2019s to give';
+    }
+    for(const kid of (l.picks||[])){
+      const k = byId(S.picks, kid);
+      const ok = av ? av.picks.indexOf(kid) >= 0 : !!(k && k.ownerTeamId === l.from);
+      if(!ok) return nameOfAsset(kid)+' is not '+teamName(l.from)+'\u2019s to give';
+    }
+  }
+  return null;
+}
+/* On the trade card: the other hand-overs, and who has said yes. */
+function ctCardExtraHTML(tr, ct){
+  if(!ctIsMulti(ct)) return '';
+  const waiting = ct.status === 'pending' ? counterWaiting(tr, ct) : [];
+  const said = (ct.accepted||[]).filter(t=> t !== ct.byTeamId);
+  return (ct.legs||[]).map(l=> '<div class="tiny dim" style="margin:6px 0 3px"><b>'+esc(teamName(l.from))+'</b> sends <b>'+esc(teamName(l.to))+'</b></div>'+
+      assetChips({players:l.players, picks:l.picks, cash:l.cash})+retainNote({retain:l.retain||{}, teamId:l.from})).join('')+
+    '<div class="tiny" style="margin-top:6px" data-ctwho="1">'+ctTeams(tr, ct).length+' teams'+
+      (said.length ? ' \u00b7 <span class="good">'+said.map(t=> esc(teamName(t))).join(', ')+' said yes</span>' : '')+
+      (waiting.length ? ' \u00b7 waiting on '+waiting.map(t=> esc(teamName(t))).join(', ') : '')+'</div>';
 }
 /* Under each side: the cap dollars and salary moving, and the room left. */
 function ctMoneyLine(teamId, tr){
@@ -26574,17 +26999,35 @@ ACT.sendCounter = ()=>{
     const bad = [].concat(ct.wants.players, ct.wants.picks).some(id=> incoming.players.indexOf(id)>=0 || incoming.picks.indexOf(id)>=0);
     if(bad) return toast('That asset only arrives if the original trade goes through — switch counters to follow-on mode in Settings','bad');
   }
-  if(!(ct.gives.players||[]).length && !(ct.gives.picks||[]).length && !(+ct.gives.cash))
-    return toast('Add what you are sending for it','bad');
+  const extraLegs = ctLegsOut(ct), ctTarget = tr[ct.side].teamId, multiCt = (ct.extra||[]).length > 0;
+  if(!(ct.gives.players||[]).length && !(ct.gives.picks||[]).length && !(+ct.gives.cash) &&
+     !(multiCt && extraLegs.some(l=> l.to === ctTarget)))
+    return toast(multiCt ? 'Add what '+teamName(ctTarget)+' gets for it' : 'Add what you are sending for it','bad');
+  const extraBad = ctExtraProblem(tr, ct, extraLegs);
+  if(extraBad) return toast(extraBad, 'bad', 7000);
   const under = ctUnderFloor();
   if(under.length) return toast('You can ask them to keep paying more than the original trade had, not less — '+under.slice(0,3).join(', ')+(under.length>3?' and more':''), 'bad', 7000);
   const keptRetain = {}, giveRetain = {};
   const want = retainToYears({retain:ct.retain||{}}), give = retainToYears({retain:ct.giveRetain||{}});
   Object.keys(want).forEach(pid=>{ if((ct.wants.players||[]).indexOf(pid)>=0) keptRetain[pid] = want[pid]; });
   Object.keys(give).forEach(pid=>{ if((ct.gives.players||[]).indexOf(pid)>=0) giveRetain[pid] = give[pid]; });
-  tr.counters.unshift({id:uid('c'), byTeamId:actingTeam(), side:ct.side, wants:deep(ct.wants), gives:deep(ct.gives),
-    retain:keptRetain, giveRetain, at:Date.now(), status:'pending'});
-  tr.log.unshift({at:Date.now(), text:teamName(actingTeam())+' countered '+teamName(tr[ct.side].teamId)});
+  const entry = {id:uid('c'), byTeamId:actingTeam(), side:ct.side, wants:deep(ct.wants), gives:deep(ct.gives),
+    retain:keptRetain, giveRetain, at:Date.now(), status:'pending'};
+  if(multiCt){
+    entry.teams = uniq([actingTeam(), ctTarget].concat(ct.extra));
+    entry.legs = extraLegs.map(l=>{
+      const r = retainToYears({retain:l.retain||{}}), kept = {};
+      Object.keys(r).forEach(pid=>{ if((l.players||[]).indexOf(pid) >= 0) kept[pid] = r[pid]; });
+      return {from:l.from, to:l.to, players:(l.players||[]).slice(), picks:(l.picks||[]).slice(), cash:+l.cash||0, retain:kept};
+    });
+    entry.accepted = [actingTeam()];
+  }
+  tr.counters.unshift(entry);
+  tr.log.unshift({at:Date.now(), text:teamName(actingTeam())+' countered '+teamName(ctTarget)+
+    (multiCt ? ', bringing in '+ct.extra.map(teamName).join(' and ') : '')});
+  /* The teams brought in would not otherwise know there is anything waiting on them. */
+  if(multiCt) notify('Counter offer', teamName(actingTeam())+' brought you into a counter on '+
+    teamName(tr.a.teamId)+' \u21C4 '+teamName(tr.b.teamId)+'. Every team in it has to say yes.', 'info', ct.extra.slice());
   closeModal(); save(); render(); toast('Counter filed','good');
 };
 /* Only the team a counter is sent to can answer it — not the team that sent it,
@@ -26594,13 +27037,45 @@ function counterAnswerNo(tr, ct){
   if(!tr || !ct) return 'That counter has gone';
   if(ct.status !== 'pending') return 'That counter has already been answered';
   if(tr.status !== 'review') return 'That trade is no longer in review';
-  const to = (tr[ct.side]||{}).teamId;
-  if(actingTeam() !== to) return 'Only '+teamName(to)+' can answer this counter';
-  return null;
+  const me = actingTeam();
+  if(!ctIsMulti(ct)){
+    const to = (tr[ct.side]||{}).teamId;
+    if(me !== to) return 'Only '+teamName(to)+' can answer this counter';
+    return null;
+  }
+  /* With more teams in it, each of them answers for itself. */
+  const need = counterWaiting(tr, ct);
+  if(need.indexOf(me) >= 0) return null;
+  const names = need.map(teamName).join(', ');
+  if(me === ct.byTeamId) return 'You sent this counter \u2014 waiting on '+names;
+  if(ctTeams(tr, ct).indexOf(me) >= 0) return 'You have said yes \u2014 waiting on '+names;
+  return 'Only '+names+' can answer this counter';
 }
 ACT.acceptCounter = (d)=>{
   const tr = byId(S.trades,d.id), ct = tr && byId(tr.counters||[],d.cid), c = S.settings.trades.counters;
   const no = counterAnswerNo(tr, ct); if(no) return toast(no,'bad');
+  if(ctIsMulti(ct)){
+    const me = actingTeam();
+    /* Something in it has gone elsewhere since it was sent: it cannot happen as it stands. */
+    const gone = counterStarts(tr) ? counterGone(tr, ct) : null;
+    if(gone){
+      ct.status = 'lapsed'; ct.lapsedAt = Date.now(); ct.reason = gone;
+      tr.log.unshift({at:Date.now(), text:teamName(ct.byTeamId)+"'s counter fell through \u2014 "+gone, only:counterParties(tr, ct)});
+      notify('Counter fell through', teamName(ct.byTeamId)+"'s counter cannot go ahead: "+gone+'.', 'warn', counterParties(tr, ct));
+      save(); render(); return toast(gone+' \u2014 the counter cannot go ahead as it stands', 'bad', 7000);
+    }
+    ct.accepted = (ct.accepted || [ct.byTeamId]).slice();
+    if(ct.accepted.indexOf(me) < 0) ct.accepted.push(me);
+    const left = counterWaiting(tr, ct);
+    if(left.length){
+      tr.log.unshift({at:Date.now(), text:teamName(me)+' said yes to '+teamName(ct.byTeamId)+"'s counter \u2014 waiting on "+left.map(teamName).join(', ')});
+      const tell = counterParties(tr, ct).filter(t=> t !== me);
+      if(tell.length) notify('Counter: '+teamName(me)+' is in', teamName(me)+' said yes to '+teamName(ct.byTeamId)+"'s counter. Waiting on "+
+        left.map(teamName).join(', ')+'.', 'info', tell);
+      save(); render();
+      return toast('Waiting on '+left.map(teamName).join(', '), 'good');
+    }
+  }
   ct.status='accepted';
   ct.acceptedAt = Date.now();
   tr.counters.forEach(x=>{ if(x!==ct && x.status==='pending') x.status='declined'; });
@@ -26626,8 +27101,15 @@ ACT.acceptCounter = (d)=>{
       clock: carried, counters:[],
       log:[{at:Date.now(), text:'Created from a counter that replaced an earlier trade'+
         (bumped ? ' — inside the last '+snipeLabel()+', so the clock was put back to '+snipeLabel() : '')}]};
+    /* With more teams in it, it is a trade of hand-overs among all of them. */
+    if(ctIsMulti(ct)){
+      const legs = counterAllLegs(tr, ct), teams = legTeams({legs});
+      delete nt.a; delete nt.b;
+      Object.assign(nt, {type:'multi', legs, teams, by:ct.byTeamId, accepted:teams.slice()});
+    }
+    const withWho = ctIsMulti(ct) ? ' with '+ctTeams(tr, ct).filter(t=> t !== ct.byTeamId && t !== tr[ct.side].teamId).map(teamName).join(' and ') : '';
     S.trades.unshift(nt);
-    notify('Trade replaced', teamName(ct.byTeamId)+' stepped in. '+
+    notify('Trade replaced', teamName(ct.byTeamId)+' stepped in'+withWho+'. '+
       (bumped ? 'The counter landed late, so the clock is back to '+snipeLabel()+'.'
               : 'The original review window carries on.'),'warn');
   } else {
@@ -26645,7 +27127,7 @@ ACT.declineCounter = (d)=>{
   const tr = byId(S.trades,d.id), ct = tr && byId(tr.counters||[],d.cid);
   const no = counterAnswerNo(tr, ct); if(no) return toast(no,'bad');
   ct.status='declined'; ct.declinedAt = Date.now();
-  tr.log.unshift({at:Date.now(), text:teamName(tr[ct.side].teamId)+' turned down '+teamName(ct.byTeamId)+"'s counter",
+  tr.log.unshift({at:Date.now(), text:teamName(actingTeam())+' turned down '+teamName(ct.byTeamId)+"'s counter",
     only:counterParties(tr, ct)});
   save(); render();
 };
@@ -32464,6 +32946,7 @@ VIEWS.trades = function(){
         </div>`).join('')}
         </div>
         ${capBoard(tr)}
+        ${capHoldHTML(tr)}
         ${tradeGradeHTML(tr)}
         ${tr.reason?'<div class="hint bad">'+esc(tr.reason)+'</div>':''}
         ${tr.status==='proposed'?`<div class="row" style="margin-top:10px">
@@ -32478,6 +32961,7 @@ VIEWS.trades = function(){
         ${tr.status==='review' && isCommish()?'<div class="row" style="margin-top:10px">'+pauseBtn(tr)+
           '<button class="btn ghost sm" data-a="forceProcess" data-id="'+tr.id+'">Process now</button>'+
           '<button class="btn ghost sm danger" data-a="rejectTrade" data-id="'+tr.id+'">Veto</button></div>':''}
+        ${(tr.status==='review' || tr.status==='proposed' || tr.status==='approved') && isCommish() ? '<div class="row" style="margin-top:8px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'">\u270E Salary kept</button></div>' : ''}
         ${undoWindowLeft(tr)?'<div class="row" style="margin-top:10px"><button class="btn danger sm" data-a="undoTrade" data-id="'+tr.id+'">Reverse it — '+hhmm(undoWindowLeft(tr))+' left</button></div>':''}
         <div class="log" style="margin-top:10px">${(tr.log||[]).filter(x=> logSees(x, me)).slice(0,4).map(x=>'<div><span class="dim">'+dstr(x.at)+'</span> '+esc(x.text)+'</div>').join('')}</div>
       </div></div>`;
@@ -32550,10 +33034,11 @@ VIEWS.trades = function(){
               <div style="margin-top:5px">${assetChips(ct.wants)}</div>
               ${retainNote({retain:ct.retain||{}, teamId:tr[ct.side].teamId})}
               <div class="tiny dim" style="margin:5px 0 3px">and sends</div>${assetChips(ct.gives)}
-              ${retainNote({retain:ct.giveRetain||{}, teamId:ct.byTeamId})}</div>
-            <div class="right">${ct.status==='pending' ? (!counterAnswerNo(tr, ct)
+              ${retainNote({retain:ct.giveRetain||{}, teamId:ct.byTeamId})}${ctCardExtraHTML(tr, ct)}</div>
+            <div class="right">${ct.status==='pending' && tr.status!=='review' ? '<span class="pill">not answered in time</span>'
+              : ct.status==='pending' ? (!counterAnswerNo(tr, ct)
                 ? '<button class="btn sm pri" data-a="acceptCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Accept</button> <button class="btn sm ghost" data-a="declineCounter" data-id="'+tr.id+'" data-cid="'+ct.id+'">Decline</button>'
-                : '<span class="pill">Waiting on '+esc(teamName(tr[ct.side].teamId))+'</span>')
+                : '<span class="pill">Waiting on '+esc(counterWaiting(tr, ct).map(teamName).join(', ') || teamName(tr[ct.side].teamId))+'</span>')
               : '<span class="pill '+(ct.status==='declined'?'':'ok')+'">'+ct.status+'</span>'}
               ${(ct.status==='pending' || ct.status==='accepted' || ct.status==='processed') && isCommish() && (tr.status==='review'||tr.status==='proposed'||tr.status==='approved')
                 ? '<div style="margin-top:6px"><button class="btn ghost sm" data-a="trEdit" data-id="'+tr.id+'" data-cid="'+ct.id+'">\u270E Salary kept</button></div>' : ''}</div>
@@ -32645,7 +33130,8 @@ VIEWS.trades = function(){
       </div></div>
       <div class="panel"><div class="ph"><h3>Counters</h3></div><div class="pb stack">
         <label class="check"><input type="checkbox" data-set="settings.trades.counters.on" ${c.counters.on?'checked':''}>
-          <span>Allow other teams to counter a trade during its review window</span></label>
+          <span>Allow other teams to counter a trade during its review window
+            <span class="tiny dim">— a counter can bring in more teams; every team in it has to say yes</span></span></label>
         <label class="check"><input type="checkbox" data-set="settings.trades.counters.mustIncludeOriginal" ${c.counters.mustIncludeOriginal?'checked':''}>
           <span>Counters must include everything from the original trade's side
             <span class="tiny dim">— the counter starts with it on the board, locked in, and you add to it</span></span></label>
@@ -34145,6 +34631,38 @@ function extLowestTier(pos){
   return r ? {pos, label: r.label, how: r.how, price: r.price, from: r.from} : null;
 }
 
+/* No games asked for (the setting at 0): priced off this season once he has
+   played in it; otherwise off the last season he played, his rookie draft price,
+   or the lowest tier at his position, with no waiting on his club's games, since
+   none are required. With the setting at 0 the check used to come back with no
+   rank at all, so nobody had a ladder price and nobody could be extended
+   (2026-12-08l). */
+function extAnyGamesGate(p){
+  const y = S.league.season, here = gamesIn(p.id, y);
+  if(here >= 1){
+    const r = positionRank(p, y);
+    if(r) return {ok:true, basis:y, rank:r, games:here, current:true};
+  }
+  const s = (n)=> n === 1 ? '' : 's';
+  const none = here >= 1 ? p.name+' has no '+p.pos+' rank this season' : p.name+' has not played this season';
+  const pr = extBasisRank(p, 1);
+  if(pr.loading) return {ok:false, basis:null, rank:null, games:here, loading:true, loadingYear:pr.year,
+    why: none+', so he is priced off the last season he played. '+
+      (pr.failed ? 'Sleeper did not answer for '+pr.year+' \u2014 trying again.' : 'Getting '+pr.year+' from Sleeper\u2026')};
+  if(pr.rank) return {ok:true, basis:pr.year, games:here, current:false, prev:true,
+    rank:{rank:pr.rank, of:pr.of, year:pr.year, live:false, ppg:pr.ppg, gp:pr.gp, short:false},
+    note: none+', so he is priced off '+pr.year+', the last season he played: '+p.pos+pr.rank+' of '+pr.of+
+      ' on '+pr.ppg.toFixed(1)+' points a game ('+pr.gp+' game'+s(pr.gp)+').'};
+  const db = rookieDraftBase(p);
+  if(db != null) return {ok:true, basis:'draft', rank:null, draftPrice:db, games:here, current:false,
+    note: none+' and has no NFL season to price him off, so he is priced at his rookie draft price: '+money(db)+' base.'};
+  const tier = extLowestTier(p.pos);
+  if(tier) return {ok:true, basis:'tier', rank:null, tierPrice:tier.price, tier, games:here, current:false,
+    note: none+'. He has no NFL season to price him off and no rookie draft price, so he is priced at the lowest '+p.pos+
+      ' tier ('+p.pos+' '+tier.label+'): '+money(tier.price)+' a year.'};
+  return {ok:false, basis:null, rank:null, games:here,
+    why: none+'. He has no NFL season to price him off, no rookie draft price, and there is no '+p.pos+' ladder to price him on.'};
+}
 function canExtend(p){
   /* Nobody is extended with years still to run beyond the next one. */
   const left = p && p.contract ? yearsLeft(p.contract) : 0;
@@ -34154,7 +34672,7 @@ function canExtend(p){
      and if his deal already reaches it, not at all until that season comes. */
   if(rookieExtRoom(p) === 0) return {ok:false, basis:null, rank:null, left, rookie:true, why: rookieHeldWhy(p)};
   const need = minGames();
-  if(need<=0) return {ok:true, basis:null, rank:null};
+  if(need<=0) return extAnyGamesGate(p);
   const here = gamesIn(p.id, S.league.season);
   if(here >= need){
     const r = positionRank(p, S.league.season);
