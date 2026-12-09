@@ -2080,6 +2080,10 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 .tradebub{max-width:min(100%, 640px)!important;width:100%;background:transparent!important;border:0!important;padding:2px 0!important}
 .stack[hidden]{display:none!important}
 @media (max-width:360px){ .twg-l{gap:10px 8px} .twg-i{gap:7px} }
+table.histnarrow td{vertical-align:top}
+table.histnarrow td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:96px}
+table.histnarrow td.num{white-space:nowrap}
+table.histnarrow .tiny{line-height:1.3}
 </style>
 </head>
 <body>
@@ -2102,7 +2106,7 @@ th .sarr sup{font-size:9px;margin-left:1px;font-style:normal}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-09a · A manager’s change is never undone because of something the app worked out on its own';
+const APP_BUILD = '2026-12-09c · League History keeps this season from Front Office’s own record, as it happens';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -5609,8 +5613,10 @@ function pageScrollTo(y, smooth){
   try{ t.scrollTo(smooth ? {top:y, behavior:'smooth'} : {top:y}); }
   catch(e){ if(m) m.scrollTop = y; else window.scrollTo(0, y); }
 }
-function go(r){
-  route = r; ui.sub = null; closeSheet();
+/* r is the page; sub, when a button names one, the section of it to open -
+   the Standings button opens Cap standings, not the page's first section. */
+function go(r, sub){
+  route = r; ui.sub = sub || null; closeSheet();
   try{ if(location.hash.slice(1)!==r) history.replaceState(null,'','#'+r); }catch(e){}
   pageScrollTo(0); render();
 }
@@ -6481,7 +6487,7 @@ function modalBack(){
   $('#modalBox').scrollTop = r.scroll || 0;
 }
 ACT.modalBack = ()=> modalBack();
-ACT.go = (d)=> go(d.r);
+ACT.go = (d)=> go(d.r, d.s && !(d.s === 'data' && !isHeadCommish()) ? d.s : null);
 /* The tab bar: a tab takes you to its page, and the tab you are already on
    takes you back to the top of it, the way a phone's own apps do. */
 ACT.tab = (d)=>{
@@ -17799,15 +17805,16 @@ function powerTab(){
    projected, the man most likely to decide it, the weather and the history. */
 function teamUser(tid){
   if(!HIST || !HIST.seasons) return null;
+  const all = histSeasonsSoon();
   const rid = String(tid||'').replace(/^t/, '');
-  const ys = Object.keys(HIST.seasons).map(Number).sort((a,b)=> b-a);
-  for(const y of ys){ const t = (HIST.seasons[y].teams||{})[rid]; if(t && t.u) return t.u; }
+  const ys = Object.keys(all).map(Number).sort((a,b)=> b-a);
+  for(const y of ys){ const t = (all[y].teams||{})[rid]; if(t && t.u) return t.u; }
   return null;
 }
 function previewSeries(a, b){
   const ua = teamUser(a), ub = teamUser(b);
   if(ua && ub){
-    const h = histH2H(ua, ub);
+    const h = histH2H(ua, ub, histSeasonsSoon());
     const g = h.w + h.l + h.t;
     if(g) return {aw:h.w, bw:h.l, games:g, next:g+1, all:true};
   }
@@ -40464,17 +40471,22 @@ async function histNames(h){
   }
 }
 function histPlayer(pid){
-  const p = (S.players||[]).find(x=> String(x.sleeperId) === String(pid));
+  /* A season kept here names players by the league's own ids. */
+  const p = (S.players||[]).find(x=> String(x.sleeperId) === String(pid)) || byId(S.players||[], pid);
   if(p) return {name:p.name, pos:p.pos};
-  const n = HIST && HIST.names[pid];
+  const n = (HIST && HIST.names[pid]) || FOH_NAMES[pid];
   if(n) return {name:n[0], pos:n[1]};
   return {name: /^[A-Z]{2,3}$/.test(pid) ? pid+' D/ST' : 'Player '+pid, pos:''};
 }
 /* A manager across the years: by Sleeper account, shown under the team he runs
    now if he is still here. */
 function histManager(uid){
-  const u = (HIST && HIST.users[uid]) || {};
-  const t = (S.teams||[]).find(x=> (x.owner||'').toLowerCase() === (u.o||'').toLowerCase());
+  uid = String(uid||'');
+  /* Somebody Sleeper never had: known here by his Sleeper name (fo:name), or
+     by his team when the team has no manager named (fo#t3). */
+  const byTeam = /^fo#/.test(uid) ? byId(S.teams||[], uid.slice(3)) : null;
+  const u = (HIST && HIST.users && HIST.users[uid]) || (/^fo:/.test(uid) ? {o: uid.slice(3)} : byTeam ? {o: byTeam.owner||'', n: byTeam.name} : {});
+  const t = byTeam || (u.o ? (S.teams||[]).find(x=> (x.owner||'').toLowerCase() === String(u.o).toLowerCase()) : null);
   return {id:uid, name: t ? t.name : (u.n || u.o || 'Former manager'), owner:u.o||'', here:!!t, teamId:t ? t.id : null};
 }
 function histTeam(se, rid){ const t = se.teams[rid]; return t ? histManager(t.u) : {name:'Team '+rid}; }
@@ -40485,36 +40497,220 @@ function histFinish(se){
   const inPO = new Set(); se.wb.forEach(m=>{ if(m[2]) inPO.add(m[2]); if(m[3]) inPO.add(m[3]); });
   const rec = (r)=>{ const t = se.teams[r]; return (t.w + t.t*0.5)*100000 + t.pf; };
   const top = [se.champ, se.runner, se.third].filter(Boolean);
+  /* A season kept here comes with the league's own order, tiebreaks and all. */
+  const ord = Array.isArray(se.order) ? se.order : null;
+  const at0 = (r)=>{ const i = ord ? ord.indexOf(r) : -1; return i < 0 ? 999 : i; };
   const rest = rids.filter(r=> top.indexOf(r) < 0).sort((a,b)=>
-    ((inPO.has(b)?1:0) - (inPO.has(a)?1:0)) || rec(b) - rec(a));
+    ((inPO.has(b)?1:0) - (inPO.has(a)?1:0)) || (ord ? at0(a) - at0(b) : 0) || rec(b) - rec(a));
   const order = top.concat(rest), at = {};
   order.forEach((r,i)=> at[r] = i+1);
   return {order, at, inPO};
 }
+/* ---- Front Office's own seasons ----------------------------------------------
+   From the season the league is run here on, a season in League History is
+   taken from Front Office's record, not Sleeper's. The season being played is
+   built from the league as it stands — the results as they are closed, the
+   standings, the playoffs, the trades made here — so it moves the moment a week
+   is closed or a trade goes through. When the season is rolled over it is kept
+   with the league (S.foHist), before anything is cleared, for good. The seasons
+   before it still come from Sleeper, kept on each phone. */
+const FOH_NAMES = {};                 /* draft-day names, this phone only */
+const FOH_DRAFT = {};                 /* draft id -> picks, this phone only */
+let FOH_DRAFT_BUSY = '';
+function foHistRid(tid, i){ const m = /^t(\d+)$/.exec(String(tid||'')); return m ? +m[1] : 1000 + (+i||0); }
+/* The manager behind a team: his Sleeper account when Sleeper has seen him, so
+   his years here add to his years there; otherwise his Sleeper name. */
+function foHistUid(owner, tid){
+  const o = String(owner||'').trim().toLowerCase();
+  if(o && HIST && HIST.users){
+    const hit = Object.keys(HIST.users).find(id=> String((HIST.users[id]||{}).o||'').toLowerCase() === o);
+    if(hit) return hit;
+  }
+  return o ? 'fo:'+o : 'fo#'+tid;
+}
+/* The trades that went through here in season y, in the shape the Trades tab
+   reads: who got which player, which pick, how much cap. */
+function foHistTrades(y, rid){
+  const roll = ((S.foHist||{}).rolledAt) || {};
+  const from = +roll[y-1] || 0, to = +roll[y] || Infinity;
+  const out = [];
+  (S.trades||[]).forEach(tr=>{
+    if(tr.status !== 'approved') return;
+    const at = +tr.processedAt || +tr.acceptedAt || +tr.createdAt || 0;
+    if(at <= from || at > to) return;
+    const legs = tr.type === 'multi' ? (tr.legs||[]).map(l=> ({from:l.from, to:l.to, o:l}))
+      : [{from:(tr.a||{}).teamId, to:(tr.b||{}).teamId, o:tr.a||{}}, {from:(tr.b||{}).teamId, to:(tr.a||{}).teamId, o:tr.b||{}}];
+    const a = {}, d = {}, pk = [], cash = [];
+    legs.forEach(l=>{
+      const f = rid[l.from], g = rid[l.to];
+      if(f == null || g == null) return;
+      (l.o.players||[]).forEach(id=>{ a[id] = g; d[id] = f; });
+      (l.o.picks||[]).forEach(id=>{
+        const k = byId(S.picks||[], id);
+        pk.push(k ? [+k.year, +k.round, rid[k.originTeamId] != null ? rid[k.originTeamId] : f, f, g] : [0, 0, f, f, g]);
+      });
+      if(+l.o.cash) cash.push([f, g, +l.o.cash]);
+    });
+    const r = [...new Set(legs.map(l=> rid[l.from]).concat(legs.map(l=> rid[l.to])).filter(x=> x != null))];
+    out.push({at, r, a, d, pk, fb:[], cash, id:tr.id});
+  });
+  return out.sort((x,y2)=> x.at - y2.at);
+}
+/* The season being played, from the league as it stands. */
+function foSeasonNow(){
+  const y = +S.league.season;
+  const start = playoffStartWeek(), R = lastRegularWeek();
+  const r2 = (v)=> Math.round((+v||0)*100)/100;
+  const rid = {};
+  (S.teams||[]).forEach((t, i)=> rid[t.id] = foHistRid(t.id, i));
+  const teams = {};
+  (S.teams||[]).forEach(t=>{
+    const r = teamRecord(t);
+    teams[rid[t.id]] = {u: foHistUid(t.owner, t.id), o: t.owner||'', n: t.name||'', tid: t.id,
+      w:+r.w||0, l:+r.l||0, t:+r.t||0, pf:r2(r.pf), pa:r2(r.pa)};
+  });
+  const weeks = {};
+  (S.schedule||[]).forEach(g=>{
+    if(g.hp == null || g.ap == null || rid[g.home] == null || rid[g.away] == null) return;
+    (weeks[+g.week] = weeks[+g.week] || []).push([rid[g.home], r2(g.hp), rid[g.away], r2(g.ap)]);
+  });
+  const cur = +S.live.week || 1;
+  const played = Object.keys(weeks).map(Number);
+  const last = played.length ? Math.max(...played) : 0;
+  /* The playoffs, once the regular season is behind us. */
+  let wb = [], lb = [], champ = null, runner = null, third = null, toilet = null;
+  if(cur > R || last >= start){
+    const conv = (rounds)=>{
+      const out = []; let m = 0;
+      (rounds||[]).forEach(rd=> (rd.games||[]).forEach(g=>{
+        m++;
+        const a = g.a && g.a.team ? rid[g.a.team.id] : null, b = g.b && g.b.team ? rid[g.b.team.id] : null;
+        const w = g.through && rid[g.through] != null ? rid[g.through] : null;
+        out.push([rd.round, m, a, b, w, w == null ? null : (w === a ? b : a), rd.final ? 1 : null]);
+      }));
+      return out;
+    };
+    const pb = playoffBracket();
+    wb = conv(pb); lb = conv(loserBracket());
+    const id = (x)=> x && rid[x] != null ? rid[x] : null;
+    champ = id(bracketChampion(pb)); runner = id(bracketRunnerUp(pb)); third = id(bracketThird(pb));
+    toilet = id(loserChampion());
+  }
+  /* This week's scores while it is played: shown, never counted. */
+  let liveWk = null;
+  if(!weeks[cur]){
+    const games = [];
+    (S.live.matchups||[]).forEach(mm=>{
+      if(rid[mm.home] == null || rid[mm.away] == null) return;
+      const a = liveWeek(mm.home, cur), b = liveWeek(mm.away, cur);
+      if(!a || !b) return;
+      games.push([rid[mm.home], r2(a.got), rid[mm.away], r2(b.got)]);
+    });
+    if(games.some(g=> g[1] || g[3])) liveWk = {week:cur, games};
+  }
+  /* The rookie draft, as the draft room followed it; and failing that, the
+     rookies each team brought in. */
+  const dr = (((S.eng||{}).draft)||{})[y] || null;
+  const draftId = dr && dr.id ? String(dr.id) : null;
+  const rookies = (S.players||[]).filter(p=> p.rookie && +p.rookie.year === y && p.contract && rid[p.contract.teamId] != null)
+    .map(p=> [rid[p.contract.teamId], p.id]);
+  let order = [];
+  try{ order = standings().map(t=> rid[t.id]).filter(x=> x != null); }catch(e){}
+  return {year:y, id:'fo-'+y, fo:true, live:true, start, teams, weeks, wb, lb, champ, runner, third, toilet,
+    draft: draftId && FOH_DRAFT[draftId] ? FOH_DRAFT[draftId] : [], draftId, rookies,
+    trades: foHistTrades(y, rid), pp:{}, order, through:last, liveWk};
+}
+/* Every season Front Office has kept, the one being played among them. */
+function foSeasons(){
+  const out = {};
+  const kept = ((S.foHist||{}).seasons) || {};
+  Object.keys(kept).forEach(y=>{
+    const se = Object.assign({}, kept[y], {fo:true, live:false});
+    /* Who is who is settled again each time, so a season kept before Sleeper's
+       past was fetched still lands on the right manager once it has been. */
+    const teams = {};
+    Object.keys(se.teams||{}).forEach(r=>{ const t = se.teams[r]; teams[r] = Object.assign({}, t, {u: foHistUid(t.o, t.tid)}); });
+    se.teams = teams;
+    if(se.draftId && !(se.draft||[]).length && FOH_DRAFT[se.draftId]) se.draft = FOH_DRAFT[se.draftId];
+    se.draft = se.draft || []; se.trades = se.trades || []; se.weeks = se.weeks || {}; se.wb = se.wb || []; se.lb = se.lb || [];
+    out[y] = se;
+  });
+  if((S.teams||[]).length && S.league && S.league.season) out[+S.league.season] = foSeasonNow();
+  return out;
+}
+/* All of it: Sleeper's past, then Front Office's own from the year it began —
+   its record wins for any season it kept. */
+function histSeasons(){
+  const out = {};
+  if(HIST && HIST.seasons) Object.keys(HIST.seasons).forEach(y=> out[y] = HIST.seasons[y]);
+  const fo = foSeasons();
+  Object.keys(fo).forEach(y=> out[y] = fo[y]);
+  return out;
+}
+let HSOON = null;
+function histSeasonsSoon(){
+  if(!HSOON || Date.now() - HSOON.at > 60000 || HSOON.rev !== S.rev) HSOON = {at:Date.now(), rev:S.rev, v:histSeasons()};
+  return HSOON.v;
+}
+/* At the turn of the season, before anything is cleared: the season as it
+   finished, kept with the league. */
+function foHistKeep(year){
+  const se = foSeasonNow();
+  delete se.live; delete se.liveWk;
+  se.live = false;
+  S.foHist = S.foHist || {};
+  S.foHist.seasons = S.foHist.seasons || {};
+  S.foHist.seasons[year] = se;
+  S.foHist.rolledAt = Object.assign({}, S.foHist.rolledAt, {[year]: Date.now()});
+  return se;
+}
+/* The draft room's draft, fetched once per phone and kept with the history. */
+async function foDraftLoad(id){
+  if(!id || FOH_DRAFT[id] || FOH_DRAFT_BUSY === id) return;
+  FOH_DRAFT_BUSY = id;
+  try{
+    let rows = await histDB.get('fo-draft-'+id);
+    if(!rows){
+      const picks = await getJSON(SLEEPER+'/draft/'+id+'/picks');
+      rows = (picks||[]).map(p=>{
+        const md = p.metadata || {};
+        return [+p.round, +p.pick_no, +p.roster_id || null, String(p.player_id), 'rookie', +(p.draft_slot||0),
+          ((md.first_name||'')+' '+(md.last_name||'')).trim(), md.position||''];
+      });
+      if(rows.length) await histDB.set('fo-draft-'+id, rows);
+    }
+    (rows||[]).forEach(d=>{ if(d[6]) FOH_NAMES[d[3]] = [d[6], d[7]||'', '']; });
+    FOH_DRAFT[id] = (rows||[]).map(d=> d.slice(0, 6));
+  }catch(e){}
+  FOH_DRAFT_BUSY = '';
+  if(route === 'history') render();
+}
 /* Everything, summed by manager. */
-function histAllTime(){
+function histAllTime(seasons){
   const m = {};
   const get = (uid)=> m[uid] = m[uid] || {uid, seasons:0, w:0, l:0, t:0, pf:0, pa:0, titles:[], seconds:0, thirds:0, playoffs:0, best:99, toilets:0};
-  Object.values(HIST.seasons).sort((a,b)=> a.year-b.year).forEach(se=>{
+  Object.values(seasons || histSeasons()).sort((a,b)=> a.year-b.year).forEach(se=>{
     const f = histFinish(se);
     Object.entries(se.teams).forEach(([rid, t])=>{
       const r = +rid, x = get(t.u);
-      x.seasons++; x.w += t.w; x.l += t.l; x.t += t.t;
+      if(!se.live || (se.wb||[]).length) x.seasons++;
+      x.w += t.w; x.l += t.l; x.t += t.t;
       x.pf = Math.round((x.pf + t.pf)*100)/100; x.pa = Math.round((x.pa + t.pa)*100)/100;
       if(se.champ === r) x.titles.push(se.year);
       if(se.runner === r) x.seconds++;
       if(se.third === r) x.thirds++;
       if(se.toilet === r) x.toilets++;
       if(f.inPO.has(r)) x.playoffs++;
-      x.best = Math.min(x.best, f.at[r] || 99);
+      /* A season still being played has no finishing place yet. */
+      if(!se.live) x.best = Math.min(x.best, f.at[r] || 99);
     });
   });
   return Object.values(m).sort((a,b)=> b.titles.length - a.titles.length || (b.w+b.t/2)/(b.w+b.l+b.t||1) - (a.w+a.t/2)/(a.w+a.l+a.t||1));
 }
 /* Head to head between two managers, every game they have played. */
-function histH2H(ua, ub){
+function histH2H(ua, ub, seasons){
   let w = 0, l = 0, t = 0; const games = [];
-  Object.values(HIST.seasons).forEach(se=>{
+  Object.values(seasons || histSeasons()).forEach(se=>{
     const ridOf = (u)=> Object.keys(se.teams).find(r=> se.teams[r].u === u);
     const ra = +ridOf(ua), rb = +ridOf(ub);
     if(!ra || !rb) return;
@@ -40575,13 +40771,18 @@ VIEWS.history = function(){
     histFromCache().then(h=>{ if(h) render(); else histFetch(false); });
   }
   const sub = ui.sub || 'alltime';
-  const head = `<header><div><div class="eyebrow">${HIST ? Object.keys(HIST.seasons).length+' seasons on Sleeper' : 'from Sleeper'}</div><h1>League History</h1></div>
+  const SEAS = histSeasons();
+  const foYs = Object.keys(SEAS).map(Number).filter(yy=> SEAS[yy].fo).sort((a,b)=> a-b);
+  const slN = Object.keys(SEAS).filter(yy=> !SEAS[yy].fo).length;
+  const brow = [slN ? slN+' season'+(slN===1?'':'s')+' from Sleeper' : '',
+    foYs.length ? (foYs.length === 1 ? foYs[0] : foYs[0]+'–'+foYs[foYs.length-1])+' from Front Office' : ''].filter(Boolean).join(' · ') || 'from Sleeper';
+  const head = `<header><div><div class="eyebrow">${esc(brow)}</div><h1>League History</h1></div>
       <div class="spacer"></div>
       ${HIST && !HIST_BUSY ? '<button class="btn ghost sm" data-a="histLoad">Check for new seasons</button>' : ''}</header>`;
-  if(!HIST && !root0){
+  if(!HIST && !root0 && !foYs.length){
     return `<div class="section">${head}<div class="panel"><div class="pb"><div class="hint">This league is not linked to Sleeper yet, so there is no history to show.</div></div></div></div>`;
   }
-  if(!HIST){
+  if(!HIST && !foYs.length){
     return `<div class="section">${head}
       <div class="panel"><div class="pb">
         ${HIST_ERR ? '<div class="hint bad">'+esc(HIST_ERR)+'</div><button class="btn pri" data-a="histLoad">Try again</button>'
@@ -40589,24 +40790,28 @@ VIEWS.history = function(){
             '<div class="tiny dim" style="margin-top:6px">This happens once on each phone. After that it opens straight away.</div>'}
       </div></div></div>`;
   }
-  const years = Object.keys(HIST.seasons).map(Number).sort((a,b)=> b-a);
+  const years = Object.keys(SEAS).map(Number).sort((a,b)=> b-a);
   const y = years.indexOf(ui.tmp.histYear) >= 0 ? ui.tmp.histYear : years[0];
-  const se = HIST.seasons[y];
+  const se = SEAS[y];
+  /* Sleeper's past, while it is still on its way (or would not come). */
+  const slNote = (!HIST && root0) ? '<div class="hint '+(HIST_ERR ? 'bad' : '')+'" style="margin-bottom:10px">'+
+    (HIST_ERR ? esc(HIST_ERR)+' <button class="btn sm" data-a="histLoad">Try again</button>' : esc(HIST_MSG || 'Getting the league’s past seasons from Sleeper…'))+'</div>' : '';
+  const liveNote = (se2)=> se2 && se2.live ? '<span class="pill">so far</span>' : '';
   const tabs = `<div class="tabs">
       ${[['alltime','All-time'],['season','Seasons'],['h2h','Head to head'],['draft','Drafts'],['trades','Trades']].map(([k,l])=>
         '<button class="'+(sub===k?'on':'')+'" data-a="sub" data-s="'+k+'">'+l+'</button>').join('')}
     </div>`;
-  const busy = HIST_BUSY || HIST_ERR ? '<div class="hint '+(HIST_ERR?'bad':'')+'" style="margin-bottom:10px">'+esc(HIST_ERR || HIST_MSG)+'</div>' : '';
+  const busy = HIST && (HIST_BUSY || HIST_ERR) ? '<div class="hint '+(HIST_ERR?'bad':'')+'" style="margin-bottom:10px">'+esc(HIST_ERR || HIST_MSG)+'</div>' : slNote;
   const yearPick = `<label class="f" style="max-width:180px"><span>Season</span><select data-oninput="histYear">
-      ${years.map(yy=> '<option value="'+yy+'"'+(yy===y?' selected':'')+'>'+yy+'</option>').join('')}</select></label>`;
+      ${years.map(yy=> '<option value="'+yy+'"'+(yy===y?' selected':'')+'>'+yy+(SEAS[yy].live ? ' · so far' : '')+'</option>').join('')}</select></label>`;
   const nm = (se2, rid)=> esc(histTeam(se2, rid).name);
   const own = (se2, rid)=>{ const t = se2.teams[rid]; return t ? '<span class="dim tiny">'+esc(t.o)+'</span>' : ''; };
   let body = '';
   if(sub === 'alltime'){
-    const rows = histAllTime();
+    const rows = histAllTime(SEAS);
     const champs = years.slice().sort((a,b)=> a-b).map(yy=>{
-      const s2 = HIST.seasons[yy];
-      return '<tr><td class="num">'+yy+'</td><td>'+(s2.champ ? '<b style="font-weight:500">'+nm(s2, s2.champ)+'</b> '+own(s2, s2.champ) : '—')+'</td>'+
+      const s2 = SEAS[yy];
+      return '<tr><td class="num">'+yy+'</td><td>'+(s2.champ ? '<b style="font-weight:500">'+nm(s2, s2.champ)+'</b> '+own(s2, s2.champ) : s2.live ? '<span class="dim">'+(Object.keys(s2.weeks||{}).length ? 'being played' : 'not started yet')+'</span>' : '—')+'</td>'+
         '<td class="hide-xs">'+(s2.runner ? nm(s2, s2.runner) : '—')+'</td><td class="hide-xs">'+(s2.third ? nm(s2, s2.third) : '—')+'</td>'+
         '<td class="hide-xs dim">'+(s2.toilet ? nm(s2, s2.toilet) : '—')+'</td></tr>';
     }).join('');
@@ -40614,6 +40819,15 @@ VIEWS.history = function(){
         <div class="pb tight scrollx"><table><thead><tr><th>Year</th><th>Champion</th><th class="hide-xs">Runner-up</th><th class="hide-xs">Third</th><th class="hide-xs">Toilet bowl</th></tr></thead>
         <tbody>${champs}</tbody></table></div></div>
       <div class="panel"><div class="ph"><h3>Every manager, every season</h3></div>
+        ${window.innerWidth <= 560 ? `<div class="pb tight scrollx"><table class="histnarrow"><thead><tr><th>Manager</th><th class="right">Titles</th>
+          <th class="right">Record<div class="tiny dim">pct</div></th><th class="right">PF<div class="tiny dim">PA</div></th><th class="right">Playoffs<div class="tiny dim">best</div></th></tr></thead><tbody>
+        ${rows.map(x=>{ const m = histManager(x.uid), g = x.w+x.l+x.t;
+          return '<tr class="'+(m.teamId && m.teamId===(myTeam()||{}).id ? 'me' : '')+'"><td>'+esc(m.name)+'<div class="dim tiny">'+esc(m.owner)+(m.here?'':' · gone')+'</div></td>'+
+            '<td class="right num">'+(x.titles.length ? '<b>'+x.titles.length+'</b><div class="dim tiny">'+x.titles.join(', ')+'</div>' : '0')+'</td>'+
+            '<td class="right num">'+x.w+'-'+x.l+(x.t?'-'+x.t:'')+'<div class="dim tiny">'+(g ? ((x.w+x.t/2)/g).toFixed(3).replace(/^0/,'') : '—')+'</div></td>'+
+            '<td class="right num">'+x.pf.toFixed(0)+'<div class="dim tiny">'+x.pa.toFixed(0)+'</div></td>'+
+            '<td class="right num">'+x.playoffs+' <span class="dim tiny">of '+x.seasons+'</span><div class="dim tiny">'+(x.best<99 ? ord(x.best) : '—')+'</div></td></tr>'; }).join('')}
+        </tbody></table></div>` : `
         <div class="pb tight scrollx"><table><thead><tr><th>Manager</th><th class="right">Titles</th><th class="right">Record</th>
           <th class="right">Pct</th><th class="right hide-xs">PF</th><th class="right hide-xs">PA</th><th class="right">Playoffs</th><th class="right hide-xs">Best</th></tr></thead><tbody>
         ${rows.map(x=>{ const m = histManager(x.uid), g = x.w+x.l+x.t;
@@ -40623,37 +40837,44 @@ VIEWS.history = function(){
             '<td class="right num hide-xs">'+x.pf.toFixed(0)+'</td><td class="right num hide-xs">'+x.pa.toFixed(0)+'</td>'+
             '<td class="right num">'+x.playoffs+' <span class="dim tiny">of '+x.seasons+'</span></td>'+
             '<td class="right num hide-xs">'+(x.best<99 ? ord(x.best) : '—')+'</td></tr>'; }).join('')}
-        </tbody></table></div>
-        <div class="pb"><div class="tiny dim">Regular-season records and points, ${years[years.length-1]}–${years[0]}. Playoffs means making the winners’ bracket.</div></div></div>`;
+        </tbody></table></div>`}
+        <div class="pb"><div class="tiny dim">Regular-season records and points, ${years[years.length-1]}–${years[0]}. Playoffs means making the winners’ bracket.
+          ${SEAS[years[0]] && SEAS[years[0]].live ? years[0]+' counts as it stands, week by week as each one is closed.' : ''}</div></div></div>`;
   } else if(sub === 'season'){
     const f = histFinish(se);
     const stand = f.order.map(r=>{ const t = se.teams[r];
       return '<tr><td class="num">'+f.at[r]+'</td><td>'+nm(se, r)+' '+own(se, r)+(se.champ===r?' <span class="pill good">champion</span>':'')+'</td>'+
         '<td class="right num">'+t.w+'-'+t.l+(t.t?'-'+t.t:'')+'</td><td class="right num">'+t.pf.toFixed(2)+'</td><td class="right num hide-xs">'+t.pa.toFixed(2)+'</td></tr>'; }).join('');
     const wks = Object.keys(se.weeks).map(Number).sort((a,b)=> a-b);
-    const wSel = wks.indexOf(ui.tmp.histWeek) >= 0 ? ui.tmp.histWeek : wks[0];
-    const games = (se.weeks[wSel]||[]).map(g=>{
+    /* The week being played, scores as they stand: shown, not counted. */
+    const lw = se.liveWk && wks.indexOf(se.liveWk.week) < 0 ? se.liveWk : null;
+    if(lw) wks.push(lw.week);
+    const wSel = wks.indexOf(ui.tmp.histWeek) >= 0 ? ui.tmp.histWeek : (se.live ? wks[wks.length-1] : wks[0]);
+    const wGames = lw && wSel === lw.week ? lw.games : (se.weeks[wSel]||[]);
+    const games = wGames.map(g=>{
       const aw = g[1] > g[3], bw = g[3] > g[1];
       return '<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">'+
         '<span style="flex:1;'+(aw?'font-weight:600':'')+'">'+nm(se, g[0])+'</span><span class="num" style="'+(aw?'font-weight:600':'')+'">'+g[1].toFixed(2)+'</span>'+
         '<span class="dim">–</span><span class="num" style="'+(bw?'font-weight:600':'')+'">'+g[3].toFixed(2)+'</span>'+
         '<span style="flex:1;text-align:right;'+(bw?'font-weight:600':'')+'">'+nm(se, g[2])+'</span></div>'; }).join('');
     body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">${yearPick}</div>
-      <div class="panel" style="margin-bottom:14px"><div class="ph"><h3>${y} final standings</h3></div>
+      <div class="panel" style="margin-bottom:14px"><div class="ph"><h3>${y} ${se.live ? 'standings' : 'final standings'}</h3>${liveNote(se)}</div>
         <div class="pb tight scrollx"><table><thead><tr><th>#</th><th>Team</th><th class="right">Record</th><th class="right">PF</th><th class="right hide-xs">PA</th></tr></thead>
         <tbody>${stand}</tbody></table></div>
-        <div class="pb"><div class="tiny dim">Places 1–3 from the playoffs, then the rest of the playoff field, then everyone else by record.
-          ${se.toilet ? 'Toilet bowl: '+nm(se, se.toilet)+'.' : ''}</div></div></div>
+        <div class="pb"><div class="tiny dim">${se.live
+            ? 'As it stands'+(se.through ? ' after week '+se.through : '')+', from Front Office: it moves as each week is closed. '+(se.champ ? '' : 'The places at the top come from the playoffs once they are played.')
+            : 'Places 1–3 from the playoffs, then the rest of the playoff field, then everyone else by record.'}
+          ${se.toilet ? esc(se.fo ? loserName() : 'Toilet bowl')+': '+nm(se, se.toilet)+'.' : ''}</div></div></div>
       <div class="panel"><div class="ph"><h3>Scores</h3><div class="spacer"></div>
-        <select data-oninput="histWeek">${wks.map(w=> '<option value="'+w+'"'+(w===wSel?' selected':'')+'>Week '+w+(w>=se.start?' · playoffs':'')+'</option>').join('')}</select></div>
-        <div class="pb">${games || '<div class="dim">No games that week.</div>'}</div></div>`;
+        <select data-oninput="histWeek">${wks.map(w=> '<option value="'+w+'"'+(w===wSel?' selected':'')+'>Week '+w+(w>=se.start?' · playoffs':'')+(lw && w===lw.week ? ' · being played' : '')+'</option>').join('')}</select></div>
+        <div class="pb">${lw && wSel === lw.week ? '<div class="tiny dim" style="margin-bottom:4px">Being played — the scores as they stand. They count once the week is closed.</div>' : ''}${games || '<div class="dim">'+(wks.length ? 'No games that week.' : 'No games played yet.')+'</div>'}</div></div>`;
   } else if(sub === 'h2h'){
-    const mans = histAllTime().map(x=> histManager(x.uid));
+    const mans = histAllTime(SEAS).map(x=> histManager(x.uid));
     const me = (myTeam()||{}).owner||'';
     const meU = mans.find(m=> m.owner.toLowerCase() === me.toLowerCase());
     const a = ui.tmp.histA || (meU ? meU.id : (mans[0]||{}).id), b = ui.tmp.histB || ((mans.find(m=> m.id !== a)||{}).id);
     const sel = (k, v)=> '<select data-oninput="histPick" data-k="'+k+'">'+mans.map(m=> '<option value="'+esc(m.id)+'"'+(m.id===v?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select>';
-    const r = (a && b && a !== b) ? histH2H(a, b) : null;
+    const r = (a && b && a !== b) ? histH2H(a, b, SEAS) : null;
     body = `<div class="panel"><div class="ph"><h3>Head to head</h3></div><div class="pb stack">
       <div class="grid g2"><label class="f"><span>Manager</span>${sel('A', a)}</label><label class="f"><span>Against</span>${sel('B', b)}</label></div>
       ${!r ? '<div class="dim">Pick two different managers.</div>' : !r.games.length ? '<div class="dim">They have never played each other.</div>' :
@@ -40663,10 +40884,20 @@ VIEWS.history = function(){
           '<td class="right num '+(g.a>g.b?'good':g.a<g.b?'bad':'')+'">'+g.a.toFixed(2)+' – '+g.b.toFixed(2)+'</td></tr>').join('')+'</tbody></table></div>'}
       </div></div>`;
   } else if(sub === 'draft'){
+    /* A season kept here: the draft room's draft, fetched once per phone. */
+    if(se.fo && se.draftId && !(se.draft||[]).length && !FOH_DRAFT[se.draftId] && FOH_DRAFT_BUSY !== se.draftId) setTimeout(()=> foDraftLoad(se.draftId), 0);
     const rows = se.draft.slice().sort((a,b)=> a[1]-b[1]);
     const types = [...new Set(rows.map(d=> d[4]))];
+    const foWait = se.fo && se.draftId && !rows.length && !FOH_DRAFT[se.draftId];
+    const rk = se.fo && !rows.length && !foWait ? (se.rookies||[]) : [];
     body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">${yearPick}</div>
-      <div class="panel"><div class="ph"><h3>${y} draft${rows.length?'':' — none on Sleeper'}</h3><div class="spacer"></div>
+      ${foWait ? '<div class="hint" style="margin-bottom:10px">Getting the draft the draft room followed…</div>' : ''}
+      ${rk.length ? '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>'+y+' rookies</h3><div class="spacer"></div><span class="tiny dim">'+rk.length+'</span></div>'+
+        '<div class="pb tight scrollx"><table><thead><tr><th>Player</th><th>Team</th></tr></thead><tbody>'+
+        rk.slice().sort((a,b)=> String(histTeam(se, a[0]).name).localeCompare(String(histTeam(se, b[0]).name))).map(x=>{ const p = histPlayer(x[1]);
+          return '<tr><td>'+esc(p.name)+' <span class="dim tiny">'+esc(p.pos)+'</span></td><td>'+nm(se, x[0])+'</td></tr>'; }).join('')+
+        '</tbody></table></div><div class="pb"><div class="tiny dim">No draft was followed in the draft room that year, so these are the rookies each team brought in.</div></div></div>' : ''}
+      <div class="panel"><div class="ph"><h3>${y} draft${rows.length?'':(se.fo ? ' — none followed in the draft room' : ' — none on Sleeper')}</h3><div class="spacer"></div>
         <span class="tiny dim">${rows.length} picks${types.filter(Boolean).length>1?' · '+types.join(', '):''}</span></div>
         <div class="pb tight scrollx"><table><thead><tr><th>Pick</th><th>Player</th><th>Team</th></tr></thead><tbody>
         ${rows.map(d=>{ const p = histPlayer(d[3]); const per = Math.max(1, Object.keys(se.teams).length);
@@ -40680,8 +40911,10 @@ VIEWS.history = function(){
         <div class="pb stack">${list.length ? list.map(t=>{
           const side = (rid)=>{
             const got = Object.entries(t.a).filter(([,r])=> +r === +rid).map(([pid])=>{ const p = histPlayer(pid); return esc(p.name)+(p.pos?' <span class="dim tiny">'+esc(p.pos)+'</span>':''); });
-            t.pk.filter(p=> p[4] === +rid).forEach(p=> got.push(p[0]+' round '+p[1]+' pick <span class="dim tiny">(originally '+esc(histTeam(se, p[2]).name)+')</span>'));
+            t.pk.filter(p=> p[4] === +rid && p[0]).forEach(p=> got.push(p[0]+' round '+p[1]+' pick <span class="dim tiny">(originally '+esc(histTeam(se, p[2]).name)+')</span>'));
             t.fb.filter(b=> b[1] === +rid).forEach(b=> got.push('$'+b[2]+' FAAB'));
+            (t.cash||[]).filter(c=> c[1] === +rid).forEach(c=> got.push(money(c[2])+' of cap'));
+            t.pk.filter(p=> p[4] === +rid && !p[0]).length && got.push('<span class="dim">a draft pick since used</span>');
             return '<div><div class="flabel">'+nm(se, rid)+' got</div><div class="tiny">'+(got.join('<br>') || '<span class="dim">nothing</span>')+'</div></div>';
           };
           return '<div class="assetbox"><div class="tiny dim" style="margin-bottom:6px">'+(t.at ? new Date(t.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : '')+'</div>'+
@@ -40693,8 +40926,10 @@ VIEWS.history = function(){
         The app has no past seasons of its own, so a player without a game yet this year has nothing to fall back on.
         This adds each player’s points per game from ${ys.join(', ')} — as Sleeper scored them in this league at the time.</div>
       <div><button class="btn pri" data-a="histPricing">Add ${ys.length} season${ys.length===1?'':'s'}</button></div></div></div>` : '';
+  const src = [slN ? (foYs.length ? 'Seasons before '+foYs[0]+' straight from Sleeper' : 'Straight from Sleeper')+', kept on this phone.'+(HIST && HIST.at ? ' Last checked '+esc(dstr(HIST.at))+'.' : '') : '',
+    foYs.length ? foYs[0]+(foYs.length > 1 || !SEAS[foYs[0]].live ? ' on' : '')+' from Front Office’s own record, as it happens.' : ''].filter(Boolean).join(' ');
   return `<div class="section">${head}${busy}${tabs}${body}${pricing}
-    <div class="tiny dim" style="margin-top:10px">Straight from Sleeper, kept on this phone.${HIST.at ? ' Last checked '+esc(dstr(HIST.at))+'.' : ''}</div></div>`;
+    <div class="tiny dim" style="margin-top:10px">${src}</div></div>`;
 };
 
 VIEWS.rules = function(){
@@ -46765,6 +47000,8 @@ ACT.rollSeasonGo = ()=>{
   keepBackup(S, 'before rolling the season over');
   foldWeekIntoSeason(); foldWeekIntoDvp();
   const old = S.league.season;
+  /* League History keeps the season as it finished, before any of it is cleared. */
+  try{ clearCapCache(); foHistKeep(old); }catch(e){ console.error(e); }
   { const pay = payouts(old); b2bRoll(old, pay.champ, !!pay.backToBack); }
   S.history = S.history || {};
   S.history[old] = (S.season||{}).byPlayer || {};
