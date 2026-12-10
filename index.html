@@ -1133,6 +1133,56 @@ h1.fitname{line-height:1.08;word-break:break-word}
 .hon{cursor:help;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 h1 .honors{font-size:.62em;vertical-align:.12em}
 .scorename .honors{font-size:14px}
+/* The belt */
+.beltic{display:inline-block;width:1.5em;height:.84em;vertical-align:-.1em}
+.honors .beltic{width:1.55em}
+.beltcard{display:flex;gap:14px;align-items:center}
+.beltbig{flex:none;width:118px;height:64px}
+.bc-name{font:700 20px/1.15 var(--disp);text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
+.beltfight{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}
+.beltfight .bf-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.beltfight .bf-row b{min-width:0;overflow-wrap:anywhere}
+.beltrow{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--rule-soft)}
+.beltrow:last-child{border-bottom:0}
+.beltrow.me{background:var(--hover-2)}
+.br-n{flex:none;width:22px;color:var(--dim);font-weight:700;text-align:right}
+.br-main{flex:1;min-width:0}
+.br-main b{overflow-wrap:anywhere}
+.beltrec{width:100%}
+.beltrec td,.beltrec th{padding:6px 6px;text-align:left}
+.beltrec td.num,.beltrec th.num{text-align:right;white-space:nowrap}
+@media (max-width:640px){ .beltbig{width:92px;height:50px} .bc-name{font-size:18px} }
+/* The Owner's Box */
+.owhead{display:flex;gap:12px;align-items:flex-start}
+.owhead b{overflow-wrap:anywhere}
+.owpic{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font:700 17px/1 var(--disp);letter-spacing:.04em;color:#fff;background:var(--ow, #5A6B7C);box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+.owmeter{display:flex;gap:12px;align-items:center;margin:14px 0 4px}
+.owv{font:700 34px/1 var(--disp);min-width:2.2ch;text-align:right}
+.owbar{height:10px;border-radius:6px;background:var(--rule-soft);overflow:hidden}
+.owbar i{display:block;height:100%;border-radius:6px;background:var(--sage)}
+.owbar i.warn{background:var(--brass)}
+.owbar i.owbad{background:var(--signal)}
+.owword{margin-top:12px}
+.owword blockquote{margin:4px 0 2px;padding:8px 12px;border-left:3px solid var(--brass);background:var(--hover);font-style:italic;color:var(--bone);overflow-wrap:anywhere}
+.owpart{padding:7px 0;border-bottom:1px solid var(--rule-soft)}
+.owpart:last-child{border-bottom:0}
+.owpart .op-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.owpart .meter{margin-top:4px}
+.owgoal{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--rule-soft)}
+.owgoal:last-child{border-bottom:0}
+.owgoal .pill{flex:none;min-width:86px;justify-content:center}
+.owgoal .og-main{flex:1;min-width:0}
+.pill.owbad{border-color:var(--bad-edge);color:var(--signal)}
+.hsrow{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--rule-soft)}
+.hsrow:last-child{border-bottom:0}
+.hsrow.me{background:var(--hover-2)}
+.hsn{flex:none;width:20px;color:var(--dim);font-weight:700;text-align:right}
+.hsmain{flex:1;min-width:0}
+.hsmain b{overflow-wrap:anywhere}
+.hsv{flex:none;text-align:right}
+.hsv .pill{margin-top:3px;font-size:10.5px;padding:1px 7px}
+.owmove{font-size:12px;font-weight:700}
 /* Win odds */
 .oddsbar{margin-top:8px}
 .oddsrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px}
@@ -2106,7 +2156,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-09e · A counter to a counter keeps everything from the side it counters';
+const APP_BUILD = '2026-12-10a · The belt and the Owner’s Box';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -16945,11 +16995,13 @@ function engShape(e){
     watch: obj(o.watch),
     nudges: Array.isArray(o.nudges) ? o.nudges.filter(n=> n && n.f && n.t) : [],
     posted: obj(o.posted),
-    draft: obj(o.draft)
+    draft: obj(o.draft),
+    belt: (()=>{ const b = obj(o.belt); return {intro: +b.intro || 0, told: obj(b.told)}; })(),
+    owners: (()=>{ const w = obj(o.owners); return {intro: +w.intro || 0, t: obj(w.t), snap: obj(w.snap)}; })()
   };
 }
 function eng(){
-  if(!S.eng || S.eng.v !== 1) S.eng = engShape(S.eng);
+  if(!S.eng || S.eng.v !== 1 || !S.eng.belt || !S.eng.owners) S.eng = engShape(S.eng);
   return S.eng;
 }
 function reportersOn(){ return ((S.settings||{}).chat||{}).reporters !== false; }
@@ -17037,6 +17089,29 @@ function mergeEng(before, after){
     const xa = A.draft[s], xb = B.draft[s];
     if(!xb || (xa && xa.done && !xb.done) || (xa && !xb.done && (+xa.at||0) > (+xb.at||0))) B.draft[s] = xa;
   });
+  /* The belt: what has been announced. The owners: who owns each team, the
+     goals each set (the first set stands), the verdicts and what each team has
+     been told, and the reading taken after each week (the first one stands). */
+  if(A.belt.intro && (!B.belt.intro || A.belt.intro < B.belt.intro)) B.belt.intro = A.belt.intro;
+  Object.keys(A.belt.told).forEach(k=>{ if(!B.belt.told[k]) B.belt.told[k] = A.belt.told[k]; });
+  if(A.owners.intro && (!B.owners.intro || A.owners.intro < B.owners.intro)) B.owners.intro = A.owners.intro;
+  Object.keys(A.owners.t).forEach(tid=>{
+    const xa = A.owners.t[tid] || {}, xb = B.owners.t[tid] = B.owners.t[tid] || {eras:[], s:{}};
+    if(!Array.isArray(xb.eras)) xb.eras = [];
+    xb.s = xb.s || {};
+    (Array.isArray(xa.eras) ? xa.eras : []).forEach(e=>{ if(e && e.o && !xb.eras.some(f=> f && +f.from === +e.from)) xb.eras.push(e); });
+    Object.keys(xa.s || {}).forEach(y=>{
+      const sa = xa.s[y] || {}, sb = xb.s[y] = xb.s[y] || {};
+      if(sa.g && (!sb.g || (+sa.at||0) < (+sb.at||0))){ sb.g = sa.g; sb.at = sa.at; sb.w = sa.w; }
+      if(sa.verdict && !sb.verdict) sb.verdict = sa.verdict;
+      sb.told = sb.told || {};
+      Object.keys(sa.told || {}).forEach(k=>{ if(!sb.told[k]) sb.told[k] = sa.told[k]; });
+    });
+  });
+  Object.keys(A.owners.snap).forEach(y=>{
+    const xa = A.owners.snap[y] || {}, xb = B.owners.snap[y] = B.owners.snap[y] || {};
+    Object.keys(xa).forEach(w=>{ const p = xa[w], q = xb[w]; if(p && (!q || (+p.at||0) < (+q.at||0))) xb[w] = p; });
+  });
   after.eng = B;
   /* A vote on a poll is kept on the message, and the message may have come
      back from the server without it. */
@@ -17100,7 +17175,11 @@ function weekHonors(){
     return {week:W, by};
   });
 }
-function honorsOf(teamId){ const h = weekHonors(); return (h && h.by[teamId]) || []; }
+function honorsOf(teamId){
+  const h = weekHonors(), list = (h && h.by[teamId]) || [];
+  let b = null; try{ b = beltHonor(teamId); }catch(e){}
+  return b ? list.concat([b]) : list;
+}
 function honorsHTML(teamId){
   const list = honorsOf(teamId);
   if(!list.length) return '';
@@ -17129,10 +17208,19 @@ function foHonorHead(F, h){
   return s;
 }
 function foHonorChest(h){
-  if(!h || !h.toilet) return '';
+  if(!h) return '';
+  /* The belt goes round his middle, over the shirt; the plate sits below the number. */
+  const belt = h.belt ? '<g class="fo-belt">'+
+    '<path d="M43.4 68Q60 71.6 76.6 68L76.9 73.4Q60 77.1 43.1 73.4Z" fill="#2A221B" stroke="#0E0B08" stroke-width=".9"/>'+
+    '<rect x="46.4" y="69.1" width="4.4" height="4.2" rx="1" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".6"/>'+
+    '<rect x="69.2" y="69.1" width="4.4" height="4.2" rx="1" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".6"/>'+
+    '<ellipse cx="60" cy="72.7" rx="8" ry="4.6" fill="#F2C14E" stroke="#7A4E0C" stroke-width="1.2"/>'+
+    '<ellipse cx="60" cy="72.7" rx="5" ry="2.8" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".7"/>'+
+    '<circle cx="60" cy="72.7" r="1.5" fill="#D94A4A"/></g>' : '';
+  if(!h.toilet) return belt;
   /* A seat worn like a collar: thick at the front the way a real one is, with
      its two hinges at the back of the neck. */
-  return '<g class="fo-toilet">'+
+  return belt+'<g class="fo-toilet">'+
     '<ellipse cx="60" cy="46.6" rx="15.2" ry="6.2" fill="none" stroke="#3E4952" stroke-width="7.4"/>'+
     '<ellipse cx="60" cy="46.6" rx="15.2" ry="6.2" fill="none" stroke="#F7F9FB" stroke-width="5.2"/>'+
     '<path d="M46.6 49.2q13.4 6.4 26.8 0" fill="none" stroke="#CDD6DE" stroke-width="1.5"/>'+
@@ -20020,9 +20108,1106 @@ ACT.collegeFor = (d)=>{
   cfbOpenCard(x);
 };
 
+/* ---- A line out of a list, the same on every phone -----------------------------------
+   "{x}" is filled from what happened; "{?x}" marks a line that only fits when x
+   is there. */
+function clubLine(list, ctx, seed){
+  const c = ctx || {};
+  const ok = (list || []).filter(t=> (String(t).match(/\{\?(\w+)\}/g) || []).every(m=> !!c[m.slice(2, -1)]));
+  if(!ok.length) return '';
+  const t = ok[Math.floor(beatRand(seed)() * ok.length)];
+  return String(t).replace(/\{\?\w+\}/g, '').replace(/\{(\w+)\}/g, (m, k)=> c[k] == null ? '' : String(c[k])).replace(/\s+/g, ' ').trim();
+}
+const plural = (n, one, many)=> n+' '+(n === 1 ? one : (many || one+'s'));
+
+/* ============================================================
+   THE BELT
+   A title that changes hands. Whoever holds it defends it in every game he
+   plays, and whoever beats him takes it; a tie keeps it where it is, and a
+   week he does not play it stays with him. It was first won by the top score
+   of week 1 of the first season Front Office kept — unless the commissioner
+   says who started with it — and it goes on from season to season. It is
+   worked out from the results every phone already has, so every phone agrees
+   on who holds it; all the league keeps is what has been announced.
+   ============================================================ */
+function beltOn(){ return ((S.settings||{}).chat||{}).belt !== false; }
+function BELT_SVG(cls){
+  return '<svg class="'+(cls || 'beltic')+'" viewBox="0 0 26 14" aria-hidden="true" focusable="false">'+
+    '<rect x=".7" y="4.2" width="24.6" height="5.6" rx="2.2" fill="#2A221B" stroke="#0E0B08" stroke-width=".8"/>'+
+    '<rect x="2.5" y="5.1" width="3.2" height="3.8" rx=".8" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".5"/>'+
+    '<rect x="20.3" y="5.1" width="3.2" height="3.8" rx=".8" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".5"/>'+
+    '<ellipse cx="13" cy="7" rx="6.1" ry="5.7" fill="#F2C14E" stroke="#7A4E0C" stroke-width="1"/>'+
+    '<ellipse cx="13" cy="7" rx="3.7" ry="3.4" fill="#E0A82E" stroke="#7A4E0C" stroke-width=".6"/>'+
+    '<circle cx="13" cy="7" r="1.35" fill="#D94A4A"/></svg>';
+}
+/* Every season with results, oldest first: the seasons the league kept, then
+   this one, each as weeks of [home, points, away, points]. */
+function beltSeasons(){
+  const out = [], now = +S.league.season;
+  const kept = ((S.foHist||{}).seasons) || {};
+  Object.keys(kept).map(Number).filter(y=> y < now).sort((a,b)=> a-b).forEach(y=>{
+    const se = kept[y]; if(!se || !se.weeks) return;
+    const tid = {};
+    Object.keys(se.teams || {}).forEach(rid=>{ const t = se.teams[rid]; if(t && t.tid) tid[rid] = t.tid; });
+    const weeks = {};
+    Object.keys(se.weeks).forEach(w=>{
+      weeks[w] = (se.weeks[w] || []).map(g=> [tid[g[0]], +g[1] || 0, tid[g[2]], +g[3] || 0]).filter(g=> g[0] && g[2]);
+    });
+    out.push({year:y, weeks});
+  });
+  const cur = {year:now, weeks:{}};
+  (S.schedule || []).forEach(g=>{
+    if(!g || g.hp == null || g.ap == null || !g.home || !g.away) return;
+    (cur.weeks[+g.week] = cur.weeks[+g.week] || []).push([g.home, +g.hp || 0, g.away, +g.ap || 0]);
+  });
+  out.push(cur);
+  return out;
+}
+function beltLine(){
+  return memo('beltLine', ()=>{
+    const start = ((S.settings||{}).chat||{}).beltStart || null;
+    const here = (id)=> !!id && !!byId(S.teams, id);
+    const reigns = [];
+    let cur = null;
+    beltSeasons().forEach(se=>{
+      Object.keys(se.weeks).map(Number).sort((a,b)=> a-b).forEach(w=>{
+        const games = (se.weeks[w] || []).filter(g=> here(g[0]) && here(g[2]));
+        if(!games.length) return;
+        /* The team holding it has left the league: it is vacant. */
+        if(cur && !here(cur.tid)){ cur.to = {y:se.year, w}; cur.end = 'gone'; cur = null; }
+        if(!cur){
+          if(!reigns.length && here(start)){
+            cur = {tid:start, from:{y:se.year, w}, how:'start', by:null, def:0, ties:0, to:null};
+            reigns.push(cur);
+          } else {
+            const rows = [];
+            games.forEach(g=>{ rows.push([g[0], +g[1] || 0]); rows.push([g[2], +g[3] || 0]); });
+            rows.sort((a,b)=> b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+            const prev = reigns.length ? reigns[reigns.length-1].tid : null;
+            cur = {tid:rows[0][0], from:{y:se.year, w}, how: reigns.length ? 'vacant' : 'first', by:prev, def:0, ties:0, to:null, pts:rows[0][1]};
+            reigns.push(cur);
+            return;     // took it with the top score: no defense this week
+          }
+        }
+        const g = games.find(x=> x[0] === cur.tid || x[2] === cur.tid);
+        if(!g) return;  // did not play: keeps it
+        const home = g[0] === cur.tid;
+        const mine = home ? g[1] : g[3], theirs = home ? g[3] : g[1], opp = home ? g[2] : g[0];
+        if(theirs > mine){
+          cur.to = {y:se.year, w}; cur.end = 'lost'; cur.lostTo = opp;
+          cur = {tid:opp, from:{y:se.year, w}, how:'won', by:cur.tid, def:0, ties:0, to:null, pts:theirs, oppPts:mine};
+          reigns.push(cur);
+        } else {
+          cur.def++;
+          if(theirs === mine) cur.ties++;
+          cur.lastDef = {y:se.year, w, opp, pts:mine, oppPts:theirs};
+        }
+      });
+    });
+    return {reigns, cur, holder: cur ? cur.tid : null};
+  });
+}
+function beltWhen(at){ return at ? 'week '+at.w+(+at.y !== +S.league.season ? ', '+at.y : '') : ''; }
+/* Worn beside the name everywhere while he holds it. */
+function beltHonor(teamId){
+  if(!beltOn() || !teamId) return null;
+  const L = beltLine();
+  if(L.holder !== teamId || !L.cur) return null;
+  return {k:'belt', icon:BELT_SVG(), t:'Holds the belt — '+plural(L.cur.def, 'defense')+' since '+beltWhen(L.cur.from)};
+}
+/* This week's title fight, while it has not been played. */
+function beltFight(){
+  if(!beltOn()) return null;
+  const L = beltLine(), h = L.holder;
+  if(!h || seasonOver()) return null;
+  const w = +S.live.week || 1;
+  if((S.schedule || []).some(g=> +g.week === w && g.hp != null && g.ap != null && (g.home === h || g.away === h))) return null;
+  let lw = null; try{ lw = liveWeek(h, w); }catch(e){}
+  let opp = lw && lw.opp ? lw.opp : null;
+  if(!opp){
+    const g = (S.schedule || []).find(x=> +x.week === w && (x.home === h || x.away === h));
+    if(g) opp = g.home === h ? g.away : g.home;
+  }
+  if(!opp || !byId(S.teams, opp)) return null;
+  const live = lw && lw.opp === opp && ((+lw.got || 0) || (+lw.oppGot || 0)) ? {a:+lw.got || 0, b:+lw.oppGot || 0} : null;
+  return {week:w, holder:h, opp, live};
+}
+function beltRecords(L){
+  const per = {};
+  L.reigns.forEach(r=>{
+    const x = per[r.tid] = per[r.tid] || {tid:r.tid, reigns:0, def:0, best:0};
+    x.reigns++; x.def += r.def; x.best = Math.max(x.best, r.def);
+  });
+  return Object.keys(per).map(k=> per[k]).sort((a,b)=> b.def - a.def || b.reigns - a.reigns || (a.tid < b.tid ? -1 : 1));
+}
+/* The last week on the books this season. */
+function beltLastWeek(){
+  const pw = playedWeeks();
+  return pw.length ? {y:+S.league.season, w:pw[pw.length-1]} : null;
+}
+const BELT_LINES = {
+  won: [
+    'The belt has a new home. {team} beat {old} {pts} to {oldPts} in week {week} and walked off with it.',
+    '{old} defended the belt {def} times. {team} put a stop to that in week {week}, {pts} to {oldPts}.{?longReign}',
+    'New champion. {team} took the belt off {old} in week {week}, {pts} to {oldPts}. Get the polish out.',
+    'In my day you had to earn a belt. {team} earned it: {pts} to {oldPts} over {old}.',
+    '{team} came for the belt and left with it. {old} had it; now {old} has a story.',
+    'Week {week}: {team} {pts}, {old} {oldPts}. The belt changes hands. Defend it or lose it — that is the whole job.',
+    '{old} had the belt for a week. {team} made sure it stayed that way: {pts} to {oldPts}.{?oneWeek}'
+  ],
+  first: [
+    'There is a belt in this league now, and {team} has it: {pts} in week {week}, the top score in the league. Beat them and it is yours.',
+    'The belt went to the best score of week {week}. That was {team}, with {pts}. Everybody else, form an orderly line.'
+  ],
+  vacant: [
+    'With {old} gone, the belt sat waiting. {team} picked it up with {pts}, the top score of week {week}.',
+    'The belt had nobody to hold it. {team} fixed that in week {week}: {pts}, the best in the league.'
+  ],
+  def: [
+    '{team} has defended the belt {def} times in a row. At some point we stop calling it luck.',
+    'Defense number {def} for {team}, this time against {opp} in week {week}. The belt is getting comfortable.',
+    '{def} straight defenses. {team} is making the belt look like part of the uniform.'
+  ],
+  intro: [
+    'There is a belt in this league now. It went to the top score of {first} and has changed hands {changes} since. {team} holds it today{defs}. Whoever beats the team holding it takes it — every game, every week, season into season.',
+    'Introducing the belt. The top score of {first} took it, and it has changed hands {changes} since. Right now it belongs to {team}{defs}. Beat them and it is yours.'
+  ]
+};
+function beltIntroText(L){
+  const first = L.reigns[0], c = L.cur;
+  const n = L.reigns.filter(r=> r.how === 'won').length;
+  return clubLine(BELT_LINES.intro, {first: first ? beltWhen(first.from) : 'week 1', changes: n === 0 ? 'no times' : n === 1 ? 'once' : n+' times',
+    team: c ? teamName(c.tid) : 'nobody', defs: c && c.def ? ', '+plural(c.def, 'defense')+' in' : ''}, 'belt-intro|'+S.league.season);
+}
+/* Said once: the belt changing hands, in the chat and to the two teams. */
+function beltAnnounce(L, r){
+  const w = r.from.w, rep = reportersOn() ? 'hal' : null;
+  if(r.how === 'start') return 0;
+  if(r.how === 'won'){
+    const prev = L.reigns[L.reigns.indexOf(r) - 1] || {def:0};
+    const ctx = {team:teamName(r.tid), old:teamName(r.by), pts:beat1(r.pts), oldPts:beat1(r.oppPts), week:w,
+      def:prev.def, longReign: prev.def >= 2, oneWeek: prev.def === 0};
+    engPost('belt:'+r.from.y+':'+w, rep, clubLine(BELT_LINES.won, ctx, 'belt|'+r.from.y+'|'+w), {belt:true});
+    notify('You took the belt', 'You beat '+teamName(r.by)+' '+beat1(r.pts)+'–'+beat1(r.oppPts)+' in week '+w+' and the belt is yours. Whoever beats you takes it.', 'good', [r.tid]);
+    notify('You lost the belt', teamName(r.tid)+' beat you '+beat1(r.pts)+'–'+beat1(r.oppPts)+' in week '+w+' and took the belt'+
+      (prev.def ? ' after '+plural(prev.def, 'defense') : '')+'. Beat them and it is yours again.', 'bad', [r.by]);
+    return 1;
+  }
+  const ctx = {team:teamName(r.tid), old: r.by ? teamName(r.by) : '', pts:beat1(r.pts), week:w};
+  engPost('belt:'+r.from.y+':'+w, rep, clubLine(r.how === 'vacant' ? BELT_LINES.vacant : BELT_LINES.first, ctx, 'belt|'+r.from.y+'|'+w), {belt:true});
+  notify('You have the belt', 'The top score of week '+w+' ('+beat1(r.pts)+') — the belt is yours. Whoever beats you takes it.', 'good', [r.tid]);
+  return 1;
+}
+function beltKey(r){ return r.from.y+':'+r.from.w+':'+r.tid; }
+function beltRun(){
+  if(!beltOn() || !S.teams || S.teams.length < 2) return 0;
+  const L = beltLine();
+  if(!L.reigns.length) return 0;
+  const B = eng().belt, now = Date.now();
+  /* The first time: everything so far is history, said in one post. */
+  if(!B.intro){
+    B.intro = now;
+    L.reigns.forEach(r=> B.told['r:'+beltKey(r)] = now);
+    if(L.cur) for(let m = 5; m <= L.cur.def; m += 5) B.told['d:'+beltKey(L.cur)+':'+m] = now;
+    engPost('belt:intro', reportersOn() ? 'hal' : null, beltIntroText(L), {belt:true});
+    engQuiet++;
+    return 0;
+  }
+  /* Only what happened in the last week on the books is news. Anything older
+     that turns up — a score put right — is filed without a word. */
+  const last = beltLastWeek();
+  const fresh = (at)=> !!last && !!at && +at.y === last.y && +at.w === last.w;
+  let n = 0;
+  L.reigns.forEach(r=>{
+    const k = 'r:'+beltKey(r);
+    if(B.told[k]) return;
+    B.told[k] = now; engQuiet++;
+    if(fresh(r.from)) n += beltAnnounce(L, r);
+  });
+  const c = L.cur;
+  if(c && c.def >= 5){
+    const m = Math.floor(c.def / 5) * 5, k = 'd:'+beltKey(c)+':'+m;
+    if(!B.told[k]){
+      B.told[k] = now; engQuiet++;
+      if(fresh(c.lastDef) && c.def === m){
+        engPost('beltd:'+beltKey(c)+':'+m, reportersOn() ? 'hal' : null,
+          clubLine(BELT_LINES.def, {team:teamName(c.tid), def:c.def, opp:teamName(c.lastDef.opp), week:c.lastDef.w}, 'beltd|'+beltKey(c)+'|'+m), {belt:true});
+        n++;
+      }
+    }
+  }
+  const keys = Object.keys(B.told);
+  if(keys.length > 300) keys.sort((a,b)=> B.told[a] - B.told[b]).slice(0, keys.length - 300).forEach(k=> delete B.told[k]);
+  return n;
+}
+ACT.beltStart = (d, el)=>{
+  if(!isCommish()) return toast('Commissioners only','bad');
+  const v = String((el && el.value) || '');
+  S.settings.chat = S.settings.chat || {};
+  if(v && byId(S.teams, v)) S.settings.chat.beltStart = v; else delete S.settings.chat.beltStart;
+  clearCapCache();
+  /* The whole line is worked out again; none of it is news. */
+  const B = eng().belt, now = Date.now();
+  beltLine().reigns.forEach(r=> B.told['r:'+beltKey(r)] = now);
+  save(); render();
+  toast(v ? teamName(v)+' started with the belt' : 'The top score of the first week took the belt', 'good');
+};
+function beltTab(){
+  const L = beltLine(), me = actingTeam(), commish = isCommish();
+  const start = ((S.settings||{}).chat||{}).beltStart || '';
+  const startPick = commish ? '<div class="panel"><div class="ph"><h3>Where it started</h3></div><div class="pb">'+
+    '<label class="f"><span>Who started with the belt</span><select data-a="beltStart">'+
+    '<option value="">The top score of the first week</option>'+
+    S.teams.map(t=> '<option value="'+esc(t.id)+'"'+(start === t.id ? ' selected' : '')+'>'+esc(t.name)+'</option>').join('')+'</select></label>'+
+    '<div class="hint">For a league that wants last season’s champion to start with it. Changing it works the whole line out again from week 1.</div></div></div>' : '';
+  if(!L.reigns.length){
+    return '<div class="grid g2" style="align-items:start"><div class="panel"><div class="ph"><h3>The belt</h3></div><div class="pb"><div class="empty-state">'+
+      BELT_SVG('beltbig')+'<h3>Up for grabs</h3><p>Once the first week is played, the top score takes the belt. From then on, whoever beats the team holding it takes it — '+
+      'and a tie keeps it where it is.</p></div></div></div>'+startPick+'</div>';
+  }
+  const c = L.cur, f = beltFight();
+  const holder = c ? '<div class="beltcard">'+BELT_SVG('beltbig')+'<div style="min-width:0"><div class="tiny dim">Held by</div>'+
+      '<div class="bc-name">'+esc(teamName(c.tid))+'</div>'+
+      '<div class="tiny dim">since '+esc(beltWhen(c.from))+' · '+plural(c.def, 'defense')+(c.ties ? ' ('+c.ties+' of them a tie)' : '')+'</div></div></div>'
+    : '<div class="tiny dim">Nobody holds it right now.</div>';
+  let odds = ''; if(f){ try{ odds = oddsBarHTML(f.holder, f.opp); }catch(e){} }
+  const fight = f ? '<div class="beltfight"><div class="flabel">Week '+f.week+'’s title fight</div>'+
+      '<div class="bf-row"><b>'+esc(teamName(f.holder))+'</b><span class="tiny dim">defends against</span><b>'+esc(teamName(f.opp))+'</b></div>'+
+      (f.live ? '<div class="bf-row num"><span>'+beat1(f.live.a)+'</span><span>'+beat1(f.live.b)+'</span></div>' : '')+odds+'</div>'
+    : (c && !seasonOver() ? '<div class="beltfight tiny dim">No title fight this week — '+esc(teamName(c.tid))+' does not play, and keeps it.</div>' : '');
+  const recs = beltRecords(L);
+  const line = L.reigns.slice().reverse().map((r, i)=>{
+    const n = L.reigns.length - i;
+    const how = r.how === 'won' ? 'beat '+esc(teamName(r.by))+' '+beat1(r.pts)+'–'+beat1(r.oppPts)
+      : r.how === 'first' ? 'the top score, '+beat1(r.pts)
+      : r.how === 'vacant' ? 'picked it up when it fell vacant'
+      : 'started with it';
+    const end = !r.to ? '<b class="good">holds it</b>'
+      : r.end === 'lost' ? 'lost it to '+esc(teamName(r.lostTo))+' in '+esc(beltWhen(r.to)) : 'left the league';
+    return '<div class="beltrow'+(r.tid === me ? ' me' : '')+'"><span class="br-n num">'+n+'</span><div class="br-main"><b>'+esc(teamName(r.tid))+'</b>'+
+      '<div class="tiny dim">'+esc(beltWhen(r.from))+' · '+how+'</div><div class="tiny">'+plural(r.def, 'defense')+' · '+end+'</div></div></div>';
+  }).join('');
+  const changes = L.reigns.filter(r=> r.how === 'won').length;
+  return '<div class="grid g2" style="align-items:start"><div class="stack">'+
+    '<div class="panel"><div class="ph"><h3>The belt</h3></div><div class="pb">'+holder+fight+'</div></div>'+
+    '<div class="panel"><div class="ph"><h3>Records</h3></div><div class="pb tight"><table class="beltrec"><thead><tr><th>Team</th>'+
+      '<th class="num">Reigns</th><th class="num">Defenses</th><th class="num">Longest</th></tr></thead><tbody>'+
+      recs.map(x=> '<tr'+(x.tid === me ? ' class="me"' : '')+'><td>'+esc(teamName(x.tid))+(x.tid === L.holder ? ' '+BELT_SVG() : '')+'</td>'+
+        '<td class="num">'+x.reigns+'</td><td class="num">'+x.def+'</td><td class="num">'+x.best+'</td></tr>').join('')+'</tbody></table>'+
+      '<div class="hint" style="margin:8px 12px 10px">First won in '+esc(beltWhen(L.reigns[0].from))+'; it has changed hands '+
+        (changes === 1 ? 'once' : changes+' times')+'. Whoever beats the team holding it takes it, and a tie keeps it where it is.</div></div></div>'+
+    '</div><div class="stack">'+
+    '<div class="panel"><div class="ph"><h3>The line</h3><div class="spacer"></div><span class="tiny dim">newest first</span></div><div class="pb tight">'+line+'</div></div>'+
+    startPick+'</div></div>';
+}
+
+/* ============================================================
+   THE OWNER'S BOX
+   Every team answers to an owner — made up, but with opinions. Each wants
+   something different: a title now, value for every dollar, a team built to
+   last, or headlines. He sets three goals for the season, keeps a
+   job-security meter on his GM that moves with the standings, the points, the
+   last three games, the trades, the cap and the future — weighted by what he
+   wants — and when the season is over he decides: an extension, another year,
+   a warning, or he sells the team and somebody new walks in. The Hot Seat
+   ranks every GM. What an owner says to his GM is for that GM; the meter, the
+   goals and the verdicts are for everybody.
+   ============================================================ */
+function ownersOn(){ return ((S.settings||{}).chat||{}).owners !== false; }
+const OWNER_WANTS = {
+  now:   {label:'A title, now',            short:'a title now',  col:'#B5432F', w:{stand:45, score:20, form:15, trade:10, cap:5,  fut:5}},
+  money: {label:'Value for every dollar',  short:'value',        col:'#2F7A55', w:{stand:25, score:10, form:10, trade:15, cap:25, fut:15}},
+  build: {label:'A team built to last',    short:'the long game', col:'#3A6EA5', w:{stand:20, score:10, form:5,  trade:15, cap:15, fut:35}},
+  show:  {label:'Headlines and fireworks', short:'headlines',    col:'#8E4AB5', w:{stand:25, score:25, form:15, trade:25, cap:5,  fut:5}}
+};
+const OWNER_PARTS = [['stand','Where you stand'], ['score','Points scored'], ['form','The last three games'],
+  ['trade','Trades this season'], ['cap','Cap room, this year and next'], ['fut','Picks and young talent']];
+const OWNER_CAST = [
+  {k:'whitcomb',  name:'Dale Whitcomb',    want:'now',   bio:'Sells trucks off three billboards on the interstate. Wants a parade, and wants it this year.'},
+  {k:'castellano',name:'Rhonda Castellano',want:'now',   bio:'Owns the biggest steakhouse in town and has never once ordered anything medium.'},
+  {k:'thornbury', name:'Buck Thornbury',   want:'now',   bio:'Made his money in oil and his name in trophies. Measures seasons in rings.'},
+  {k:'kincaid',   name:'Vera Kincaid',     want:'now',   bio:'A former college shot-put champion. Believes second place is a polite word for losing.'},
+  {k:'pike',      name:'Marjorie Pike',    want:'money', bio:'Old shipping money. Reads the cap sheet before the box score.'},
+  {k:'fitch',     name:'Leonard Fitch',    want:'money', bio:'A retired actuary who thinks a bad contract is a moral failing.'},
+  {k:'somerset',  name:'Priya Somerset',   want:'money', bio:'Built a chain of laundromats one quarter at a time. Spends nothing she cannot account for.'},
+  {k:'hennessy',  name:'Walt Hennessy',    want:'money', bio:'Runs a credit union and audits his own grocery receipts.'},
+  {k:'abernathy', name:'Gus Abernathy',    want:'build', bio:'Made a fortune in frozen pizza. Thinks in five-year plans.'},
+  {k:'okafor',    name:'June Okafor',      want:'build', bio:'A tree farmer who plants things she will not see grow, on purpose.'},
+  {k:'brandt',    name:'Silas Brandt',     want:'build', bio:'Collects first editions and first-round picks, in that order.'},
+  {k:'bellamy',   name:'Corinne Bellamy',  want:'build', bio:'Ran a school district for twenty years. Believes in development, and in detention.'},
+  {k:'vale',      name:'Tiffani Vale',     want:'show',  bio:'Produces a reality show nobody admits to watching. Wants headlines.'},
+  {k:'benedetti', name:'Rocco Benedetti',  want:'show',  bio:'Owns four nightclubs and a boat named after himself.'},
+  {k:'holloway',  name:'Lance Holloway',   want:'show',  bio:'A TV weatherman turned car-wash king. Loves a big number and a bigger moment.'},
+  {k:'starling',  name:'Mimi Starling',    want:'show',  bio:'Hosts a podcast about her other podcast.'}
+];
+const OWNER_BY = {}; OWNER_CAST.forEach(o=> OWNER_BY[o.k] = o);
+const OWNER_BANDS = [[80, 'untouchable', 'Untouchable', 'ok'], [60, 'safe', 'Safe', 'ok'], [40, 'warm', 'Warm seat', 'warn'],
+  [20, 'hot', 'Hot seat', 'owbad'], [0, 'desk', 'Clear your desk', 'owbad']];
+function ownerBand(v){ return OWNER_BANDS.find(b=> v >= b[0]) || OWNER_BANDS[OWNER_BANDS.length-1]; }
+function ownerHot(v){ const b = ownerBand(v)[1]; return b === 'hot' || b === 'desk'; }
+function ownerStore(){ return eng().owners; }
+function ownerEras(tid){
+  const x = (ownerStore().t || {})[tid];
+  return (x && Array.isArray(x.eras) ? x.eras : []).filter(e=> e && OWNER_BY[e.o] && +e.from).slice().sort((a,b)=> a.from - b.from);
+}
+/* Who would own each team that has nobody on file yet: the cast shuffled by
+   the league and dealt in team order — the same on every phone, and never the
+   same owner twice. */
+function ownerDeal(){
+  return memo('ownerDeal', ()=>{
+    const order = beatShuffle(OWNER_CAST.map(o=> o.k), beatRand('owners|'+(histRoot() || S.league.name || 'league')));
+    const ids = (S.teams || []).map(t=> t.id).slice().sort();
+    const used = {}, out = {};
+    ids.forEach(id=>{ const e = ownerEras(id); if(e.length) used[e[e.length-1].o] = 1; });
+    let i = 0;
+    ids.forEach(id=>{
+      if(ownerEras(id).length) return;
+      let k = null;
+      for(let j = 0; j < order.length; j++){ const c = order[(i + j) % order.length]; if(!used[c]){ k = c; i = i + j + 1; break; } }
+      if(!k) k = order[(i++) % order.length];
+      out[id] = k; used[k] = 1;
+    });
+    return out;
+  });
+}
+function ownerKeyFor(tid, y){
+  const yr = +y || +S.league.season;
+  const all = ownerEras(tid), had = all.filter(e=> +e.from <= yr);
+  if(had.length) return had[had.length-1].o;
+  if(all.length) return all[0].o;
+  return ownerDeal()[tid] || OWNER_CAST[0].k;
+}
+function bossOf(tid, y){ return OWNER_BY[ownerKeyFor(tid, y)] || OWNER_CAST[0]; }
+function ownerWant(tid, y){ return bossOf(tid, y).want; }
+function ownerSince(tid){
+  const yr = +S.league.season, had = ownerEras(tid).filter(e=> +e.from <= yr);
+  return had.length ? +had[had.length-1].from : yr;
+}
+function ownerSeason(tid, y){ const x = (ownerStore().t || {})[tid]; return x && x.s ? (x.s[+y || +S.league.season] || null) : null; }
+function ownerVerdict(tid, y){ const v = (ownerSeason(tid, y) || {}).verdict; return v || null; }
+/* A new owner for a team that has been sold: nobody another team has, and
+   never one this team has had. */
+function ownerNextKey(tid, y){
+  const taken = {};
+  S.teams.forEach(t=>{ if(t.id !== tid) taken[ownerKeyFor(t.id, y + 1)] = 1; });
+  ownerEras(tid).forEach(e=> taken[e.o] = 1);
+  taken[ownerKeyFor(tid, y)] = 1;
+  const order = beatShuffle(OWNER_CAST.map(o=> o.k), beatRand('owners-next|'+tid+'|'+y));
+  return order.find(k=> !taken[k]) || order[0];
+}
+function ownerPicHTML(o){
+  return '<span class="owpic" style="--ow:'+(OWNER_WANTS[o.want] || OWNER_WANTS.now).col+'" aria-hidden="true">'+esc(initialsOf(o.name).toUpperCase())+'</span>';
+}
+
+/* ---- What the meter is made of ---------------------------------------------------- */
+function ownerRegOver(){ return (+S.live.week || 1) > lastRegularWeek(); }
+function ownerInField(tid){ try{ return playoffField().some(t=> t && t.id === tid); }catch(e){ return false; } }
+function ownerPlayoff(tid){
+  /* Before the regular season is over there are no playoff games to count. */
+  if(!ownerRegOver()) return {won:0, out:false, champ:null};
+  const B = memo('ownerPB', ()=>{
+    let pb = []; try{ pb = playoffBracket() || []; }catch(e){}
+    let champ = null; try{ champ = bracketChampion(pb); }catch(e){}
+    return {pb, champ};
+  });
+  return memo('ownerPO|'+tid, ()=>{
+    let won = 0, out = false;
+    B.pb.forEach(rd=> (rd.games || []).forEach(g=>{
+      const a = g.a && g.a.team ? g.a.team.id : null, b = g.b && g.b.team ? g.b.team.id : null;
+      if(a !== tid && b !== tid) return;
+      if(g.through === tid) won++;
+      else if(g.through) out = true;
+    }));
+    return {won, out, champ:B.champ};
+  });
+}
+/* This season's regular-season record, and how many games are left in it. */
+function ownerRegRecord(tid){
+  const R = lastRegularWeek();
+  let w = 0, l = 0, t = 0;
+  (S.schedule || []).forEach(g=>{
+    if(!g || +g.week > R || (g.home !== tid && g.away !== tid) || g.hp == null || g.ap == null) return;
+    const m = g.home === tid ? g.hp - g.ap : g.ap - g.hp;
+    if(m > 0) w++; else if(m < 0) l++; else t++;
+  });
+  return {w, l, t, left: Math.max(0, R - (w + l + t))};
+}
+function ownerPfOrder(){
+  return memo('ownerPF', ()=> S.teams.slice().sort((a,b)=> (+teamRecord(b).pf || 0) - (+teamRecord(a).pf || 0) || (a.id < b.id ? -1 : 1)).map(t=> t.id));
+}
+function ownerWorth(kind){
+  return memo('ownerWorth|'+kind, ()=>{
+    const y = +S.league.season, val = {};
+    S.teams.forEach(t=>{ val[t.id] = sum(teamPlayers(t.id).map(p=>{ try{ return +playerWorth(p, y)[kind] || 0; }catch(e){ return 0; } })); });
+    const order = S.teams.map(t=> t.id).sort((a,b)=> val[b] - val[a] || (a < b ? -1 : 1));
+    const r = {}; order.forEach((id, i)=> r[id] = i + 1);
+    return r;
+  });
+}
+function ownerFirsts(tid, years){
+  return (S.picks || []).filter(k=> k && k.ownerTeamId === tid && +k.round === 1 && years.indexOf(+k.year) >= 0).length;
+}
+function ownerGrades(tid, y, since){
+  const G = eng().grades || {};
+  return Object.keys(G).map(k=> G[k]).filter(g=> g && +g.s === +y && (+g.at || 0) >= (since || 0))
+    .map(g=> (g.rows || []).find(r=> r[0] === tid)).filter(Boolean);
+}
+function ownerParts(tid){
+  return memo('ownerParts|'+tid, ()=>{
+    const y = +S.league.season, N = Math.max(2, S.teams.length);
+    const rs = (rank)=> 100 * (N - rank) / (N - 1);
+    const rec = ownerRegRecord(tid), gp = rec.w + rec.l + rec.t;
+    const shrink = (v)=> 50 + (v - 50) * Math.min(1, gp / 4);
+    let rank = N; try{ const i = standings().findIndex(t=> t && t.id === tid); if(i >= 0) rank = i + 1; }catch(e){}
+    let stand = shrink(rs(rank)), standNote = gp ? ordinal(rank)+' of '+N : 'no games yet';
+    if(ownerRegOver() && ownerInField(tid)){
+      const po = ownerPlayoff(tid);
+      stand = Math.max(stand, po.champ === tid ? 100 : 72 + 6 * po.won);
+      standNote = po.champ === tid ? 'champions' : po.out ? 'out of the playoffs' : po.champ ? 'out of the playoffs' : 'in the playoffs';
+    }
+    const pfRank = ownerPfOrder().indexOf(tid) + 1 || N;
+    const games = (S.schedule || []).filter(g=> g && g.hp != null && g.ap != null && (g.home === tid || g.away === tid))
+      .sort((a,b)=> b.week - a.week).slice(0, 3);
+    let fw = 0, fl = 0, ft = 0;
+    games.forEach(g=>{ const m = g.home === tid ? g.hp - g.ap : g.ap - g.hp; if(m > 0) fw++; else if(m < 0) fl++; else ft++; });
+    const want = ownerWant(tid);
+    const gr = ownerGrades(tid, y), gpts = gr.map(r=> GRADE_PTS[r[1]] != null ? GRADE_PTS[r[1]] : 2);
+    const capOf = (yr)=>{
+      const cap = +capForYear(yr) || 0; if(!cap) return 50;
+      const pct = (+capSpace(tid, yr) || 0) / cap;
+      return pct >= 0.08 ? 100 : pct >= 0 ? 50 + pct / 0.08 * 50 : Math.max(0, 50 + pct * 500);
+    };
+    const firsts = ownerFirsts(tid, [y + 1, y + 2]), futRank = ownerWorth('future')[tid] || N;
+    return {
+      stand:{v:stand, note:standNote},
+      score:{v:shrink(rs(pfRank)), note: gp ? ordinal(pfRank)+' of '+N : 'no games yet'},
+      form:{v: games.length ? 100 * (fw + ft / 2) / games.length : 50, note: games.length ? fw+'–'+fl+(ft ? '–'+ft : '') : 'no games yet'},
+      trade:{v: gr.length ? Math.min(100, 100 * sum(gpts) / gpts.length / 4) : (want === 'show' ? 40 : 50),
+        note: gr.length ? plural(gr.length, 'trade')+' graded, '+gradeFromPts(sum(gpts) / gpts.length)+' on average' : 'none graded yet'},
+      cap:{v:(capOf(y) + capOf(y + 1)) / 2, note: money(+capSpace(tid, y) || 0)+' now · '+money(+capSpace(tid, y + 1) || 0)+' next year'},
+      fut:{v: 0.5 * Math.min(100, 20 + firsts * 20) + 0.5 * rs(futRank),
+        note: plural(firsts, 'first-rounder')+' in the next two drafts · '+ordinal(futRank)+' in young value'}
+    };
+  });
+}
+function ownerMeter(tid){
+  return memo('ownerMeter|'+tid, ()=>{
+    const P = ownerParts(tid), W = (OWNER_WANTS[ownerWant(tid)] || OWNER_WANTS.now).w;
+    let v = 0, ws = 0;
+    Object.keys(W).forEach(k=>{ v += W[k] * ((P[k] || {}).v || 0); ws += W[k]; });
+    v = ws ? v / ws : 50;
+    const s = ownerSeason(tid);
+    ((s && s.g) || []).forEach(g=>{ const st = ownerGoalStatus(tid, g).st; if(st === 'done') v += 6; else if(st === 'failed') v -= 6; });
+    const prev = ownerVerdict(tid, +S.league.season - 1);
+    if(prev && prev.o === ownerKeyFor(tid)) v += prev.call === 'ext' ? 5 : prev.call === 'notice' ? -5 : 0;
+    return Math.max(1, Math.min(99, Math.round(v)));
+  });
+}
+/* Since the reading before the last week on the books. */
+function ownerMove(tid){
+  const y = +S.league.season, book = ((ownerStore().snap || {})[y]) || {};
+  const pw = playedWeeks(), W = pw.length ? pw[pw.length-1] : 0;
+  const ks = Object.keys(book).map(Number).filter(w=> w < W).sort((a,b)=> b-a);
+  if(!ks.length) return null;
+  const was = +(((book[ks[0]] || {}).v || {})[tid]);
+  if(!isFinite(was) || !was) return null;
+  return ownerMeter(tid) - was;
+}
+function ownerMoveHTML(mv){
+  if(mv == null) return '';
+  return mv > 0 ? '<span class="owmove good">▲'+mv+'</span>' : mv < 0 ? '<span class="owmove bad">▼'+Math.abs(mv)+'</span>' : '<span class="owmove dim">–</span>';
+}
+
+/* ---- The goals ------------------------------------------------------------------------- */
+const OWNER_GOAL_W = {
+  now:   {title:5, playoffs:4, pwin:3, wins:3, pf:2, belt:2, trade:1, cap:0.4, firsts:0.3},
+  money: {cap:5, trade:3, wins:2, playoffs:2, firsts:2, pf:1, title:1, pwin:1, belt:1},
+  build: {firsts:5, cap:3, trade:2, playoffs:2, wins:2, belt:1, pf:1, title:0.5, pwin:0.5},
+  show:  {pf:4, belt:4, trade:4, pwin:3, title:2, playoffs:2, wins:2, cap:0.3, firsts:0.3}
+};
+function ownerGoalLabel(g){
+  const n = +g.n || 0;
+  switch(g.k){
+    case 'title': return 'Win the title';
+    case 'playoffs': return 'Make the playoffs';
+    case 'pwin': return 'Win a playoff game';
+    case 'wins': return 'Win '+n+' games';
+    case 'pf': return n <= 1 ? 'Score the most points in the league' : 'Finish in the top '+n+' for points scored';
+    case 'cap': return 'Go into next season with '+money(n)+' of cap room';
+    case 'firsts': return n <= 1 ? 'Own a first-round pick in next year’s draft' : 'Own '+n+' first-round picks in next year’s draft';
+    case 'trade': return 'Make a trade that grades B or better';
+    case 'belt': return n ? 'Still hold the belt when the season ends' : 'Take the belt';
+  }
+  return String(g.k);
+}
+function ownerGoalStatus(tid, g, y){
+  const yr = +y || +S.league.season, s = ownerSeason(tid, yr), n = +g.n || 0;
+  const res = (st, note)=> ({st, note: note || ''});
+  /* A season that is over keeps what was said at the verdict. */
+  if(yr !== +S.league.season){
+    const f = ((s && s.verdict && s.verdict.goals) || []).find(x=> x.k === g.k && +x.n === n);
+    return res(f ? f.st : 'open');
+  }
+  const over = seasonOver(), reg = ownerRegOver();
+  switch(g.k){
+    case 'title': {
+      const po = ownerPlayoff(tid);
+      if(po.champ) return po.champ === tid ? res('done', 'champions') : res('failed', teamName(po.champ)+' won it');
+      if(reg && !ownerInField(tid)) return res('failed', 'missed the playoffs');
+      if(po.out) return res('failed', 'knocked out');
+      return res('open', reg ? 'still alive' : '');
+    }
+    case 'playoffs': {
+      if(reg) return ownerInField(tid) ? res('done', 'in') : res('failed', 'missed them');
+      let r = 0; try{ r = standings().findIndex(t=> t && t.id === tid) + 1; }catch(e){}
+      const size = +((S.settings.playoffs || {}).teams) || 0;
+      return res('open', r ? 'now '+ordinal(r)+(size ? ' — the top '+size+' get in' : '') : '');
+    }
+    case 'pwin': {
+      const po = ownerPlayoff(tid);
+      if(po.won) return res('done', 'won one');
+      if(reg && !ownerInField(tid)) return res('failed', 'missed the playoffs');
+      if(po.out || po.champ) return res('failed', 'went out without one');
+      return res('open');
+    }
+    case 'wins': {
+      const r = ownerRegRecord(tid);
+      if(r.w >= n) return res('done', plural(r.w, 'win'));
+      if(r.w + r.left < n) return res('failed', plural(r.w, 'win')+', '+r.left+' to play');
+      return res('open', r.w+' so far, '+r.left+' to play');
+    }
+    case 'pf': {
+      const rk = ownerPfOrder().indexOf(tid) + 1;
+      if(reg) return rk && rk <= n ? res('done', 'finished '+ordinal(rk)) : res('failed', 'finished '+ordinal(rk || S.teams.length));
+      return res('open', rk ? 'now '+ordinal(rk) : '');
+    }
+    case 'cap': {
+      const sp = +capSpace(tid, yr + 1) || 0;
+      if(over) return sp >= n ? res('done', money(sp)) : res('failed', money(sp));
+      return res('open', money(sp)+' now');
+    }
+    case 'firsts': {
+      const c = ownerFirsts(tid, [yr + 1]);
+      if(c >= n) return res('done', c+' now');
+      if(over) return res('failed', c+' at the end');
+      return res('open', c+' now');
+    }
+    case 'trade': {
+      const hit = ownerGrades(tid, yr, s ? +s.at || 0 : 0).some(r=> (GRADE_PTS[r[1]] || 0) >= 3);
+      if(hit) return res('done');
+      if(over) return res('failed', 'none');
+      let shut = false; try{ shut = tradesShut(); }catch(e){}
+      if(shut) return res('failed', 'the deadline has passed');
+      return res('open');
+    }
+    case 'belt': {
+      if(!beltOn()) return res('open', 'the belt is switched off');
+      const L = beltLine(), sw = s ? +s.w || 1 : 1;
+      if(n){
+        if(L.reigns.some(r=> r.tid === tid && r.to && +r.to.y === yr && +r.to.w >= sw)) return res('failed', 'lost it');
+        if(over) return L.holder === tid ? res('done', 'kept it') : res('failed', 'lost it');
+        return res('open', L.holder === tid ? 'holding it' : '');
+      }
+      if(L.reigns.some(r=> r.tid === tid && +r.from.y === yr && +r.from.w >= sw && r.how !== 'start')) return res('done', 'took it');
+      if(over) return res('failed', 'never got it');
+      return res('open', L.holder ? teamName(L.holder)+' has it' : '');
+    }
+  }
+  return res('open');
+}
+function ownerTier(tid){
+  const N = S.teams.length, r0 = ownerRegRecord(tid);
+  let order = null;
+  if(r0.w + r0.l + r0.t >= 3){ try{ order = standings().map(t=> t.id); }catch(e){} }
+  if(!order){ const r = ownerWorth('now'); order = S.teams.map(t=> t.id).sort((a,b)=> (r[a] || N) - (r[b] || N)); }
+  const i = order.indexOf(tid);
+  return i < N / 3 ? 'top' : i >= N - N / 3 ? 'low' : 'mid';
+}
+/* Three goals that still mean something, picked by what he wants and where the
+   team is — the same on every phone. */
+function ownerPickGoals(tid){
+  const y = +S.league.season, N = S.teams.length;
+  const W = OWNER_GOAL_W[ownerWant(tid)] || OWNER_GOAL_W.now, tier = ownerTier(tid);
+  const TM = ({top:{title:1.6, firsts:0.4, cap:0.8, wins:1.1}, mid:{}, low:{title:0.05, pwin:0.4, playoffs:0.6, firsts:1.6, cap:1.3}})[tier] || {};
+  const wt = (k)=> (W[k] || 0) * (TM[k] != null ? TM[k] : 1);
+  const reg = ownerRegOver(), po = ownerPlayoff(tid), inField = ownerInField(tid);
+  const cand = [];
+  const add = (k, n)=>{ const w = wt(k); if(w > 0) cand.push({k, n, w}); };
+  if(!reg) add('playoffs', 0);
+  const alive = (!reg || inField) && !po.out && !po.champ;
+  if(alive) add('title', 0);
+  if(alive && !po.won) add('pwin', 0);
+  if(!reg){
+    const r = ownerRegRecord(tid);
+    if(r.left >= 2){
+      const pr = tier === 'top' ? 0.65 : tier === 'mid' ? 0.5 : 0.35;
+      const n = Math.max(r.w + 1, Math.round(r.w + r.left * pr));
+      if(n <= r.w + r.left) add('wins', n);
+    }
+    add('pf', tier === 'top' ? 3 : tier === 'mid' ? Math.ceil(N / 2) : Math.max(1, N - 3));
+  }
+  { const cap = +capForYear(y + 1) || +capForYear(y) || 0, sp = +capSpace(tid, y + 1) || 0;
+    if(cap) add('cap', Math.round(Math.max(cap * 0.05, sp + cap * 0.04))); }
+  if((S.picks || []).some(k=> k && +k.year === y + 1 && +k.round === 1)) add('firsts', Math.min(3, ownerFirsts(tid, [y + 1]) + 1));
+  let shut = false; try{ shut = tradesShut(); }catch(e){}
+  if(!shut) add('trade', 0);
+  if(beltOn()) add('belt', beltLine().holder === tid ? 1 : 0);
+  const rnd = beatRand('owner-goals|'+tid+'|'+y+'|'+ownerKeyFor(tid, y));
+  const out = [];
+  while(out.length < 3 && cand.length){
+    const tot = sum(cand.map(c=> c.w));
+    let r = rnd() * tot, i = 0;
+    while(i < cand.length - 1 && (r -= cand[i].w) > 0) i++;
+    const c = cand.splice(i, 1)[0];
+    out.push({k:c.k, n:c.n});
+    /* A title already says win a playoff game. */
+    if(c.k === 'title'){ const j = cand.findIndex(x=> x.k === 'pwin'); if(j >= 0) cand.splice(j, 1); }
+  }
+  return out;
+}
+
+/* ---- What he says ------------------------------------------------------------------------ */
+const OWNER_LINES = {
+  intro: {
+    now:   ['I did not buy {team} to watch it grow. I bought it to win. Get me a title, and get it soon.',
+            'Let me be clear about one thing: banners. I want banners. Everything else is a rounding error.'],
+    money: ['I have read every contract on this roster. Twice. Spend my money like it is yours — carefully.',
+            'Winning is nice. Winning cheaply is nicer. Show me value and we will get along fine.'],
+    build: ['I plant trees I will not sit under. Build me a team that is still good in five years.',
+            'Do not sell the future for one good Sunday. Picks, young legs, room under the cap — that is how dynasties are made.'],
+    show:  ['People should be talking about {team}. Make trades, score points, give me something for the highlight reel.',
+            'Boring is the only thing I will not forgive. Win big, lose loud, but never be dull.']
+  },
+  w_top: {
+    now:   ['{pts} points. The best in the league. That is what a contender looks like. Do it again.',
+            'Top score in week {week} and a win. I could get used to this. Do not let me get used to it and then stop.'],
+    money: ['{pts} points, top of the league. I worked out what each one cost me. Beautiful.',
+            'Best score in the league this week. That is what I call a return on investment.'],
+    build: ['{pts} and the top score of the week. The young ones are coming along. Stay patient.',
+            'A league-best {pts}. Good. Do not let it talk you into mortgaging next year.'],
+    show:  ['{pts}! The whole league saw that. My phone has not stopped buzzing.',
+            'Top score of the week. That is a headline. I want one every week.']
+  },
+  w_blow: {
+    now:   ['{by} points. You did not beat {opp}, you buried them. That is the standard.',
+            'A {by}-point win. Good. Now do it to somebody who matters.'],
+    money: ['Won by {by}. Points you did not need are points I paid for, but I will allow it.',
+            '{pts} to {oppPts}. Efficient enough. Do not get greedy.'],
+    build: ['{by} points over {opp}. The plan is working. Keep working the plan.',
+            'A comfortable one over {opp}. Enjoy it, then get back to building.'],
+    show:  ['{pts} to {oppPts}. Now that is entertainment.',
+            'We beat {opp} by {by}. I want the highlights on a loop in the lobby.']
+  },
+  w_close: {
+    now:   ['Won by {by}. I do not care how. I care that it says W.',
+            'That was too close against {opp}. A win is a win. A close win is a warning.'],
+    money: ['{by} points. A win at the lowest possible price. I approve, nervously.',
+            'Won by a hair. Next time I would like a little more margin for my money.'],
+    build: ['Closer than I would like, but young teams learn to win close ones. Good.',
+            '{by} points over {opp}. Character. Bank it.'],
+    show:  ['A {by}-point thriller! That is the kind of finish people remember.',
+            'A nail-biter over {opp}. My heart cannot take it and I would not change a thing.']
+  },
+  w: {
+    now:   ['A win over {opp}. Good. Keep stacking them.',
+            '{pts} to {oppPts}. That is the job. Do the job every week.'],
+    money: ['A win against {opp}. Sensible. I like sensible.',
+            '{pts} points and a win. The books balance. Carry on.'],
+    build: ['A win over {opp}. Progress. Small steps are still steps.',
+            'Good result. Keep an eye on next year while you win this one.'],
+    show:  ['Beat {opp}. Fine. Next time make it louder.',
+            '{pts} points and a W. Solid. I want spectacular.']
+  },
+  tie: {
+    now:   ['A tie. Nobody has ever thrown a parade for a tie.',
+            '{pts} each. I do not know what that is, but it is not winning.'],
+    money: ['Half a win for the full price. Not my favorite kind of deal.',
+            'A tie. At least nobody can say we overpaid for a loss.'],
+    build: ['A tie with {opp}. Fine. Next year we will not need the coin flip.',
+            'Level at {pts}. Learn from it.'],
+    show:  ['A tie? Even the drama could not make up its mind.',
+            '{pts} apiece. Weird. Weird is better than boring, but only just.']
+  },
+  l_close: {
+    now:   ['Lost by {by}. {by}! Find me those points.',
+            'A {by}-point loss to {opp}. Close does not count. Ask anybody with a ring.'],
+    money: ['Lost by {by}. Somewhere on that bench was a bargain that would have covered it.',
+            'So close against {opp}. I hate paying for almost.'],
+    build: ['A close loss. Painful, but the young ones will remember it. So will I.',
+            'Lost by {by}. Do not panic, and do not sell anything over it.'],
+    show:  ['Lost by {by}? Somebody get me a recount.',
+            'A heartbreaker against {opp}. At least it was a good show.']
+  },
+  l: {
+    now:   ['A loss to {opp}. I do not pay for losses.',
+            '{oppPts} to {pts}. Explain it to me. Slowly.'],
+    money: ['Lost to {opp}. Every loss makes every contract on this team look worse.',
+            '{pts} points. That is not what I am paying for.'],
+    build: ['A loss to {opp}. Disappointing, but I care more about where we are going.',
+            'We lost. Do not let it rush you into a bad deal.'],
+    show:  ['Lost to {opp}. Nobody talks about a {pts}-point loss.',
+            'A loss, and not even an exciting one. Do better.']
+  },
+  l_blow: {
+    now:   ['{by} points. That was not a loss, that was an embarrassment. Fix it.',
+            '{opp} beat us by {by}. I had friends watching. Friends.'],
+    money: ['Beaten by {by}. I would like to see the receipts on this roster.',
+            '{oppPts} to {pts}. I have seen better returns from a mattress.'],
+    build: ['{by} points. A bad day. Rebuilding is not an excuse to stop competing.',
+            'That one hurt. Take what you can learn from it and throw the rest away.'],
+    show:  ['Lost by {by}. That is a headline, and the wrong kind.',
+            '{opp} by {by}. My publicist has asked me not to comment. I am commenting: no.']
+  },
+  l_low: {
+    now:   ['{pts} points. The worst in the league. I have questions, and you have until Sunday.',
+            'Last in the league in week {week}. My patience is not a renewable resource.'],
+    money: ['The lowest score in the league, from a payroll that is not the lowest. Interesting math.',
+            '{pts} points. Per dollar, that was the worst week anybody has had.'],
+    build: ['The worst score of the week. One bad week does not make a bad plan. Two might.',
+            '{pts}. Let us call it a learning experience and never speak of it again.'],
+    show:  ['{pts} points? The whole league is laughing. I can hear them from here.',
+            'Lowest score of the week. I want to be talked about, not laughed at.']
+  },
+  belt_won: {
+    now:   ['We took the belt off {opp}. Titles are titles. Keep it.',
+            'The belt is ours. Now defend it like your job depends on it. It does.'],
+    money: ['We have the belt and it did not cost me a dime. My favorite kind of hardware.',
+            'Took the belt from {opp}. Free advertising. Keep it shiny.'],
+    build: ['The belt. A nice thing to have while we build. Hold on to it.',
+            'We beat {opp} for the belt. Good. A team that learns to defend things goes far.'],
+    show:  ['We have the belt! Somebody get a photographer.',
+            'The belt is ours. I am having a copy made for the lobby. Do not lose the real one.']
+  },
+  belt_lost: {
+    now:   ['{opp} took the belt. Go and get it back.',
+            'We lost the belt. I want it back by the end of the month.'],
+    money: ['The belt is gone. It was free, and still it hurts.',
+            '{opp} has our belt. Work out what it costs to get it back, and pay it.'],
+    build: ['We lost the belt to {opp}. It will come around again. Be ready.',
+            'The belt is gone. Belts come and go. Foundations stay.'],
+    show:  ['{opp} has our belt. This is personal now.',
+            'We lost the belt and everybody saw. Get it back, loudly.']
+  },
+  t_good: {
+    now:   ['Graded {grade}. Good. Now does it win us anything this year?',
+            'A {grade} on that trade. I like it. Make it pay off on Sunday.'],
+    money: ['{grade}. You bought low. This is why I hired you.',
+            'That trade grades {grade}. Excellent value. Do more of that.'],
+    build: ['{grade} on the trade, and it helps the future. That is exactly the job.',
+            'A {grade}. Smart. The kind of deal that looks better every year.'],
+    show:  ['A {grade} trade! The league is talking about us. Keep them talking.',
+            '{grade}. Bold, and right. My favorite combination.']
+  },
+  t_ok: {
+    now:   ['A {grade}. Fine, as long as it wins games.',
+            '{grade} on that trade. I wanted a statement. I got a sentence.'],
+    money: ['{grade}. A fair price. Nothing more, nothing less. I can live with fair.',
+            'That trade grades {grade}. Not a steal. Not a robbery either.'],
+    build: ['A {grade}. Reasonable. I hope you saw something the grade did not.',
+            '{grade}. Neither here nor there. Make sure it points at the future.'],
+    show:  ['{grade}. Meh. If you are going to make a trade, make a splash.',
+            'A {grade} trade. The league yawned. I heard it.']
+  },
+  t_bad: {
+    now:   ['{grade}? Tell me it at least helps us win now.',
+            'A {grade} on that trade. I hope you know something nobody else does.'],
+    money: ['{grade}. You overpaid. I can feel it in my wallet.',
+            'That trade grades {grade}. I do not do bad deals, and I do not employ people who do.'],
+    build: ['{grade}, and it cost us down the road. That is the opposite of the plan.',
+            'A {grade}. Please, no more of those. The future cannot afford them.'],
+    show:  ['{grade}. Well, people are talking. Not the way I wanted.',
+            'A {grade} trade. That is going to be a joke in the group chat, and we are the punchline.']
+  },
+  g_done: {
+    now:   ['{goal}: done. That is what I asked for. Now give me more.',
+            'You did it — {goal}. I knew I hired a winner. Do not make me un-know it.'],
+    money: ['{goal}: done, and on budget. Lovely.',
+            'Goal met: {goal}. That is going in the annual report.'],
+    build: ['{goal}. Done. One more brick in the wall.',
+            'You hit it: {goal}. Exactly the kind of progress I want.'],
+    show:  ['{goal}! Done! Somebody tell the press.',
+            'We did it: {goal}. Cue the confetti.']
+  },
+  g_failed: {
+    now:   ['{goal}: missed. I do not like missing.',
+            '{goal} — not done. I will remember that when your contract comes up.'],
+    money: ['{goal} — not done. That is money left on the table.',
+            'Missed: {goal}. I hate waste, and that was waste.'],
+    build: ['Missed: {goal}. Not the end of the world. Not good either.',
+            '{goal} did not happen. Work out why before next season.'],
+    show:  ['{goal}? Missed. That is not the story I wanted to tell.',
+            'We missed: {goal}. Somebody has to answer for that, and it is you.']
+  },
+  v_ext: {
+    now:   ['You delivered. I am extending you through {ext}. Now get me another one.',
+            'A contract extension, through {ext}. Do not get comfortable.'],
+    money: ['Extended through {ext}. You earned it, and I got you at a fair rate.',
+            'Through {ext}. You spend my money well. Keep doing it.'],
+    build: ['You are extended through {ext}. Keep building.',
+            'Through {ext}. The foundation is yours to finish.'],
+    show:  ['Extended through {ext}! Press conference at noon.',
+            'Through {ext}. You made this team must-see. Keep it that way.']
+  },
+  v_safe: {
+    now:   ['You are back next year. Next year I want more.',
+            'Another year. Do not waste it.'],
+    money: ['You are back. The books are fine. Fine is not great.',
+            'One more year. Show me value.'],
+    build: ['Back next year. Stay on the plan.',
+            'Another season. The plan needs time, and so do you.'],
+    show:  ['You are back. Next year, more fireworks.',
+            'Another year. Give me something to talk about.']
+  },
+  v_notice: {
+    now:   ['You are on notice. Another season like this and you will not see the next.',
+            'Consider this a warning. I want results, and I want them early.'],
+    money: ['You are on notice. I am auditing everything.',
+            'A warning. The numbers do not add up, and neither do you.'],
+    build: ['You are on notice. Patience has a limit, and this is it.',
+            'A warning. Show me the plan is working, or I will find somebody who can.'],
+    show:  ['You are on notice. Nobody is talking about us, and that is on you.',
+            'Consider yourself warned. I want headlines, not shrugs.']
+  },
+  v_sold: {
+    now:   ['I am done. I have sold the team. Good luck with the new owner.',
+            'I bought a team to win. I am selling it to stop losing.'],
+    money: ['I have sold the team. It was the only good deal anybody made here all year.',
+            'Sold. I took a loss. You know the feeling.'],
+    build: ['I have sold the team. I wanted to watch it grow. It did not.',
+            'Sold. Somebody with more patience than me is coming in.'],
+    show:  ['I have sold the team. My new podcast will explain everything.',
+            'Sold! Nobody was watching anyway.']
+  }
+};
+function ownerLineW(cat, want, ctx, seed){ return clubLine(((OWNER_LINES[cat] || {})[want]) || [], ctx, seed); }
+function ownerLine(cat, tid, ctx, seed){
+  return ownerLineW(cat, ownerWant(tid), Object.assign({team:teamName(tid), owner:bossOf(tid).name}, ctx || {}), seed);
+}
+/* What he said after the last week his team played. */
+function ownerWeekWord(tid){
+  const y = +S.league.season;
+  const games = (S.schedule || []).filter(g=> g && g.hp != null && g.ap != null && (g.home === tid || g.away === tid));
+  if(!games.length) return null;
+  const g = games.sort((a,b)=> b.week - a.week)[0], W = +g.week;
+  const home = g.home === tid, pts = +(home ? g.hp : g.ap) || 0, oppPts = +(home ? g.ap : g.hp) || 0, opp = home ? g.away : g.home;
+  const by = Math.abs(pts - oppPts), all = [];
+  (S.schedule || []).forEach(x=>{ if(x && +x.week === W && x.hp != null && x.ap != null){ all.push(+x.hp || 0); all.push(+x.ap || 0); } });
+  const big = Math.max(30, (all.length ? sum(all) / all.length : 0) * 0.25);
+  const top = all.length >= 4 && pts >= Math.max(...all) - 0.001, low = all.length >= 4 && pts <= Math.min(...all) + 0.001;
+  let cat = pts > oppPts ? (top ? 'w_top' : by >= big ? 'w_blow' : by < 5 ? 'w_close' : 'w')
+          : pts < oppPts ? (low ? 'l_low' : by >= big ? 'l_blow' : by < 5 ? 'l_close' : 'l') : 'tie';
+  if(beltOn()){
+    const L = beltLine();
+    if(L.reigns.some(r=> r.how === 'won' && r.tid === tid && +r.from.y === y && +r.from.w === W)) cat = 'belt_won';
+    else if(L.reigns.some(r=> r.how === 'won' && r.by === tid && +r.from.y === y && +r.from.w === W)) cat = 'belt_lost';
+  }
+  return {week:W, cat, text: ownerLine(cat, tid, {opp:teamName(opp), pts:beat1(pts), oppPts:beat1(oppPts), by:beat1(by), week:W}, 'ow|'+tid+'|'+y+'|'+W)};
+}
+/* And about his GM's last trade this season. */
+function ownerTradeWord(tid){
+  const y = +S.league.season, G = eng().grades || {};
+  const list = Object.keys(G).filter(k=> G[k] && +G[k].s === y && (G[k].rows || []).some(r=> r[0] === tid))
+    .sort((a,b)=> (+G[b].at || 0) - (+G[a].at || 0));
+  if(!list.length) return null;
+  const r = G[list[0]].rows.find(x=> x[0] === tid), p = GRADE_PTS[r[1]] != null ? GRADE_PTS[r[1]] : 2;
+  const cat = p >= 3.3 ? 't_good' : p >= 2.3 ? 't_ok' : 't_bad';
+  return {grade:r[1], at:+G[list[0]].at || 0, text: ownerLine(cat, tid, {grade:r[1]}, 'ot|'+list[0]+'|'+tid)};
+}
+function ownerGoalWord(tid, g, st, y){
+  return ownerLine(st === 'done' ? 'g_done' : 'g_failed', tid, {goal:ownerGoalLabel(g)}, 'og|'+tid+'|'+(+y || +S.league.season)+'|'+g.k+'|'+st);
+}
+const OWNER_CALLS = {ext:'Extended', safe:'Back next year', notice:'On notice', sold:'Sold the team'};
+function ownerCallText(v, y){
+  if(!v) return '';
+  if(v.call === 'ext') return 'Extended through '+(+y + 3);
+  if(v.call === 'sold') return 'Sold the team'+(v.next && OWNER_BY[v.next] ? ' — '+OWNER_BY[v.next].name+' takes over in '+(+y + 1) : '');
+  return OWNER_CALLS[v.call] || '';
+}
+function ownerVerdictWord(tid, v, y){
+  const want = (OWNER_BY[v.o] || bossOf(tid, y)).want;
+  return ownerLineW('v_'+v.call, want, {team:teamName(tid), ext:+y + 3}, 'ov|'+tid+'|'+y);
+}
+
+/* ---- On its own: owners in place, goals set, weeks read, verdicts given ---------------- */
+function ownersIntroText(){
+  const rows = S.teams.map(t=> ({t, v:ownerMeter(t.id)})).sort((a,b)=> a.v - b.v);
+  const hot = rows.filter(x=> ownerHot(x.v));
+  return 'The owners have arrived. Every team in the league now answers to one: they have set goals for the season, '+
+    'they keep a job-security meter on every GM, and when the season is over they decide who stays. '+
+    (hot.length ? hot.slice(0, 3).map(x=> x.t.name).join(', ').replace(/, ([^,]*)$/, ' and $1')+(hot.length === 1 ? ' starts' : ' start')+' on the hot seat. '
+      : 'Nobody is on the hot seat yet. Give it a week. ')+'The Hot Seat is in the Clubhouse.';
+}
+function ownerRun(){
+  if(!ownersOn() || !S.teams || S.teams.length < 2) return 0;
+  const O = ownerStore(), y = +S.league.season, now = Date.now();
+  /* n counts news (a notice, a post worth a look); the rest is bookkeeping,
+     saved without drawing the page again. */
+  let n = 0, filed = 0;
+  /* Every team with an owner on file. */
+  S.teams.forEach(t=>{
+    const rec = O.t[t.id] = O.t[t.id] || {eras:[], s:{}};
+    if(!Array.isArray(rec.eras)) rec.eras = [];
+    rec.s = rec.s || {};
+    if(!rec.eras.length){ rec.eras.push({o:ownerDeal()[t.id] || ownerKeyFor(t.id, y), from:y}); filed++; }
+  });
+  if(filed){ engQuiet += filed; clearCapCache(); }
+  /* Goals, once a season, while it is on. */
+  let set = 0;
+  if(!seasonOver()){
+    S.teams.forEach(t=>{
+      const sx = O.t[t.id].s[y] = O.t[t.id].s[y] || {};
+      if(!sx.g){ sx.g = ownerPickGoals(t.id); sx.at = now; sx.w = +S.live.week || 1; set++; }
+    });
+  }
+  if(set){ engQuiet += set; clearCapCache(); }
+  if(!O.intro){
+    O.intro = now; engQuiet++;
+    engPost('owners:intro', reportersOn() ? 'marge' : null, ownersIntroText(), {owners:true});
+  }
+  /* A goal met or missed: his GM is told, once. */
+  S.teams.forEach(t=>{
+    const sx = O.t[t.id].s[y]; if(!sx || !sx.g) return;
+    sx.told = sx.told || {};
+    sx.g.forEach(g=>{
+      const st = ownerGoalStatus(t.id, g, y).st, k = 'g:'+g.k+':'+(+g.n || 0);
+      if((st !== 'done' && st !== 'failed') || sx.told[k]) return;
+      sx.told[k] = now; n++;
+      notify(st === 'done' ? 'Goal met' : 'Goal missed', bossOf(t.id).name+': “'+ownerGoalWord(t.id, g, st, y)+'”', st === 'done' ? 'good' : 'bad', [t.id]);
+    });
+  });
+  /* A week on the books: every meter written down, and anybody who has gone
+     onto the hot seat or come off it is told. */
+  const pw = playedWeeks(), W = pw.length ? pw[pw.length-1] : 0;
+  if(W){
+    const book = O.snap[y] = O.snap[y] || {};
+    if(!book[W]){
+      const v = {}; S.teams.forEach(t=> v[t.id] = ownerMeter(t.id));
+      book[W] = {at:now, v}; engQuiet++;
+      const pk = Object.keys(book).map(Number).filter(w=> w < W).sort((a,b)=> b-a)[0];
+      const was = pk ? (book[pk] || {}).v || {} : null;
+      if(was){
+        const moved = [];
+        S.teams.forEach(t=>{
+          const a = +was[t.id], b = v[t.id];
+          if(!a) return;
+          const ba = ownerBand(a)[1], bb = ownerBand(b)[1];
+          const name = bossOf(t.id).name;
+          if(bb === 'desk' && ba !== 'desk'){
+            notify('Clear your desk', name+' is clearing a space on your desk for somebody else. Job security: '+b+'.', 'bad', [t.id]);
+            moved.push(t.name+'’s owner is clearing out a desk ('+b+')');
+          } else if(ownerHot(b) && !ownerHot(a)){
+            notify('On the hot seat', name+' has you on the hot seat. Job security: '+b+'.', 'bad', [t.id]);
+            moved.push(t.name+' is on the hot seat ('+b+')');
+          } else if(!ownerHot(b) && ownerHot(a)){
+            notify('Off the hot seat', name+' has calmed down. For now. Job security: '+b+'.', 'good', [t.id]);
+            moved.push(t.name+' is off the hot seat ('+b+')');
+          }
+        });
+        if(moved.length){
+          engPost('hs:'+y+':'+W, reportersOn() ? 'marge' : null,
+            'From the owners’ boxes after week '+W+': '+moved.join('; ')+'. The Hot Seat is in the Clubhouse.', {owners:true});
+          n += moved.length;
+        }
+      }
+    }
+  }
+  /* The season over: the verdict, once. */
+  if(seasonOver()){
+    let any = 0;
+    S.teams.forEach(t=>{
+      const rec = O.t[t.id], sx = rec.s[y] = rec.s[y] || {};
+      if(sx.verdict || !sx.g) return;
+      const v = ownerMeter(t.id), call = v >= 75 ? 'ext' : v >= 50 ? 'safe' : v >= 30 ? 'notice' : 'sold';
+      const o = ownerKeyFor(t.id, y);
+      sx.verdict = {v, call, at:now, o, goals:(sx.g || []).map(g=> ({k:g.k, n:+g.n || 0, st:ownerGoalStatus(t.id, g, y).st}))};
+      if(call === 'sold'){
+        const nk = ownerNextKey(t.id, y);
+        sx.verdict.next = nk;
+        if(!rec.eras.some(e=> +e.from === y + 1)) rec.eras.push({o:nk, from:y + 1});
+      }
+      notify('Your owner’s verdict', OWNER_BY[o].name+': '+ownerCallText(sx.verdict, y)+'. “'+ownerVerdictWord(t.id, sx.verdict, y)+'”',
+        call === 'ext' || call === 'safe' ? 'good' : 'bad', [t.id]);
+      any++; n++;
+    });
+    if(any){
+      clearCapCache();
+      const by = {ext:[], notice:[], sold:[]};
+      S.teams.forEach(t=>{ const vd = ((O.t[t.id].s || {})[y] || {}).verdict; if(vd && by[vd.call]) by[vd.call].push(t.name); });
+      const j = (a)=> a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+      const bits = [];
+      if(by.ext.length) bits.push('Extended: '+j(by.ext)+'.');
+      if(by.notice.length) bits.push('On notice: '+j(by.notice)+'.');
+      if(by.sold.length) bits.push('Sold: '+j(by.sold)+' — new owners walk in next season.');
+      engPost('owners:verdicts:'+y, reportersOn() ? 'marge' : null,
+        'The owners have spoken for '+y+'. '+bits.join(' ')+(bits.length ? ' Everybody else is back.' : ' Everybody is back.'), {owners:true});
+    }
+  }
+  return n;
+}
+
+/* ---- The Clubhouse tab --------------------------------------------------------------------- */
+function ownerGoalPill(st){
+  return st === 'done' ? '<span class="pill ok">Done</span>' : st === 'failed' ? '<span class="pill owbad">Missed</span>' : '<span class="pill warn">To do</span>';
+}
+function ownerTab(){
+  const me = actingTeam(), y = +S.league.season, mine = me && byId(S.teams, me);
+  const rows = S.teams.map(t=> ({t, v:ownerMeter(t.id)})).sort((a,b)=> a.v - b.v || (a.t.name < b.t.name ? -1 : 1));
+  const pw = playedWeeks(), W = pw.length ? pw[pw.length-1] : 0;
+  const hot = '<div class="panel"><div class="ph"><h3>The Hot Seat</h3><div class="spacer"></div>'+
+    (W ? '<span class="tiny dim">after week '+W+'</span>' : '')+'</div><div class="pb tight">'+
+    rows.map((x, i)=>{
+      const o = bossOf(x.t.id), b = ownerBand(x.v);
+      return '<div class="hsrow'+(x.t.id === me ? ' me' : '')+'"><span class="hsn num">'+(i + 1)+'</span>'+
+        '<div class="hsmain"><b>'+esc(x.t.name)+'</b>'+honorsHTML(x.t.id)+'<div class="tiny dim">'+esc(o.name)+' · wants '+esc(OWNER_WANTS[o.want].short)+'</div></div>'+
+        '<div class="hsv"><b class="num">'+x.v+'</b> '+ownerMoveHTML(ownerMove(x.t.id))+'<div><span class="pill '+b[3]+'">'+esc(b[2])+'</span></div></div></div>';
+    }).join('')+
+    '<div class="hint" style="margin:8px 12px 10px">Lowest job security first. Every owner weighs the same six things — where you stand, points, '+
+    'the last three games, trades, the cap and the future — by what he wants, and adds or takes off six for every goal met or missed.</div></div></div>';
+  if(!mine) return '<div class="grid g2" style="align-items:start"><div class="stack">'+hot+'</div></div>';
+  const o = bossOf(me), want = OWNER_WANTS[o.want], v = ownerMeter(me), b = ownerBand(v), P = ownerParts(me);
+  const sx = ownerSeason(me, y) || {}, ww = ownerWeekWord(me), tw = ownerTradeWord(me);
+  const since = ownerSince(me);
+  const word = ww ? '<div class="owword"><div class="flabel">His latest word</div><blockquote>“'+esc(ww.text)+'”</blockquote><div class="tiny dim">after week '+ww.week+'</div></div>'
+    : '<div class="owword"><div class="flabel">His first word</div><blockquote>“'+esc(ownerLine('intro', me, {}, 'oi|'+me+'|'+since))+'”</blockquote></div>';
+  const tword = tw ? '<div class="owword"><div class="flabel">On your last trade</div><blockquote>“'+esc(tw.text)+'”</blockquote><div class="tiny dim">graded '+esc(tw.grade)+'</div></div>' : '';
+  const parts = OWNER_PARTS.map(([k, label])=>{
+    const x = P[k] || {v:50, note:''}, val = Math.round(x.v);
+    return '<div class="owpart"><div class="op-top"><span>'+esc(label)+'</span><b class="num">'+val+'</b></div>'+
+      '<div class="meter"><i class="'+(val < 40 ? 'over' : val < 60 ? 'warn' : '')+'" style="width:'+Math.max(2, val)+'%"></i></div>'+
+      '<div class="tiny dim">'+esc(x.note)+' · counts '+want.w[k]+'%</div></div>';
+  }).join('');
+  const card = '<div class="panel"><div class="ph"><h3>Your owner</h3><div class="spacer"></div><span class="pill '+b[3]+'">'+esc(b[2])+'</span></div><div class="pb">'+
+    '<div class="owhead">'+ownerPicHTML(o)+'<div style="min-width:0"><b>'+esc(o.name)+'</b><div class="tiny dim">'+esc(o.bio)+'</div>'+
+      '<div class="tiny"><span class="dim">Wants:</span> '+esc(want.label)+' <span class="dim">· owner since '+since+'</span></div></div></div>'+
+    '<div class="owmeter"><div class="owv num">'+v+'</div><div style="flex:1;min-width:0"><div class="owbar"><i class="'+b[3]+'" style="width:'+v+'%"></i></div>'+
+      '<div class="tiny dim">Job security '+ownerMoveHTML(ownerMove(me))+'</div></div></div>'+
+    word+tword+'<div class="flabel" style="margin-top:14px">What he weighs</div>'+parts+'</div></div>';
+  const goals = (sx.g || []).map(g=>{
+    const st = ownerGoalStatus(me, g, y);
+    return '<div class="owgoal">'+ownerGoalPill(st.st)+'<div class="og-main"><b>'+esc(ownerGoalLabel(g))+'</b>'+
+      (st.note ? '<div class="tiny dim">'+esc(st.note)+'</div>' : '')+
+      (st.st !== 'open' ? '<div class="tiny" style="margin-top:3px">“'+esc(ownerGoalWord(me, g, st.st, y))+'”</div>' : '')+'</div></div>';
+  }).join('');
+  const goalBox = '<div class="panel"><div class="ph"><h3>His goals for '+y+'</h3></div><div class="pb">'+
+    (goals || '<div class="tiny dim">He sets his goals when the season starts.</div>')+
+    '<div class="hint">Each one met adds six to your job security; each one missed takes six off.</div></div></div>';
+  /* The verdicts: this season's once it is over, and the ones before it. */
+  const past = Object.keys(((ownerStore().t || {})[me] || {}).s || {}).map(Number).filter(yy=> ownerVerdict(me, yy)).sort((a,b)=> b-a);
+  const verdicts = past.length ? '<div class="panel"><div class="ph"><h3>The verdict'+(past.length > 1 ? 's' : '')+'</h3></div><div class="pb">'+
+    past.map(yy=>{
+      const vd = ownerVerdict(me, yy), ow = OWNER_BY[vd.o] || o;
+      return '<div class="owgoal"><span class="pill '+(vd.call === 'ext' || vd.call === 'safe' ? 'ok' : 'owbad')+'">'+yy+'</span><div class="og-main">'+
+        '<b>'+esc(ownerCallText(vd, yy))+'</b><div class="tiny dim">'+esc(ow.name)+' · job security '+vd.v+
+        ((vd.goals || []).length ? ' · goals met '+vd.goals.filter(x=> x.st === 'done').length+' of '+vd.goals.length : '')+'</div>'+
+        '<div class="tiny" style="margin-top:3px">“'+esc(ownerVerdictWord(me, vd, yy))+'”</div></div></div>';
+    }).join('')+'</div></div>' : '';
+  return '<div class="grid g2" style="align-items:start"><div class="stack">'+card+goalBox+verdicts+'</div><div class="stack">'+hot+'</div></div>';
+}
+
 /* ---- The Clubhouse page ----------------------------------------------------------------------- */
-const CLUB_TABS = [['week','This week'], ['pickem',"Pick'em"], ['power','Power rankings'], ['previews','Previews'],
-  ['draft','Draft room'], ['scout','Rookie scouting'], ['wrapped','Wrapped']];
+const CLUB_TABS = [['week','This week'], ['pickem',"Pick'em"], ['power','Power rankings'], ['belt','The belt'], ['owners',"Owner's box"],
+  ['previews','Previews'], ['draft','Draft room'], ['scout','Rookie scouting'], ['wrapped','Wrapped']];
+function clubTabs(){ return CLUB_TABS.filter(x=> (x[0] !== 'belt' || beltOn()) && (x[0] !== 'owners' || ownersOn())); }
 function clubDefaultTab(){
   const dr = eng().draft[String(S.league.season)] || eng().draft[String(+S.league.season + 1)];
   if(offseasonNow() && dr && !dr.done) return 'draft';
@@ -20055,6 +21240,14 @@ function clubWeekTab(){
           : '<div class="tiny dim">Once a week has been played, the top score wears a crown, the bottom one a toilet seat, '+
             'a perfect lineup a halo and the pick’em winner a crystal ball — beside their name everywhere, and on their mascot.</div>'}
       </div></div>
+      ${(()=>{
+        const f = beltFight(); if(!f) return '';
+        let odds = ''; try{ odds = oddsBarHTML(f.holder, f.opp); }catch(e){}
+        return '<div class="panel"><div class="ph"><h3>'+BELT_SVG()+' Title fight</h3><div class="spacer"></div>'+
+          '<button class="btn sm ghost" data-a="clubGo" data-s="belt">The belt</button></div><div class="pb">'+
+          '<div class="beltfight" style="margin:0;padding:0;border:0"><div class="bf-row"><b>'+esc(teamName(f.holder))+'</b><span class="tiny dim">defends against</span><b>'+esc(teamName(f.opp))+'</b></div>'+
+          (f.live ? '<div class="bf-row num"><span>'+beat1(f.live.a)+'</span><span>'+beat1(f.live.b)+'</span></div>' : '')+odds+'</div></div></div>';
+      })()}
       ${opp ? '<div class="panel"><div class="ph"><h3>Your matchup</h3><div class="spacer"></div>'+
         '<button class="btn sm ghost" data-a="go" data-r="live">Live scoring</button></div><div class="pb">'+
         '<div class="row" style="justify-content:space-between;gap:8px"><b>'+esc(teamName(me))+'</b><b>'+esc(teamName(opp))+'</b></div>'+
@@ -20086,14 +21279,16 @@ function clubWeekTab(){
 VIEWS.club = function(){
   const t = myTeam();
   if(!t) return '<div class="empty-state"><h3>No league loaded</h3></div>';
-  const sub = CLUB_TABS.some(x=> x[0] === ui.sub) ? ui.sub : clubDefaultTab();
+  const tabs = clubTabs();
+  const sub = tabs.some(x=> x[0] === ui.sub) ? ui.sub : clubDefaultTab();
   const body = sub === 'pickem' ? pickemTab() : sub === 'power' ? powerTab() : sub === 'previews' ? previewsTab()
-    : sub === 'draft' ? draftTab() : sub === 'scout' ? scoutTab() : sub === 'wrapped' ? wrappedTab() : clubWeekTab();
+    : sub === 'draft' ? draftTab() : sub === 'scout' ? scoutTab() : sub === 'wrapped' ? wrappedTab()
+    : sub === 'belt' ? beltTab() : sub === 'owners' ? ownerTab() : clubWeekTab();
   return `
   <section class="wrap">
     <div class="head"><h1>The Clubhouse</h1><div class="spacer"></div>
       <span class="tiny dim">${esc(S.league.name||'')} · week ${+S.live.week||1}</span></div>
-    <div class="tabs clubtabs">${CLUB_TABS.map(x=> '<button class="'+(x[0]===sub?'on':'')+'" data-a="sub" data-s="'+x[0]+'">'+x[1]+'</button>').join('')}</div>
+    <div class="tabs clubtabs">${tabs.map(x=> '<button class="'+(x[0]===sub?'on':'')+'" data-a="sub" data-s="'+x[0]+'">'+x[1]+'</button>').join('')}</div>
     ${body}
   </section>`;
 };
@@ -20125,6 +21320,20 @@ function clubDashHTML(){
     if(r) row('Power', '#'+r[1]+' of '+book[pw].rows.length+' '+(r[3] > 0 ? '<span class="good">▲'+r[3]+'</span>' : r[3] < 0 ? '<span class="bad">▼'+Math.abs(r[3])+'</span>' : '')+
       ' <span class="dim tiny">week '+pw+'</span>', '<button class="btn sm ghost" data-a="clubGo" data-s="power">All</button>');
   }
+  if(beltOn()){
+    const L = beltLine();
+    if(L.holder && L.cur){
+      const f = beltFight();
+      row('Belt', BELT_SVG()+' '+esc(teamName(L.holder))+' <span class="dim tiny">· '+plural(L.cur.def, 'defense')+
+        (f ? ' · defends against '+esc(teamName(f.opp)) : '')+'</span>',
+        '<button class="btn sm ghost" data-a="clubGo" data-s="belt">Belt</button>');
+    }
+  }
+  if(ownersOn() && me && byId(S.teams, me)){
+    const v = ownerMeter(me), b = ownerBand(v);
+    row('Owner', 'Job security <b class="num">'+v+'</b> · '+esc(b[2])+' '+ownerMoveHTML(ownerMove(me)),
+      '<button class="btn sm'+(ownerHot(v) ? ' pri' : ' ghost')+'" data-a="clubGo" data-s="owners">Owner</button>');
+  }
   const pv = (eng().previews[season]||{})[w];
   if(pv){
     const mine = (pv.games||[]).find(g=> g.a === me || g.b === me);
@@ -20148,7 +21357,7 @@ function clubDashHTML(){
    pick'em shout-out, Wednesday's rankings, Thursday's previews, the weekly
    tally for trades being watched, Friday columns in the offseason and the
    wrap-up at the end. Checked every fifteen seconds; almost always nothing. */
-let engTickAt = 0, engHistAsked = false;
+let engTickAt = 0, engHistAsked = false, engQuiet = 0;
 const ENG_BOOT = Date.now();
 /* A phone opened after a few days away has an old copy of the league until its
    first look at the server comes back. Nothing is written off that old copy —
@@ -21275,10 +22484,11 @@ function engTick(){
   engTickAt = now;
   if(!engHistAsked){ engHistAsked = true; try{ histFromCache().then(()=>{}, ()=>{}); }catch(e){} }
   let n = 0;
-  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun, tbRemindRun, tradeReviewChatRun].forEach(fn=>{
+  [receiptsRecheck, receiptsRun, pkShoutRun, powerRun, previewRun, tradeWatchRun, offseasonRun, wrappedRun, extLeftRun, tbRemindRun, tradeReviewChatRun, beltRun, ownerRun].forEach(fn=>{
     try{ n += +fn() || 0; }catch(e){ try{ console.warn('engTick', fn.name, e); }catch(e2){} }
   });
-  if(n) save();
+  if(n || engQuiet) save();
+  engQuiet = 0;
   return n;
 }
 
@@ -45537,6 +46747,10 @@ VIEWS.settings = function(){
           <span>Beat reporters <span class="dim">— a few hacks drop into the chat each week to praise and needle</span></span></label>
         <label class="check"><input type="checkbox" data-set="settings.chat.tradeReview" ${(S.settings.chat||{}).tradeReview!==false?'checked':''}>
           <span>Post each trade that goes into review <span class="dim">— who gets what, as a card in the chat</span></span></label>
+        <label class="check"><input type="checkbox" data-set="settings.chat.belt" ${(S.settings.chat||{}).belt!==false?'checked':''}>
+          <span>The belt <span class="dim">— a title that changes hands whenever the team holding it loses</span></span></label>
+        <label class="check"><input type="checkbox" data-set="settings.chat.owners" ${(S.settings.chat||{}).owners!==false?'checked':''}>
+          <span>The Owner’s Box <span class="dim">— every team answers to a made-up owner with goals for the season, a job-security meter and a verdict at the end; the Hot Seat ranks them</span></span></label>
         <label class="f"><span>GIF service</span>
           <select data-set="settings.chat.gifProvider">
             <option value="giphy"${gifProvider()==='giphy'?' selected':''}>Giphy — what X, WhatsApp and Windows moved to</option>
