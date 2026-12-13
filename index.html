@@ -506,6 +506,36 @@ tr.tot td{border-top:1px solid var(--rule);border-bottom:0;font-weight:600}
 #modal .mh{position:sticky;top:0;background:var(--ink-2);display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--rule);z-index:1}
 #modal .mb{padding:16px}
 #modal .mf{position:sticky;bottom:0;background:var(--ink-2);display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--rule)}
+/* Add Player: the man coming in, the banner, the roster to pick who goes from. */
+#modal .mf{flex-wrap:wrap}
+.adsumwrap{flex:1 1 100%;min-width:0}
+.adsumwrap:empty{display:none}
+.adsum{font-size:13px;line-height:1.4}
+.adsplit{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.adtop{color:var(--mute);margin:-4px 0 10px}
+.adin,.adhead,.adr{display:grid;grid-template-columns:46px minmax(0,1fr) 50px 66px;gap:8px;align-items:center}
+.adin{padding:10px 8px;border:1px solid var(--rule);border-radius:10px;background:var(--ink-3)}
+.adban{background:var(--brass);color:var(--on-brass);border-radius:12px;padding:12px 16px;font-weight:600;margin:12px 0 10px;line-height:1.3}
+.adban2{font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
+.adlist{border-top:1px solid var(--rule-soft)}
+.adhead{padding:8px;font:600 12px/1.2 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--rule-soft)}
+.adhead span:nth-child(3),.adhead span:nth-child(4){text-align:right}
+.adr{-webkit-appearance:none;appearance:none;width:100%;margin:0;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule-soft);
+  padding:10px 8px;color:inherit;font:inherit;cursor:pointer;min-height:58px;border-radius:0}
+.adr:hover{background:var(--hover)}
+.adr.on{background:var(--hover-2);box-shadow:inset 3px 0 0 var(--brass)}
+.adr:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.adslot{min-width:40px;padding:6px 2px;border-radius:8px}
+.pos.adbn{color:var(--mute);border-color:var(--rule);background:var(--chip)}
+.adwho{min-width:0;display:block}
+.adname{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adpt{font-weight:400;color:var(--dim);font-size:12px}
+.adname .pill{font-size:10px;vertical-align:1px}
+.adsub{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adsub.dim{color:var(--dim)}
+.adpts,.adcut{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-family:var(--mono);font-size:13px;line-height:1.3;min-width:0}
+.adpts span,.adcut span{font-family:var(--body);font-size:11px;color:var(--dim);white-space:nowrap}
+.adcut b{white-space:nowrap}
 
 /* toast */
 #toasts{position:fixed;z-index:200;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;max-width:min(380px,92vw)}
@@ -2156,7 +2186,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-10a · The belt and the Owner’s Box';
+const APP_BUILD = '2026-12-13b · Drops only when the move goes through';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -3545,8 +3575,26 @@ function mustBeLegal(teamId, slot){
     over+' player'+(over===1?' is':'s are')+' cut or moved off the active roster','bad');
   return false;
 }
-/* How many more could be taken on before the limit is reached. */
+/* How many more could be taken on before the limit is reached. The limit is the
+   lower of the league's roster limit and starters plus bench - the number the
+   lineup lock holds a side to. Only the roster limit used to count here, so in
+   a league whose roster limit takes in the taxi squad and IR (44 against 30) a
+   pickup went straight through at 30 and locked the lineup. The taxi squad and
+   injured reserve sit outside it either way. */
+function activeLimit(){
+  const cap = +((S.settings.roster||{}).maxRoster) || 0;
+  const L = lineupLockOn() ? lineupLimit() : 0;
+  if(cap && L) return Math.min(cap, L);
+  return cap || L || 0;
+}
 function activeRoom(teamId){
+  const lim = activeLimit();
+  if(!lim) return 99;
+  return lim - slotPlayers(teamId, 'active').length;
+}
+/* The roster limit alone, as it was: a commissioner putting a man on a side by
+   hand is held to this and no more - the lineup lock tells the side the rest. */
+function rosterRoomOnly(teamId){
   const cap = +((S.settings.roster||{}).maxRoster) || 0;
   if(!cap) return 99;
   return cap - slotPlayers(teamId, 'active').length;
@@ -11997,7 +12045,7 @@ VIEWS.teams = function(){
                     '" data-dir="up" '+(i===0?'disabled':'')+' title="try this one first">\u2191</button>'+
                     '<button class="btn sm ghost" data-a="bidMove" data-id="'+b.id+
                     '" data-dir="down" '+(i===bids.length-1?'disabled':'')+'>\u2193</button>' : ''}</td>
-                <td>${p2? esc(p2.name)+' '+posTag(p2.pos) : '<span class="dim">gone</span>'}</td>
+                <td>${p2? esc(p2.name)+' '+posTag(p2.pos) : '<span class="dim">gone</span>'}${bidDropsNote(b)}</td>
                 <td class="right money">${money(b.bid)}</td>
                 <td class="right nowrap">${canManage(mineT)
                   ? '<button class="btn sm" data-a="bidEdit" data-id="'+b.id+'">Change</button> '+
@@ -12467,16 +12515,280 @@ document.addEventListener('change', e=>{
   const s = e.target.closest('[data-a="pickTeamView"]');
   if(s){ ui.tmp.teamView = s.value; render(); }
 });
+/* ---- Taking a man on when the roster is full -----------------------------------
+   A side at its limit names who goes in the same move it takes somebody on, the
+   way Sleeper does it: a pickup drops him there and then, a bid drops him only
+   if the bid wins. Whoever goes gets the cut he would get any other way. */
+function dropsNeeded(teamId){ return teamId ? Math.max(0, 1 - activeRoom(teamId)) : 0; }
+/* Who could go: the active roster, the starters in lineup order, then the bench. */
+function dropChoices(teamId){
+  const out = [], seen = {};
+  const mine = (p)=> !!(p && p.contract && p.contract.teamId === teamId && playerSlot(p) === 'active');
+  let slots = [];
+  try{ slots = lineupFor(teamId).slots || []; }catch(e){ slots = []; }
+  slots.forEach(x=>{ if(mine(x.p) && !seen[x.p.id]){ seen[x.p.id] = 1; out.push({p:x.p, slot:x.slot}); } });
+  byPosition(slotPlayers(teamId, 'active').filter(p=> !seen[p.id])).forEach(p=> out.push({p, slot:'BN'}));
+  return out;
+}
+/* The ones named that can still go: on that side's active roster, each once. */
+function dropsClean(teamId, ids, notId){
+  const seen = {};
+  return (Array.isArray(ids) ? ids : []).filter(id=>{
+    if(!id || seen[id] || id === notId) return false;
+    seen[id] = 1;
+    const p = byId(S.players, id);
+    return !!(p && p.contract && p.contract.teamId === teamId && playerSlot(p) === 'active');
+  });
+}
+/* What letting him go costs, worked out the way the release dialog does it. */
+function dropQuote(p){
+  const k = autoCut(p).kind;
+  if(k === 'hurt') return {kind:k, amt:0, big:'free', small:'IR cut'};
+  if(k === 'retired' || k === 'nflfa'){
+    const b = backloadOwed(p), cfg = S.settings.cap.backload || {};
+    const owed = (cfg.on !== false && !!cfg.on && b.owed > 0) ? fixInc(b.owed) : 0;
+    return {kind:k, amt:owed, big: owed ? money(owed) : 'free',
+      small: owed ? 'back-loading' : (k === 'retired' ? 'retired' : 'no NFL team')};
+  }
+  const paid = !!deadPaidThisSeason(p.contract.teamId, p.id);
+  const dead = fixInc((paid ? extCutBill(p) : cutBill(p)).total);
+  return {kind:'dead', amt:dead, big: dead > 0 ? money(dead) : 'free',
+    small: dead > 0 ? 'dead cap' : (paid ? 'paid already' : 'no dead cap')};
+}
+/* Let him go to make the room: the cut he would get any other way. */
+function dropForRoom(p, split, ctx){
+  if(!p || !p.contract || !p.contract.teamId) return false;
+  const from = p.contract.teamId, top = S.log[0];
+  const k = autoCut(p).kind;
+  if(k === 'hurt') hurtCutDo(p, ctx);
+  else if(k === 'retired' || k === 'nflfa') clubCutDo(p, k, ctx);
+  else releasePlayer(p.id, split === 'split' ? 'split' : 'now');
+  /* Every one is written down, even a man with nothing left on his deal to charge. */
+  if(S.log[0] === top) logIt(teamName(from)+' dropped '+p.name, {type:'drop', teams:[from], players:[p.id]});
+  clearCapCache();
+  return true;
+}
+/* The pick while the sheet is open. */
+function adNew(mode, p, tid, extra){
+  ui.tmp.ad = Object.assign({mode, pid:p.id, tid, drops:[], split:'now', hit:0}, extra||{});
+  return ui.tmp.ad;
+}
+function adFor(mode, pid, tid){
+  const a = ui.tmp.ad;
+  return (a && a.mode === mode && a.pid === pid && (!tid || a.tid === tid)) ? a : null;
+}
+function adReady(a){ return !!a && dropsClean(a.tid, a.drops, a.pid).length >= dropsNeeded(a.tid); }
+/* This season's cap room once the move is made: the man coming in on, the ones
+   going off, their dead money on. */
+function adRoomAfter(a){
+  const y = S.league.season;
+  let room = (+capSpace(a.tid, y)||0) - (+a.hit||0);
+  dropsClean(a.tid, a.drops, a.pid).forEach(id=>{
+    const p = byId(S.players, id); if(!p) return;
+    const q = dropQuote(p);
+    const now = (q.kind === 'dead' && a.split === 'split') ? fixInc(q.amt/2) : q.amt;
+    room += (+capHit(p, y)||0) - now;
+  });
+  return fixInc(room);
+}
+function adCapOk(a){
+  if(!a || a.mode !== 'orphan' || !(S.settings.trades||{}).capMustBeLegal) return true;
+  return adRoomAfter(a) >= 0;
+}
+/* Where his game is, the way Sleeper puts it under a name. */
+function adGameLine(p){
+  const w = +S.live.week || 1;
+  if(!p || !p.nfl) return '';
+  const o = thisWeekOpponent(p.nfl, w);
+  if(!o) return realCard(w).length ? 'Bye' : '';
+  const g = o.game || {};
+  const face = (o.atHome ? 'vs ' : '@ ') + o.code;
+  const mine = o.atHome ? (+g.hs||0) : (+g.as||0), theirs = o.atHome ? (+g.as||0) : (+g.hs||0);
+  if(g.status === 'final') return 'Final ' + (mine > theirs ? 'W' : mine < theirs ? 'L' : 'T') + ' ' + mine + '-' + theirs + ' ' + face;
+  if(g.status === 'live' || g.status === 'in') return (gameWhen(p.nfl, w) || 'Live') + ' ' + mine + '-' + theirs + ' ' + face;
+  const k = kickoffLabel(p.nfl, w);
+  return (k ? k + ' ' : '') + face;
+}
+function adSlotTag(slot, p){
+  const sl = String(slot || 'BN').toUpperCase();
+  const label = sl === 'SUPERFLEX' ? 'SF' : sl === 'FLEX' ? 'FLX' : (sl === 'D/ST' || sl === 'DST') ? 'DEF' : sl;
+  const cls = (sl === 'BN' || sl === 'FLEX' || sl === 'SUPERFLEX') ? 'adbn' : posKey(p && p.pos);
+  return '<span class="pos adslot '+esc(cls)+'">'+esc(label)+'</span>';
+}
+function adPtsHTML(p){
+  const w = +S.live.week || 1;
+  const pts = weekPoints(p, w);
+  let pr = null; try{ pr = projFor(p, w); }catch(e){ pr = null; }
+  return '<span class="adpts"><b>'+(pts == null ? '–' : (+pts).toFixed(1))+'</b>'+
+    '<span>'+(pr == null || isNaN(+pr) ? '' : (+pr).toFixed(1))+'</span></span>';
+}
+/* The man coming in, at the top, the way Sleeper shows him. */
+function adInHTML(a){
+  const p = byId(S.players, a.pid); if(!p) return '';
+  return '<div class="adin">'+adSlotTag('BN', p)+
+    '<span class="adwho"><span class="adname">'+esc(p.name)+' <span class="adpt">'+esc(p.pos)+(p.nfl ? ' · '+esc(p.nfl) : '')+'</span> '+injuryPill(p)+'</span>'+
+      '<span class="adsub">'+esc(adGameLine(p))+'</span></span>'+
+    adPtsHTML(p)+
+    '<span class="adcut"><b>'+money(+a.hit||0)+'</b><span>'+S.league.season+'</span></span></div>';
+}
+/* The banner and the roster to pick from. */
+function adPickHTML(a){
+  const need = dropsNeeded(a.tid), n = slotPlayers(a.tid, 'active').length, lim = activeLimit();
+  const y = S.league.season;
+  const rows = dropChoices(a.tid).map(({p, slot})=>{
+    const on = a.drops.indexOf(p.id) >= 0, q = dropQuote(p), yl = yearsLeft(p.contract);
+    return '<button type="button" class="adr'+(on ? ' on' : '')+'" data-a="adPick" data-id="'+esc(p.id)+'" aria-pressed="'+on+'">'+
+      adSlotTag(slot, p)+
+      '<span class="adwho"><span class="adname">'+esc(p.name)+' <span class="adpt">'+esc(p.pos)+(p.nfl ? ' · '+esc(p.nfl) : '')+'</span> '+injuryPill(p)+'</span>'+
+        '<span class="adsub">'+esc(adGameLine(p))+'</span>'+
+        '<span class="adsub dim">'+money(capHit(p, y))+' · '+yl+' yr'+(yl === 1 ? '' : 's')+'</span></span>'+
+      adPtsHTML(p)+
+      '<span class="adcut"><b class="'+(q.amt > 0 ? 'bad' : 'good')+'">'+esc(q.big)+'</b><span>'+esc(q.small)+'</span></span>'+
+    '</button>';
+  }).join('');
+  return '<div class="adban" data-adban="1">'+(need > 1
+      ? 'Your roster is over the limit, please select '+need+' players to drop'
+      : 'Your roster is full, please select a player to drop')+
+      '<div class="adban2">'+n+' of '+lim+' on the active roster — the taxi squad and IR do not count</div></div>'+
+    '<div class="adlist"><div class="adhead"><span>Pos</span><span>Player</span><span>Pts</span><span>Cut</span></div>'+rows+'</div>';
+}
+/* What is about to happen, kept in the footer by the button. */
+function adSumHTML(a){
+  if(!a) return '';
+  const need = dropsNeeded(a.tid), ds = dropsClean(a.tid, a.drops, a.pid);
+  if(!need && !ds.length) return '';
+  if(ds.length < need) return '<div class="adsum dim">'+(need === 1 ? 'Select the player to drop'
+    : 'Select '+need+' players to drop'+(ds.length ? ' — '+ds.length+' selected' : ''))+'</div>';
+  const y = S.league.season;
+  const qs = ds.map(id=>{ const p = byId(S.players, id); return {p, q:dropQuote(p)}; });
+  const dead = fixInc(sum(qs.filter(x=> x.q.kind === 'dead').map(x=> x.q.amt)));
+  const owed = fixInc(sum(qs.filter(x=> x.q.kind !== 'dead').map(x=> x.q.amt)));
+  const room = adRoomAfter(a);
+  return '<div class="adsum" data-adsum="1"><div>'+(a.mode === 'bid' || a.mode === 'bidEdit' ? 'If it wins, ' : '')+
+      'Dropping <b>'+esc(listWords(qs.map(x=> x.p.name)))+'</b> — '+
+      (dead > 0 ? money(dead)+' dead cap' : owed > 0 ? money(owed)+' back-loading' : 'no dead cap')+
+      '<span class="tiny dim"> · cap room after '+money(room, {plus:true})+'</span></div>'+
+    (dead > 0 ? '<div class="adsplit">'+
+      '<button type="button" class="btn sm'+(a.split !== 'split' ? ' on' : '')+'" data-a="adSplit" data-m="now">All on '+y+'</button>'+
+      '<button type="button" class="btn sm'+(a.split === 'split' ? ' on' : '')+'" data-a="adSplit" data-m="split">Half '+y+', half '+(y+1)+'</button></div>' : '')+
+    (!adCapOk(a) ? '<div class="tiny bad">That does not fit under your cap.</div>' : '')+
+  '</div>';
+}
+function adRefresh(){
+  const a = ui.tmp.ad; if(!a) return;
+  document.querySelectorAll('#modalBox .adr[data-id]').forEach(el=>{
+    const on = a.drops.indexOf(el.dataset.id) >= 0;
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const sm = $('#adSum'); if(sm) sm.innerHTML = adSumHTML(a);
+  document.querySelectorAll('#modalBox [data-adgo]').forEach(b=>{ b.disabled = !(adReady(a) && adCapOk(a)); });
+}
+ACT.adPick = (d)=>{
+  const a = ui.tmp.ad; if(!a || !d.id) return;
+  const need = Math.max(1, dropsNeeded(a.tid));
+  const i = a.drops.indexOf(d.id);
+  if(i >= 0) a.drops.splice(i, 1);
+  else if(need <= 1) a.drops = [d.id];
+  else { a.drops.push(d.id); while(a.drops.length > need) a.drops.shift(); }
+  adRefresh();
+};
+ACT.adSplit = (d)=>{ const a = ui.tmp.ad; if(!a) return; a.split = d.m === 'split' ? 'split' : 'now'; adRefresh(); };
+/* The footer's opening: what is about to happen. */
+function adSumSlot(a){ return '<div id="adSum" class="adsumwrap">'+adSumHTML(a)+'</div>'; }
+function adGoAttr(a){ return ' data-adgo="1"'+((adReady(a) && adCapOk(a)) ? '' : ' disabled'); }
+/* Make the room, for a pickup about to go through. Null and nothing done if the
+   names do not add up. */
+function adDropNow(a, ctx){
+  const need = dropsNeeded(a.tid);
+  const ds = dropsClean(a.tid, a.drops, a.pid);
+  if(ds.length < need){
+    toast(need === 1 ? 'Your roster is full — pick who to drop to make room' : 'Pick '+need+' players to drop to make room','bad');
+    return null;
+  }
+  if(ds.length && !mustManage(a.tid)) return null;
+  const done = {ids:[], names:[]};
+  ds.forEach(id=>{ const p = byId(S.players, id); if(p && dropForRoom(p, a.split, ctx)){ done.ids.push(id); done.names.push(p.name); } });
+  return done;
+}
+/* He has a team now - somebody else got there first. Nothing is done, nobody is
+   dropped, and the person is told. */
+function adTaken(p, closing){
+  if(!(p && p.contract && p.contract.teamId)) return false;
+  if(closing) closeModal(true);
+  toast(p.name+' has just gone to '+teamName(p.contract.teamId)+' \u2014 nothing was done, nobody was dropped','bad', 7000);
+  return true;
+}
+/* A pickup made on this phone, kept for a while: if the save it went up in
+   clashes with somebody else's and he turns out to be theirs, the whole move -
+   the drop with it - is not put back, and this is how the person is told what
+   happened rather than just that something was not saved. */
+function adRemember(pid, done){
+  const p = byId(S.players, pid); if(!p) return;
+  const now = Date.now();
+  ui.tmp.adMoves = (ui.tmp.adMoves || []).filter(m=> now - m.at < 15*60000).slice(-9);
+  ui.tmp.adMoves.push({pid, name:p.name, drops: done ? done.names.slice() : [], at:now});
+}
+function adLostSay(list){
+  const moves = ui.tmp.adMoves || [];
+  if(!moves.length || !Array.isArray(list) || !list.length) return '';
+  const hit = moves.filter(m=> list.some(e=> (e.ops||[]).some(op=> op && op.p && op.p[0] === 'players' &&
+    op.p[1] && typeof op.p[1] === 'object' && String(op.p[1].i) === String(m.pid))));
+  if(!hit.length) return '';
+  ui.tmp.adMoves = moves.filter(m=> hit.indexOf(m) < 0);
+  return hit.map(m=> 'Somebody else got '+m.name+' first, so your move did not go through'+
+    (m.drops.length ? ' \u2014 '+listWords(m.drops)+(m.drops.length === 1 ? ' is' : ' are')+' still on your roster.' : '.')).join(' ');
+}
+/* The pickup's own line in the log says who went to make the room. */
+function adMark(pid, done){
+  adRemember(pid, done);
+  if(!done || !done.names.length) return;
+  const l = S.log[0];
+  if(!l || (l.players||[]).indexOf(pid) < 0) return;
+  l.text = String(l.text||'') + ', dropping ' + listWords(done.names);
+  l.players = (l.players||[]).concat(done.ids.filter(id=> (l.players||[]).indexOf(id) < 0));
+}
+/* Add Player, as Sleeper has it: the man coming in, the roster, pick who goes. */
+function adSheet(p, tid){
+  const a = adNew('pick', p, tid, {hit: isOrphan(p) ? fixInc(grossHit(p, S.league.season)) : (+S.settings.waivers.salary||1)});
+  modal('Add Player',
+    '<div class="adtop">Add '+esc(p.name)+' to your roster</div>'+adInHTML(a)+
+    '<div id="adPick">'+adPickHTML(a)+'</div>',
+    adSumSlot(a)+
+    '<button class="btn ghost" data-a="closeModal">Leave it</button>'+
+    '<button class="btn pri" data-a="claimPlayer" data-id="'+esc(p.id)+'" data-go="1"'+adGoAttr(a)+'>Add player</button>');
+}
+/* A bid's drop under its name on the list. */
+function bidDropsNote(b){
+  const ids = (b && b.drops) || [];
+  /* A bid that names nobody, from a side that is now full - one made before the
+     roster filled up, or before this - would be void at the run. Say so while
+     there is time to name somebody. */
+  if(!ids.length) return (b && b.status === 'open' && dropsNeeded(b.teamId) > 0)
+    ? '<div class="tiny warn" data-biddrop="1">your roster is full — tap Change to pick who goes if it wins, or it cannot go through</div>' : '';
+  const ok = dropsClean(b.teamId, ids, b.playerId);
+  const names = ids.map(id=> (byId(S.players, id)||{}).name || 'someone');
+  const gone = ids.filter(id=> ok.indexOf(id) < 0);
+  return '<div class="tiny '+(gone.length ? 'warn' : 'dim')+'" data-biddrop="1">drops '+esc(listWords(names))+
+    (gone.length ? ' — '+(gone.length === 1 ? 'he is' : 'they are')+' no longer on your active roster' : ' if it wins')+'</div>';
+}
 /* Go for a free agent. On a league with waiver days this puts in a bid; with
    none set he is simply taken. */
 ACT.claimPlayer = (d)=>{
   const p = byId(S.players, d.id); if(!p) return;
   const tid = actingTeam();
+  /* Gone to somebody else while this was open: nothing is done, nobody dropped. */
+  if(adTaken(p, d.go)) return;
   if(!mustBeLegal(tid)) return;
-  if(activeRoom(tid) <= 0)
-    return toast('Your active roster is full — there is nowhere to put '+p.name+
-      '. Cut somebody or move a man to the taxi squad first','bad');
   if(!claimNeedsWaiver(p)){
+    /* A full roster names who goes first, in the same move - and only once it
+       is certain he can be taken. */
+    let done = null;
+    if(dropsNeeded(tid) > 0){
+      const a = adFor('pick', p.id, tid);
+      if(!(d.go && a && adReady(a))) return adSheet(p, tid);
+      if(!(done = adDropNow(a))) return;
+    }
+    if(d.go) closeModal(true);
     /* Nothing to bid against — take him. A man cut loose keeps the deal that
        travels with him; anybody else comes in at the minimum. */
     if(isOrphan(p)) takeOrphan(p, tid);
@@ -12489,13 +12801,17 @@ ACT.claimPlayer = (d)=>{
     logIt(teamName(tid)+' picked up '+p.name+
       (waiversOpenNow() ? ' off the open wire' : ' (no waiver day set)'),
       {type:'waiver', teams:[tid], players:[p.id]});
+    adMark(p.id, done);
     save(); render();
-    return toast(p.name+' is yours','good');
+    return toast(p.name+' is yours'+(done && done.names.length ? ', '+listWords(done.names)+' dropped' : ''),'good');
   }
   ui.tmp.bid = {id:p.id, amount: Math.max(0, +((S.settings.waivers.faab||{}).minBid)||0), years:1};
+  /* A full roster names who goes if the bid wins. */
+  const a = dropsNeeded(tid) > 0 ? adNew('bid', p, tid, {hit: isOrphan(p) ? fixInc(grossHit(p, S.league.season)) : (+S.settings.waivers.salary||1)}) : (ui.tmp.ad = null);
   modal('Bid for '+esc(p.name), bidForm(),
+    (a ? adSumSlot(a) : '')+
     '<button class="btn ghost" data-a="closeModal">Leave it</button>'+
-    '<button class="btn pri" data-a="bidGo">Put the bid in</button>');
+    '<button class="btn pri" data-a="bidGo"'+(a ? adGoAttr(a) : '')+'>Put the bid in</button>');
 };
 function bidForm(){
   const b = ui.tmp.bid || {};
@@ -12528,6 +12844,13 @@ function bidForm(){
     <div class="hint">He joins at ${money(+S.settings.waivers.salary||1)} a year against the cap.
       ${faabOn()? 'What you bid comes out of your season budget, not your cap room.' : ''}
       ${rivals? '<br><b>'+rivals+' other bid'+(rivals===1?' is':'s are')+' already in.</b>' : ''}</div>
+    ${(()=>{
+      const a = adFor('bid', b.id, tid);
+      if(!a) return '';
+      return '<div id="adPick">'+adPickHTML(a)+'</div>'+
+        '<div class="hint">Nobody is dropped unless the bid wins. If it does, he goes at that moment, '+
+        'and what his cut costs is worked out then.</div>';
+    })()}
   </div>`;
 }
 ACT.bidField = (d, el)=>{
@@ -12606,7 +12929,7 @@ ACT.assignGo = (d)=>{
   const a = ui.tmp.assign || {};
   const tid = a.team || (S.teams[0]||{}).id;
   if(!tid) return;
-  if(activeRoom(tid) <= 0)
+  if(rosterRoomOnly(tid) <= 0)
     return toast(teamName(tid)+"'s active roster is full",'bad');
   const box = $('[data-k="assigncost"]');
   const cost = Math.max(0, Math.round((+(box && box.value) || 0)*100)/100);
@@ -12840,14 +13163,23 @@ ACT.bidEdit = (d)=>{
   const b = (S.waiverBids||[]).find(x=> x.id===d.id);
   if(!b || !mustManage(b.teamId)) return;
   const p = byId(S.players, b.playerId);
+  /* Who it drops is part of the bid: shown, and changed here, whenever the
+     roster is full or the bid already names somebody. */
+  const a = (p && (dropsNeeded(b.teamId) > 0 || (b.drops||[]).length))
+    ? adNew('bidEdit', p, b.teamId, {bidId:b.id, drops:dropsClean(b.teamId, b.drops, b.playerId), split:b.split === 'split' ? 'split' : 'now',
+        hit: isOrphan(p) ? fixInc(grossHit(p, S.league.season)) : (+S.settings.waivers.salary||1)})
+    : (ui.tmp.ad = null);
   modal('Change the bid'+(p? ' for '+esc(p.name) : ''),
     '<label class="f"><span>Bid</span><input type="number" min="0" step="0.5" '+
     'data-k="bidamt" value="'+b.bid+'"></label>'+
     '<div class="hint">'+money(fixInc(faabLeft(b.teamId) + b.bid))+' to play with. '+
     'Most money always wins; level money goes on the waiver order, and you are '+
-    waiverRank(b.teamId)+' of '+S.teams.length+'.</div>',
+    waiverRank(b.teamId)+' of '+S.teams.length+'.</div>'+
+    (a ? '<div id="adPick">'+adPickHTML(a)+'</div>'+
+      (dropsNeeded(b.teamId) > 0 ? '' : '<div class="hint">You have room now, so nobody has to go — tap him again to take the name off.</div>') : ''),
+    (a ? adSumSlot(a) : '')+
     '<button class="btn ghost" data-a="closeModal">Leave it</button>'+
-    '<button class="btn pri" data-a="bidEditGo" data-id="'+b.id+'">Change it</button>');
+    '<button class="btn pri" data-a="bidEditGo" data-id="'+b.id+'"'+(a ? adGoAttr(a) : '')+'>Change it</button>');
 };
 ACT.bidEditGo = (d)=>{
   const b = (S.waiverBids||[]).find(x=> x.id===d.id);
@@ -12856,6 +13188,13 @@ ACT.bidEditGo = (d)=>{
   const v = Math.max(0, Math.round((+(box && box.value) || 0)*100)/100);
   if(faabOn() && v > fixInc(faabLeft(b.teamId) + b.bid))
     return toast('That is more than you have left','bad');
+  const a = adFor('bidEdit', b.playerId, b.teamId);
+  if(a && a.bidId === b.id){
+    const need = dropsNeeded(b.teamId), ds = dropsClean(b.teamId, a.drops, b.playerId);
+    if(ds.length < need) return toast(need === 1 ? 'Your roster is full — pick who to drop if the bid wins' : 'Pick '+need+' players to drop if the bid wins','bad');
+    if(ds.length){ b.drops = ds; b.split = a.split === 'split' ? 'split' : 'now'; }
+    else { delete b.drops; delete b.split; }
+  }
   const was = b.bid; b.bid = v;
   /* And changing one. */
   closeModal(); save(); render();
@@ -12875,7 +13214,8 @@ ACT.bidMove = (d)=>{
 };
 ACT.bidGo = ()=>{
   const b = ui.tmp.bid || {};
-  const r = placeWaiverBid(b.id, actingTeam(), b.amount, b.years);
+  const a = adFor('bid', b.id, actingTeam());
+  const r = placeWaiverBid(b.id, actingTeam(), b.amount, b.years, a ? a.drops : [], a ? a.split : 'now');
   if(!r.ok) return toast(r.why,'bad');
   closeModal(); render();
   toast('Bid in'+(r.at? ' — settled '+dstr(r.at) : ''),'good');
@@ -12884,8 +13224,8 @@ ACT.faWeekPick = (d, el)=>{ ui.tmp.faWeek = +el.value; render(); };
 ACT.faSearch = (d,el)=>{ ui.tmp.faq = el.value; const b=$('#faBody'); if(b) b.innerHTML = faRows(freeAgents()); };
 ACT.signFree = ()=>{
   if(!mustBeLegal(actingTeam())) return;
-  if(activeRoom(actingTeam()) <= 0)
-    return toast('Your active roster is full — cut somebody or move a man to the taxi squad first','bad'); ui.sub='fa'; render(); };
+  /* Full is fine: whoever you take on, you pick who goes in the same move. */
+  ui.sub='fa'; render(); };
 ACT.saveAdj = ()=>{
   if(!isCommish()) return toast('Adjustments are the commissioner\u2019s to set','bad');
   const t = byId(S.teams, currentTeamId());
@@ -15284,19 +15624,7 @@ ACT.hurtCutGo = (d)=>{
   }
   const g = freeCutOk(p);
   if(!g.ok) return toast('He cannot be let go for nothing — '+g.why,'bad');
-  const from = p.contract.teamId;
-  const was = grossHit(p, S.league.season);
-  markDropped(p);
-  keepDealOnCut(p, from, 0);
-  p.slot = 'active'; delete p.ir;
-  clearCapCache();
-  logIt(teamName(from)+' let '+p.name+' go for nothing — '+money(was)+
-    ' on injured reserve, no dead money; his deal goes with him until the free agency draft', {type:'drop', teams:[from], players:[p.id]});
-  notify('Let go for nothing', p.name+' was on '+money(was)+' and injured reserve, so '+
-    teamName(from)+' let him go with nothing left behind.', 'info');
-  if(!isCommish() && headCommishId()) notify('Free IR cut — '+teamName(from),
-    (currentActorName() || teamName(from))+' let '+p.name+' go for nothing: on injured reserve and $1 or less every year. Check it in Transactions.',
-    'warn', [headCommishId()]);
+  hurtCutDo(p);
   closeModal(); save(); render();
   toast(p.name+' let go, nothing owed','good');
 };
@@ -15312,28 +15640,7 @@ ACT.freeCut = (d)=>{
       return toast(autoCut(p).kind === 'hurt' ? 'He is on injured reserve at $1 or less, so he goes free — use Let him go free'
         : autoCut(p).kind === 'dead' ? 'He still has an NFL team, so this is the 50% cut — ask the commissioner if that is wrong'
         : 'The news has him '+(autoCut(p).kind==='retired'?'retired':'with no NFL team')+' — ask the commissioner to change it', 'bad');
-    const retire = d.to === 'retired';
-    const was = grossHit(p, S.league.season);
-    const owed = applyBackload(p, from);
-    if(!retire) markDropped(p);
-    keepDealOnCut(p, from, owed);
-    p.slot = 'active'; delete p.ir;
-    p.retired = retire;
-    const who = currentActorName();
-    const what = retire ? 'he retired' : 'he is an NFL free agent';
-    const text = teamName(from)+' cut '+p.name+' as retired / free agent — '+what+'. His deal stays on him until the free agency draft'+
-      (owed ? ', '+money(owed)+' owed back on the back-loading' : ', nothing owed')+(who ? ' · by '+who : '');
-    logIt(text, {type:'retire', teams:[from].filter(Boolean), players:[p.id], by:who});
-    notify(retire ? 'Retired' : 'Cut as an NFL free agent',
-      p.name+(retire ? ' is out of the league, his deal on him until the free agency draft' : ' is in free agency, his deal going with him until the free agency draft')+
-      (owed ? ', and '+teamName(from)+' owes '+money(owed)+'.' : '.'));
-    /* Not a commissioner: the head commissioner hears about it on his own. */
-    if(!isCommish() && headCommishId()){
-      notify('Retired / free agent cut — '+teamName(from),
-        (who ? who : teamName(from))+' cut '+p.name+' ('+money(was)+' this season) as '+(retire ? 'retired' : 'an NFL free agent')+
-        ' — no dead money'+(owed ? ' beyond the '+money(owed)+' back-loading settled' : '')+'. Check it in Transactions.',
-        'warn', [headCommishId()]);
-    }
+    clubCutDo(p, d.to);
   } else {
     if(!isCommish()) return toast('Commissioners only','bad');
     // The deal is not torn up. It comes off your books and follows him about.
@@ -15349,6 +15656,56 @@ ACT.freeCut = (d)=>{
   }
   clearCapCache(); closeModal(true); save(); render(); toast('Done','good');
 };
+/* The free cut for a man on injured reserve at $1 or less, and the retired / NFL
+   free agent cut, each on its own so taking somebody on can use them. ctx.by is
+   whose move it is and ctx.boss whether a commissioner made it - a waiver bid
+   is settled by whichever phone runs waivers, which is not the bidder's. */
+function hurtCutDo(p, ctx){
+  ctx = ctx || {};
+  const boss = ctx.boss != null ? !!ctx.boss : isCommish();
+  const who = ctx.by != null ? ctx.by : currentActorName();
+  const from = p.contract.teamId;
+  const was = grossHit(p, S.league.season);
+  markDropped(p);
+  keepDealOnCut(p, from, 0);
+  p.slot = 'active'; delete p.ir;
+  clearCapCache();
+  logIt(teamName(from)+' let '+p.name+' go for nothing — '+money(was)+
+    ' on injured reserve, no dead money; his deal goes with him until the free agency draft', {type:'drop', teams:[from], players:[p.id]});
+  notify('Let go for nothing', p.name+' was on '+money(was)+' and injured reserve, so '+
+    teamName(from)+' let him go with nothing left behind.', 'info');
+  if(!boss && headCommishId()) notify('Free IR cut — '+teamName(from),
+    (who || teamName(from))+' let '+p.name+' go for nothing: on injured reserve and $1 or less every year. Check it in Transactions.',
+    'warn', [headCommishId()]);
+}
+function clubCutDo(p, to, ctx){
+  ctx = ctx || {};
+  const boss = ctx.boss != null ? !!ctx.boss : isCommish();
+  const from = p.contract.teamId || null;
+  const retire = to === 'retired';
+  const was = grossHit(p, S.league.season);
+  const owed = applyBackload(p, from);
+  if(!retire) markDropped(p);
+  keepDealOnCut(p, from, owed);
+  p.slot = 'active'; delete p.ir;
+  p.retired = retire;
+  const who = ctx.by != null ? ctx.by : currentActorName();
+  const what = retire ? 'he retired' : 'he is an NFL free agent';
+  const text = teamName(from)+' cut '+p.name+' as retired / free agent — '+what+'. His deal stays on him until the free agency draft'+
+    (owed ? ', '+money(owed)+' owed back on the back-loading' : ', nothing owed')+(who ? ' · by '+who : '');
+  logIt(text, {type:'retire', teams:[from].filter(Boolean), players:[p.id], by:who});
+  notify(retire ? 'Retired' : 'Cut as an NFL free agent',
+    p.name+(retire ? ' is out of the league, his deal on him until the free agency draft' : ' is in free agency, his deal going with him until the free agency draft')+
+    (owed ? ', and '+teamName(from)+' owes '+money(owed)+'.' : '.'));
+  /* Not a commissioner: the head commissioner hears about it on his own. */
+  if(!boss && headCommishId()){
+    notify('Retired / free agent cut — '+teamName(from),
+      (who ? who : teamName(from))+' cut '+p.name+' ('+money(was)+' this season) as '+(retire ? 'retired' : 'an NFL free agent')+
+      ' — no dead money'+(owed ? ' beyond the '+money(owed)+' back-loading settled' : '')+'. Check it in Transactions.',
+      'warn', [headCommishId()]);
+  }
+  clearCapCache();
+}
 /* Every week this player has a line for, this season or a past one. */
 function playerLog(p, year){
   const y = year || S.league.season;
@@ -16437,6 +16794,9 @@ function applySleeperNames(users, rosters){
 }
 async function pullSleeperNames(force){
   const id = sleeperLeague(); if(!id) return 0;
+  /* A rename changes the teams, which the server takes only from a
+     commissioner: on accounts, a commissioner's phone does it. */
+  if(typeof Supa === 'object' && Supa.ready() && !Supa.boss()) return 0;
   if(!force && Date.now() - (ui.tmp.namesAt||0) < 20*60000) return 0;
   ui.tmp.namesAt = Date.now();
   const [users, rosters] = await Promise.all([
@@ -23335,8 +23695,11 @@ ACT.editContract = (d)=>{
         ? '<button class="btn danger" data-a="editContract" data-id="'+p.id+'" data-force="1">Change it anyway</button>'
         : ''));
   if(isOrphan(p)){
-    const tid = currentTeamId(), y = S.league.season;
+    /* Whoever is acting, as for every other pickup - not whichever roster was
+       last looked at, which could be somebody else's. */
+    const tid = actingTeam(), y = S.league.season;
     const hit = grossHit(p, y);
+    const ad = dropsNeeded(tid) > 0 ? adNew('orphan', p, tid, {hit: fixInc(hit)}) : (ui.tmp.ad = null);
     const cheap = hit <= (+S.settings.waivers.salary||1);
     const left = [];
     for(let i=0;i<c.years;i++){ const yy=c.startYear+i; if(yy>=y) left.push({y:yy, v:+c.salaries[i]||0}); }
@@ -23354,19 +23717,27 @@ ACT.editContract = (d)=>{
       ${(cheap && left.length<=1)?'<div class="hint">At '+money(hit)+' he comes in as a <b>waiver player</b> — the W tag, no extensions, '+
         'and he clears at the turn of the year like any other.</div>'
         :'<div class="hint">If nobody picks him up before the next free agency draft is over, the deal is gone and he is an ordinary free agent.</div>'}
-      ${hit>capSpace(tid,y)&&S.settings.trades.capMustBeLegal?'<div class="hint bad">That does not fit under your cap.</div>':''}`,
+      ${(!ad && hit>capSpace(tid,y)&&S.settings.trades.capMustBeLegal)?'<div class="hint bad">That does not fit under your cap.</div>':''}
+      ${ad ? '<div id="adPick">'+adPickHTML(ad)+'</div>' : ''}`,
+      (ad ? adSumSlot(ad) : '')+
       '<button class="btn ghost" data-a="closeModal">Leave him</button>'+
       '<button class="btn pri" data-a="claimOrphan" data-id="'+p.id+'"'+
-        ((hit>capSpace(tid,y)&&S.settings.trades.capMustBeLegal)?' disabled':'')+'>Take him on</button>');
+        (ad ? adGoAttr(ad) : ((hit>capSpace(tid,y)&&S.settings.trades.capMustBeLegal)?' disabled':''))+'>Take him on</button>');
   }
-  if(!c && waiverDeadlinePassed() && S.settings.waivers.on){
-    const tid = currentTeamId();
+  /* A free agent carries a one-year shell with no team on it. For a manager
+     that is a free agent like any other: past the deadline he is claimed at the
+     waiver price - the editor, with its terms to write, is the commissioner's. */
+  if((!c || (!c.teamId && !isCommish())) && waiverDeadlinePassed() && S.settings.waivers.on){
+    const tid = actingTeam();
+    const ad = dropsNeeded(tid) > 0 ? adNew('claim', p, tid, {hit: +S.settings.waivers.salary||1}) : (ui.tmp.ad = null);
     return modal('Claim '+p.name,
       '<p>The waiver deadline has passed, so this is a waiver claim. He comes in at <b>'+money(S.settings.waivers.salary)+
       '</b> for '+S.league.season+' only, cannot be extended, and carries the W tag.</p>'+
-      '<p class="muted tiny">If nobody has him on a real contract when '+(S.league.season+1)+' opens, the tag comes off and he goes back into the pool at full price.</p>',
+      '<p class="muted tiny">If nobody has him on a real contract when '+(S.league.season+1)+' opens, the tag comes off and he goes back into the pool at full price.</p>'+
+      (ad ? '<div id="adPick">'+adPickHTML(ad)+'</div>' : ''),
+      (ad ? adSumSlot(ad) : '')+
       '<button class="btn ghost" data-a="closeModal">Never mind</button>'+
-      '<button class="btn pri" data-a="claimWaiver" data-id="'+p.id+'" data-team="'+tid+'">Claim him</button>');
+      '<button class="btn pri" data-a="claimWaiver" data-id="'+p.id+'" data-team="'+tid+'"'+(ad ? adGoAttr(ad) : '')+'>Claim him</button>');
   }
   /* A manager gets told what the tag means and little else. A commissioner goes
      straight into the editor, where the tag is his to set or clear like any
@@ -23738,26 +24109,48 @@ function contractSummary(){
     })()}`;
 }
 ACT.claimOrphan = (d)=>{
-  const p = byId(S.players,d.id), tid = currentTeamId(), y = S.league.season;
+  const p = byId(S.players,d.id), tid = actingTeam(), y = S.league.season;
+  if(!p || adTaken(p, true)) return;
   if(!isOrphan(p)) return;
   const hit = grossHit(p, y);
+  /* A full roster names who goes, in the same move. */
+  let done = null;
+  if(dropsNeeded(tid) > 0){
+    const a = adFor('orphan', p.id, tid);
+    if(!a) return toast('Your roster is full — pick who to drop to make room','bad');
+    if(!adCapOk(a)) return toast('That does not fit under your cap','bad');
+    if(!(done = adDropNow(a))) return;
+  }
   takeOrphan(p, tid);
   const cheap = !!p.contract.waiver;                // a one-year dollar deal is a waiver deal
   p.lastTeam = null;
   rookieOutOfFA(p, 'picked up on the deal he was cut with');
   logIt(teamName(tid)+' picked up '+p.name+' on his existing deal — '+money(hit)+' for '+y+
     (cheap?', as a waiver player':''), {type:'add', teams:[tid], players:[p.id]});
+  adMark(p.id, done);
   notify('Picked up', p.name+' goes to '+teamName(tid)+' on the deal he was cut with.','good');
   closeModal(); save(); render(); toast('Signed','good');
 };
 ACT.claimWaiver = (d)=>{
   const p = byId(S.players,d.id);
+  if(!p) return;
+  /* Gone to somebody else while this was open: nothing is done, nobody dropped.
+     (It used to go ahead regardless, and took him off whoever had him.) */
+  if(adTaken(p, true)) return;
+  /* A full roster names who goes, in the same move. */
+  let done = null;
+  if(p && d.team && dropsNeeded(d.team) > 0){
+    const a = adFor('claim', p.id, d.team);
+    if(!a) return toast('Your roster is full — pick who to drop to make room','bad');
+    if(!(done = adDropNow(a))) return;
+  }
   if(isOrphan(p)) takeOrphan(p, d.team); else
   p.contract = makeWaiverContract(d.team);
   p.lastTeam = null;                                    // a waiver move breaks the chain
   rookieOutOfFA(p, 'claimed off waivers');
   logIt(teamName(d.team)+' claimed '+p.name+' off waivers at '+money(S.settings.waivers.salary),
     {type:'waiver', teams:[d.team], players:[p.id]});
+  adMark(p.id, done);
   notify('Waiver claim', teamName(d.team)+' picked up '+p.name+'.');
   closeModal(); save(); render(); toast('Claimed','good');
 };
@@ -23811,6 +24204,21 @@ ACT.saveContract = ()=>{
   }
   const lp = limitProblemFor('signings', cd.teamId, Math.max(1, (+cd.years||1) - Math.max(0, S.league.season - (+cd.startYear||S.league.season))), p.id);
   if(lp) return toast(teamName(cd.teamId)+' already has '+lp.have+' deals of '+lp.length+' years or longer and is allowed '+lp.allow,'bad');
+  /* A manager signing a free agent onto a full roster names who goes first -
+     and nobody goes unless the signing itself goes through. */
+  const adSign = (!isCommish() && !(p.contract && p.contract.teamId) && dropsNeeded(cd.teamId) > 0);
+  if(adSign){
+    const a = adFor('sign', p.id, cd.teamId);
+    if(!(a && adReady(a))){
+      const a2 = adNew('sign', p, cd.teamId, {hit: (+cd.startYear||S.league.season) === S.league.season ? fixInc(cdSalaries()[0] || 0) : 0});
+      return modal('Add Player',
+        '<div class="adtop">Add '+esc(p.name)+' to your roster</div>'+adInHTML(a2)+
+        '<div id="adPick">'+adPickHTML(a2)+'</div>',
+        adSumSlot(a2)+
+        '<button class="btn ghost" data-a="closeModal">Leave it</button>'+
+        '<button class="btn pri" data-a="saveContract"'+adGoAttr(a2)+'>Sign him</button>');
+    }
+  }
   const c = makeContract(cd.teamId, cd.total, cd.years, cd.structId, cd.startYear);
   if(cd.byYear){                       // exact figures beat any structure
     c.salaries = cdSalaries();
@@ -23832,18 +24240,29 @@ ACT.saveContract = ()=>{
     const bad = projYears().find(y=> capSpace(cd.teamId,y) < 0);
     if(bad){ p.contract = before; return toast('That puts '+teamName(cd.teamId)+' over the cap in '+bad,'bad'); }
   }
+  let adDone = null;
+  if(adSign){
+    const a = adFor('sign', p.id, cd.teamId);
+    /* He is not on the roster until the room is made. */
+    p.contract = before;
+    adDone = adDropNow(a);
+    if(!adDone) return;
+    p.contract = c;
+  }
   /* The rookie marking from the editor goes on with the deal. */
   cdApplyRookie(p, cd);
   /* Signed while he had no team: out of free agency (an earlier class only —
      the editor is also how a draft class can be signed). */
   if(!(before && before.teamId) && c.teamId) rookieOutOfFA(p, 'signed out of free agency by the commissioner', {priorOnly:true});
   const who = currentActorName();
-  const editVerb = before ? 'edited '+p.name+"'s contract" : 'signed '+p.name;
+  const signing = !(before && before.teamId) && !!c.teamId;
+  const editVerb = (before && !signing) ? 'edited '+p.name+"'s contract" : 'signed '+p.name;
   logIt(teamName(cd.teamId)+' '+editVerb+' — '+money(c.total)+' over '+c.years+' yr ('+
     (c.byYear?'set year by year':structById(c.structId).name)+')'+(who?' · by '+who:''),
-    {type: before?'contract':'add', teams:[cd.teamId], players:[p.id], by:who});
+    {type: (before && !signing)?'contract':'add', teams:[cd.teamId], players:[p.id], by:who});
+  adMark(p.id, adDone);
   /* A contract edit is silent in the log unless the user asked to be notified. */
-  if(before) maybeNotify('contractEdits', 'Contract edited',
+  if(before && !signing) maybeNotify('contractEdits', 'Contract edited',
     (who?who+' ':'')+'changed '+p.name+"'s deal — "+money(c.total)+' over '+c.years+' yr');
   const wasZero = cd.forceZero; cd.forceZero = false;
   closeModal(); save(); render();
@@ -35385,9 +35804,12 @@ async function pullWeather(week){
 }
 /* Fresh enough? Forecasts are worth pulling again every hour and a half up to
    kickoff; once every game on the card is over there is nothing left to learn. */
-let wxBusy = false;
+let wxBusy = false, wxMissAt = 0;
 async function keepWeatherFresh(){
   if(wxBusy) return;
+  /* The forecast service did not answer: not again for a quarter of an hour. It
+     used to be asked every second until it did. */
+  if(Date.now() - wxMissAt < 15*60000) return;
   const w = +S.live.week || 1;
   const card = ((S.live.nfl||{})[w]) || [];
   if(!card.length) return;
@@ -35396,6 +35818,7 @@ async function keepWeatherFresh(){
   if(have && (allDone || Date.now() - (have.at||0) < 90*60000)) return;
   wxBusy = true;
   try{ if(await pullWeather(w)) renderQuiet(); }catch(e){}
+  if(S.live.wxErr) wxMissAt = Date.now();
   wxBusy = false;
 }
 /* Everything the screens need about one man's weather this week. */
@@ -37828,13 +38251,16 @@ function waiverNote(){
       (waiverOpenDayNames().length===1?'':'s')+', anybody left goes free for the rest of that day.' : '');
 }
 /* A bid on somebody, to be settled at the next run. */
-function placeWaiverBid(playerId, teamId, bid, years){
+function placeWaiverBid(playerId, teamId, bid, years, drops, split){
   const p = byId(S.players, playerId); if(!p) return {ok:false, why:'no such player'};
   if(p.contract && p.contract.teamId) return {ok:false, why:p.name+' is already on a roster'};
   if(rosterLocked(teamId)) return {ok:false, why:'you are '+overRoster(teamId)+
     ' over the roster limit — put that right first'};
-  if(activeRoom(teamId) <= 0) return {ok:false, why:'your active roster is full, so there is '+
-    'nowhere to put him'};
+  /* A full roster names who goes if the bid wins. */
+  const need = dropsNeeded(teamId), ds = dropsClean(teamId, drops, playerId);
+  if(ds.length < need) return {ok:false, why: need === 1
+    ? 'your roster is full — pick who to drop if the bid wins'
+    : 'your roster is over the limit — pick '+need+' players to drop if the bid wins'};
   const amt = Math.max(0, Math.round((+bid||0)*100)/100);
   if(faabOn()){
     const min = Math.max(0, +((S.settings.waivers.faab||{}).minBid) || 0);
@@ -37845,8 +38271,8 @@ function placeWaiverBid(playerId, teamId, bid, years){
   S.waiverBids = S.waiverBids || [];
   /* One bid per team per player — a new one replaces the old. */
   S.waiverBids = S.waiverBids.filter(b=> !(b.playerId===playerId && b.teamId===teamId && b.status==='open'));
-  S.waiverBids.unshift({id:uid('wb'), playerId, teamId, bid:amt, years:Math.max(1,+years||1),
-    at:Date.now(), status:'open'});
+  S.waiverBids.unshift(Object.assign({id:uid('wb'), playerId, teamId, bid:amt, years:Math.max(1,+years||1),
+    at:Date.now(), status:'open'}, ds.length ? {drops:ds, split: split === 'split' ? 'split' : 'now'} : {}));
   /* A bid is nobody else's business until it is settled — showing them in the
      transactions told the whole league who was after whom and for how much.
      Only the win goes on the record. */
@@ -37898,33 +38324,57 @@ function runWaivers(now){
   }
   const byPlayer = {};
   bids.forEach(b=>{ (byPlayer[b.playerId] = byPlayer[b.playerId] || []).push(b); });
+  /* Most money always wins. Level money goes on the waiver order - 1 claims
+     before 12 - and between two of one side's own bids, on the order it put
+     them in. */
+  const order = (x, y)=> (y.bid - x.bid) ||
+    (waiverRank(x.teamId) - waiverRank(y.teamId)) ||
+    (x.teamId === y.teamId ? ((x.seq==null?9999:x.seq) - (y.seq==null?9999:y.seq)) : 0) ||
+    (x.at - y.at);
+  /* The biggest bids are settled first, so a side whose bids name the same man
+     to drop gets the one it put the most on. */
+  const players = Object.keys(byPlayer).sort((a, b)=>
+    order(byPlayer[a].slice().sort(order)[0], byPlayer[b].slice().sort(order)[0]));
   let won = 0;
-  Object.keys(byPlayer).forEach(pid=>{
+  players.forEach(pid=>{
     const p = byId(S.players, pid);
-    const list = byPlayer[pid].sort((x,y)=>
-      /* Most money always wins. */
-      (y.bid - x.bid) ||
-      /* Level money goes on the waiver order — 1 claims before 12. */
-      (waiverRank(x.teamId) - waiverRank(y.teamId)) ||
-      (x.at - y.at));
+    /* Sorted as it comes up: a side that has just won a claim has gone to the
+       back of the order. */
+    const list = byPlayer[pid].sort(order);
     if(!p || (p.contract && p.contract.teamId)){
       list.forEach(b=>{ b.status='void'; b.why='he was already taken'; });
       return;
     }
-    const win = list[0];
-    if(faabOn() && win.bid > faabLeft(win.teamId)){
-      win.status='void'; win.why='not enough left in the budget';
-      list.slice(1).forEach(b=>{ b.status='lost'; });
-      return;
+    /* The best bid that can go through wins him. One that cannot - the budget
+       gone, the roster full, the man it named to drop gone - is void, and he
+       goes to the next bid rather than to nobody. */
+    let win = null, drops = [];
+    for(const b of list){
+      if(faabOn() && b.bid > faabLeft(b.teamId)){ b.status='void'; b.why='not enough left in the budget'; continue; }
+      const need = dropsNeeded(b.teamId), ds = dropsClean(b.teamId, b.drops, p.id);
+      if(ds.length < need){
+        const named = (b.drops||[]).length > 0;
+        b.status = 'void';
+        b.why = named ? 'the man it named to drop is no longer on the active roster' : 'no roster room left';
+        notify('Waiver lost', named
+          ? 'You won '+p.name+', but '+listWords((b.drops||[]).map(id=> (byId(S.players, id)||{}).name || 'the man you named'))+
+            ', named to drop, '+((b.drops||[]).length === 1 ? 'is' : 'are')+' no longer on your active roster and it is full, so the claim was void.'
+          : 'You won '+p.name+' but your roster was full, so the claim was void.',
+          'warn', [b.teamId]);
+        continue;
+      }
+      win = b; drops = ds; break;
     }
-    if(activeRoom(win.teamId) <= 0){
-      /* Their roster filled up between the bid and the run. */
-      win.status='void'; win.why='no roster room left';
-      notify('Waiver lost', 'You won '+p.name+' but your roster was full, so the claim was void.',
-        'warn', [win.teamId]);
-      list.slice(1).forEach(b=>{ b.status='lost'; });
-      return;
-    }
+    if(!win) return;
+    /* Room first: whoever it named goes, with the cut he would get any other
+       way, in the same moment the new man comes in. */
+    const gone = [];
+    drops.forEach(id=>{
+      const dp = byId(S.players, id);
+      if(dp && dropForRoom(dp, win.split, {by: teamName(win.teamId), boss: win.teamId === headCommishId()})) gone.push(dp);
+    });
+    if(gone.length) win.dropped = gone.map(x=> x.id);
+    const rest = list.slice(list.indexOf(win) + 1);
     /* He joins at the league's waiver salary — the bid is budget, not cap. */
     if(isOrphan(p)) takeOrphan(p, win.teamId);
     else {
@@ -37936,20 +38386,21 @@ function runWaivers(now){
     rookieOutOfFA(p, 'won on waivers');
     if(faabOn() && win.bid > 0) faabSpend(win.teamId, win.bid);
     win.status='won'; win.wonAt=Date.now();
-    list.slice(1).forEach(b=>{ b.status='lost'; });
+    rest.forEach(b=>{ b.status='lost'; });
     /* He has used his claim, so he goes to the back and everybody moves up.
        Losing a bid costs nothing, and neither does a free agent nobody went
        for — only a claim actually won moves the order. */
     win.rankWas = waiverRank(win.teamId);
     waiverUsed(win.teamId);
     won++;
+    const dropping = gone.length ? ', dropping '+listWords(gone.map(x=> x.name)) : '';
     /* Who won him and what he cost, and nothing else — what is left in somebody's
        budget is his own business. */
-    logIt(teamName(win.teamId)+' won '+p.name+' on waivers for '+money(win.bid),
-      {type:'waiver', teams:[win.teamId], players:[p.id]});
-    notify('Waiver won', teamName(win.teamId)+' picked up '+p.name+' for '+money(win.bid)+'.',
+    logIt(teamName(win.teamId)+' won '+p.name+' on waivers for '+money(win.bid)+dropping,
+      {type:'waiver', teams:[win.teamId], players:[p.id].concat(gone.map(x=> x.id))});
+    notify('Waiver won', teamName(win.teamId)+' picked up '+p.name+' for '+money(win.bid)+dropping+'.',
       'good', [win.teamId]);
-    list.slice(1).forEach(b=> notify('Waiver lost', 'Somebody bid more for '+p.name+
+    rest.forEach(b=> notify('Waiver lost', 'Somebody bid more for '+p.name+
       '. Your '+money(b.bid)+' was not spent.', 'info', [b.teamId]));
   });
   S.settings.waivers.lastRun = Date.now();
@@ -38424,10 +38875,10 @@ function applyBackload(p, teamId){
     leftYears.forEach((y,i)=>{
       const amt = (i===leftYears.length-1) ? fixInc(left) : fixInc(b.owed/leftYears.length);
       left = fixInc(left - amt);
-      t.dead.push({name:p.name+' — back-loading settled', year:y, amount:amt});
+      t.dead.push({name:p.name+' — back-loading settled', year:y, amount:amt, of:p.id});
     });
   } else {
-    t.dead.push({name:p.name+' — back-loading settled', year:S.league.season, amount:b.owed, cut:false});
+    t.dead.push({name:p.name+' — back-loading settled', year:S.league.season, amount:b.owed, cut:false, of:p.id});
   }
   return b.owed;
 }
@@ -47266,7 +47717,7 @@ ACT.ovNorm = (d)=>{
 ACT.ovClear = (d)=>{ const s=S.settings.contracts.structures[+d.i]; if(s.overrides) delete s.overrides[+d.len]; save(); render(); };
 ACT.exportJSON = ()=>{
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, (k, v)=> k === 'liveKey' ? undefined : v, 1)],{type:'application/json'}));
   a.download = (S.league.name||'league').replace(/[^\w]+/g,'-').toLowerCase()+'.json';
   a.click(); URL.revokeObjectURL(a.href);
 };
@@ -48438,6 +48889,8 @@ ACT.supaDropMember = async (d)=>{
   try{
     const {error} = await Supa.client.rpc('drop_member', {p_league:Supa.cfg().leagueId, p_user:d.user});
     if(error) throw error;
+    /* The key their phone had locks nothing from now on. */
+    try{ if(ldCanLock() && S.league) asUser(()=>{ S.league.liveKey = ldNewKey(); save(); }); }catch(e){}
     await Supa.loadRoster(); render(); toast('Removed');
   }catch(e){ toast(e.message,'bad'); }
 };
@@ -49751,7 +50204,7 @@ const Journal = {
       this.entries = list.filter(e=> lost.indexOf(e) < 0 && spent.indexOf(e) < 0);
       this.keep();
     }
-    return {done, lost: boot ? 0 : lost.length, touched};
+    return {done, lost: boot ? 0 : lost.length, touched, lostList: boot ? [] : lost};
   },
   clear(upTo){
     const list = this.all();
@@ -49791,7 +50244,10 @@ function tidyStreams(st, touched){
 }
 /* Somebody else changed the same thing first, so something done here could not
    be put on top of their copy. Said plainly, and not twice in a row. */
-function adoptLostNote(n){
+function adoptLostNote(n, list){
+  /* A pickup somebody else beat this phone to: said as that, drop and all. */
+  const ad = adLostSay(list);
+  if(ad){ ui.tmp.lostToastAt = Date.now(); return toast(ad, 'warn', 10000); }
   if(Date.now() - (ui.tmp.lostToastAt||0) < 4000) return;
   ui.tmp.lostToastAt = Date.now();
   toast(n > 1
@@ -49934,7 +50390,7 @@ function adoptRemote(state, rev, force){
       if(mergeSig(S) !== sIn) needsPush = true;
     }
     tidyStreams(S, r.touched);
-    if(r.lost) adoptLostNote(r.lost);
+    if(r.lost) adoptLostNote(r.lost, r.lostList);
     /* The standings are whatever the results say they are, on every phone.
        (Whatever was put right on the copy this one replaces no longer matters.) */
     ui.tmp.recFixed = false;
@@ -49994,6 +50450,294 @@ ACT.syncNewCode = ()=>{
   save(); render();
 };
 
+/* ---- Small saves over the live connection -----------------------------------
+   The phone that saved sends what changed with its word that the save is up;
+   the others rebuild the new revision from the one they hold, check it against
+   a fingerprint of what was saved, and take it only if it matches exactly.
+   Otherwise they fetch the packed copy, as they always did.
+
+   The comparison leaves out what each phone fetches or works out for itself:
+   the revision number, the local-only caches, and the live feed's parts in
+   J_SKIP_LIVE. Settings and the league block go in whole - a manager's phone
+   sends the server's own settings back with every save (pushShape), so its copy
+   of them has to be exactly the server's. */
+const LIVE_D_MAX = 120000;              /* characters of change at most; Supabase takes 256 KB */
+const LD_WIRE_MAX = 200000;             /* what goes over the connection at most, locked and written out */
+/* The live connection is open to anybody who has the app's public address for
+   it, so a change never travels on it as it is. It is locked with a key kept in
+   the league itself - which only the league's members can read - and opened
+   only by a phone holding the same revision, key and all. No key, no change
+   sent: only the word, as before. */
+function ldKeyOf(st){
+  const k = st && st.league && st.league.liveKey;
+  return typeof k === 'string' && k.length >= 40 && k.length <= 64 ? k : null;
+}
+function ldCanLock(){
+  return typeof crypto === 'object' && !!crypto && !!crypto.subtle && typeof crypto.getRandomValues === 'function' &&
+    typeof TextEncoder === 'function' && typeof TextDecoder === 'function';
+}
+function ldB64e(u8){ let t = ''; for(let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); }
+function ldB64d(t){ const bin = atob(String(t)); const u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+function ldNewKey(){ return ldB64e(crypto.getRandomValues(new Uint8Array(32))); }
+const LD_KEYS = new Map();
+function ldKey(raw){
+  if(!LD_KEYS.has(raw)){
+    if(LD_KEYS.size > 8) LD_KEYS.clear();
+    LD_KEYS.set(raw, Promise.resolve().then(()=>{
+      const bytes = ldB64d(raw);
+      if(bytes.length !== 32) throw new Error('not a key');
+      return crypto.subtle.importKey('raw', bytes, {name:'AES-GCM'}, false, ['encrypt', 'decrypt']);
+    }));
+  }
+  return LD_KEYS.get(raw);
+}
+/* Locked to the revisions it goes between and the league, as well as the key:
+   a locked change copied onto another revision or league does not open. */
+async function ldSeal(raw, text, tag){
+  const k = await ldKey(raw);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData: new TextEncoder().encode(tag)}, k, new TextEncoder().encode(text));
+  return {iv: ldB64e(iv), c: ldB64e(new Uint8Array(ct))};
+}
+async function ldOpen(raw, iv, c, tag){
+  const k = await ldKey(raw);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: ldB64d(iv), additionalData: new TextEncoder().encode(tag)}, k, ldB64d(c));
+  return new TextDecoder().decode(pt);
+}
+/* The league as compared: a shallow copy without the parts above. */
+function ldStrip(st){
+  if(!st || typeof st !== 'object') return st;
+  delete st.rev;
+  LOCAL_ONLY.forEach(k=>{ delete st[k]; });
+  if(st.live && typeof st.live === 'object'){
+    const lv = Object.assign({}, st.live);
+    Object.keys(J_SKIP_LIVE).forEach(k=>{ delete lv[k]; });
+    st.live = lv;
+  }
+  return st;
+}
+function ldBaseJson(st){ return JSON.stringify(ldStrip(Object.assign({}, st))); }
+/* A fingerprint of a copy, the same whatever order its keys are in: the copy
+   written out with every object's keys sorted, run through two 53-bit hashes. */
+function ldPrint(x){
+  let a1 = 0xdeadbeef, a2 = 0x41c6ce57, b1 = 0x9e3779b9, b2 = 0x7f4a7c15, n = 0;
+  const feed = (t)=>{
+    for(let i = 0; i < t.length; i++){
+      const c = t.charCodeAt(i);
+      a1 = Math.imul(a1 ^ c, 2654435761); a2 = Math.imul(a2 ^ c, 1597334677);
+      b1 = Math.imul(b1 ^ c, 2246822519); b2 = Math.imul(b2 ^ c, 3266489917);
+    }
+    n += t.length;
+  };
+  const walk = (v)=>{
+    if(v === null || v === undefined || typeof v === 'function'){ feed('null'); return; }
+    const k = typeof v;
+    if(k === 'number'){ feed(isFinite(v) ? String(v) : 'null'); return; }
+    if(k === 'string'){ feed(JSON.stringify(v)); return; }
+    if(k === 'boolean'){ feed(v ? 'true' : 'false'); return; }
+    if(k !== 'object'){ feed('null'); return; }
+    if(Array.isArray(v)){
+      feed('[');
+      for(let i = 0; i < v.length; i++){ if(i) feed(','); walk(v[i]); }
+      feed(']'); return;
+    }
+    const keys = Object.keys(v).filter(key=> v[key] !== undefined && typeof v[key] !== 'function').sort();
+    feed('{');
+    for(let i = 0; i < keys.length; i++){ if(i) feed(','); feed(JSON.stringify(keys[i])); feed(':'); walk(v[keys[i]]); }
+    feed('}');
+  };
+  walk(x);
+  const fin = (h1, h2)=>{
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  };
+  return fin(a1, a2) + '.' + fin(b1, b2) + '.' + n.toString(36);
+}
+/* The fingerprint of a whole copy, section by section: each top-level part has
+   its own, and the copy's is the fingerprint of those. A change only touches a
+   few parts, so only those are worked out again - the league is 2.3 million
+   characters, a chat message touches a few thousand of them. */
+function ldPrints(obj){
+  const out = {};
+  Object.keys(obj || {}).forEach(k=>{ const v = obj[k]; if(v !== undefined && typeof v !== 'function') out[k] = ldPrint(v); });
+  return out;
+}
+function ldCombine(prints){ return ldPrint(prints); }
+/* The sections a list of steps touches, and the fingerprints after them. */
+function ldReprint(prints, obj, ops){
+  const next = Object.assign({}, prints);
+  const touched = new Set();
+  let all = false;
+  ops.forEach(op=>{ if(Array.isArray(op.p) && op.p.length) touched.add(String(op.p[0])); else all = true; });
+  /* A step on the whole copy at once: every part worked out again. */
+  if(all) return ldPrints(obj);
+  touched.forEach(k=>{ const v = obj[k]; if(v === undefined || typeof v === 'function') delete next[k]; else next[k] = ldPrint(v); });
+  return next;
+}
+/* A list whose entries are objects that each carry an id, none twice. */
+function ldKeyed(a){
+  if(!a.length || !jKeyed(a)) return false;
+  const seen = new Set();
+  for(let i = 0; i < a.length; i++){ const id = String(a[i].id); if(seen.has(id)) return false; seen.add(id); }
+  return true;
+}
+/* What turns copy a into copy b, as a short list of steps - or null when that
+   would be more than LIVE_D_MAX characters. Steps:
+     {p, s}        this place now holds s          {p, x:1}      this key is gone
+     {p, r}        entries with these ids leave this list
+     {p, fa} {p, ba}   new entries at the front / the back of this list
+     {p, o, a}     this list is now these ids in this order (a: the new ones)
+     {p, f, k}     a list without ids: these at the front, then its first k
+     {p, b, k}     its last k, then these at the back
+   A place in a list with ids is {i:id}; in a list without, its index. */
+function ldDiff(a, b){
+  const out = [];
+  let size = 2;
+  const TOO = {};
+  const add = (op, v)=>{
+    size += 24 + JSON.stringify(op.p).length + (v === undefined ? 0 : (JSON.stringify(v) || '').length);
+    if(size > LIVE_D_MAX) throw TOO;
+    out.push(op);
+  };
+  const walk = (x, y, path)=>{
+    if(x === y) return;
+    const kx = jKind(x), ky = jKind(y);
+    if(kx === 'object' && ky === 'object'){
+      for(const k in x){
+        if(x[k] === undefined || typeof x[k] === 'function') continue;
+        if(!(k in y) || y[k] === undefined || typeof y[k] === 'function') add({p: path.concat([k]), x: 1});
+      }
+      for(const k in y){
+        const yv = y[k];
+        if(yv === undefined || typeof yv === 'function') continue;
+        const xv = x[k];
+        if(!(k in x) || xv === undefined || typeof xv === 'function'){ add({p: path.concat([k]), s: yv}, yv); continue; }
+        path.push(k); walk(xv, yv, path); path.pop();
+      }
+      return;
+    }
+    if(kx === 'arr' && ky === 'arr'){ lists(x, y, path); return; }
+    if(kx === 'number' && ky === 'number' && x !== x && y !== y) return;
+    add({p: path.slice(), s: y}, y);
+  };
+  const lists = (x, y, path)=>{
+    if(!x.length && !y.length) return;
+    if(ldKeyed(x) && ldKeyed(y)){
+      const xm = new Map(), xi = [], yi = [];
+      x.forEach(e=>{ const id = String(e.id); xm.set(id, e); xi.push(id); });
+      const ys = new Set(); y.forEach(e=>{ const id = String(e.id); ys.add(id); yi.push(id); });
+      const gone = xi.filter(id=> !ys.has(id));
+      if(gone.length) add({p: path.slice(), r: gone}, gone);
+      const ca = xi.filter(id=> ys.has(id)), cb = yi.filter(id=> xm.has(id));
+      let same = ca.length === cb.length;
+      for(let i = 0; same && i < ca.length; i++) if(ca[i] !== cb[i]) same = false;
+      let i0 = 0; while(i0 < yi.length && !xm.has(yi[i0])) i0++;
+      let i1 = yi.length; while(i1 > i0 && !xm.has(yi[i1 - 1])) i1--;
+      let mid = false; for(let i = i0; i < i1; i++) if(!xm.has(yi[i])){ mid = true; break; }
+      if(same && !mid){
+        if(i0 > 0){ const v = y.slice(0, i0); add({p: path.slice(), fa: v}, v); }
+        if(i1 < y.length){ const v = y.slice(i1); add({p: path.slice(), ba: v}, v); }
+      } else {
+        const fresh = y.filter(e=> !xm.has(String(e.id)));
+        add({p: path.slice(), o: yi, a: fresh}, [yi, fresh]);
+      }
+      y.forEach(e=>{ const old = xm.get(String(e.id)); if(old !== undefined){ path.push({i: e.id}); walk(old, e, path); path.pop(); } });
+      return;
+    }
+    const sx = x.map(e=> JSON.stringify(e === undefined ? null : e)), sy = y.map(e=> JSON.stringify(e === undefined ? null : e));
+    if(sx.length === sy.length){ let eq = true; for(let i = 0; i < sx.length; i++) if(sx[i] !== sy[i]){ eq = false; break; } if(eq) return; }
+    if(sx.length && sy.length){
+      /* New at the front, the oldest dropped off the end (a capped list). */
+      const k = sy.indexOf(sx[0]);
+      if(k > 0){
+        const keep = sy.length - k;
+        let ok = keep <= sx.length;
+        for(let j = 0; ok && j < keep; j++) if(sy[k + j] !== sx[j]) ok = false;
+        if(ok){ const v = y.slice(0, k); add({p: path.slice(), f: v, k: keep}, v); return; }
+      }
+      /* The oldest dropped off the front, new at the back. */
+      const j0 = sx.indexOf(sy[0]);
+      if(j0 >= 0){
+        const keep = sx.length - j0;
+        let ok = keep > 0 && keep <= sy.length && (j0 > 0 || sy.length > sx.length);
+        for(let i = 0; ok && i < keep; i++) if(sx[j0 + i] !== sy[i]) ok = false;
+        if(ok){ const v = y.slice(keep); add({p: path.slice(), b: v, k: keep}, v); return; }
+      }
+    }
+    if(sx.length === sy.length){
+      for(let i = 0; i < y.length; i++) if(sx[i] !== sy[i]){ path.push(i); walk(x[i], y[i], path); path.pop(); }
+      return;
+    }
+    add({p: path.slice(), s: y}, y);
+  };
+  try{ walk(a, b, []); }catch(e){ if(e === TOO) return null; throw e; }
+  return out;
+}
+function ldGet(root, path, upTo){
+  let o = root;
+  const n = upTo == null ? path.length : upTo;
+  for(let i = 0; i < n; i++){
+    if(o == null || typeof o !== 'object') return undefined;
+    const seg = path[i];
+    if(seg && typeof seg === 'object'){
+      if(!Array.isArray(o)) return undefined;
+      const id = String(seg.i);
+      o = o.find(e=> e && String(e.id) === id);
+    } else o = o[seg];
+  }
+  return o;
+}
+/* Make the steps on copy root. Throws at the first one that does not fit. */
+function ldApply(root, ops){
+  const bad = (why)=>{ throw new Error('change does not fit: '+why); };
+  for(const op of ops){
+    const p = Array.isArray(op.p) ? op.p : bad('no place');
+    if(p.some(seg=> seg === '__proto__' || seg === 'constructor' || seg === 'prototype')) bad('place');
+    if('s' in op || op.x){
+      if(!p.length) bad('root');
+      const parent = ldGet(root, p, p.length - 1), key = p[p.length - 1];
+      if(parent == null || typeof parent !== 'object') bad('parent');
+      if(key && typeof key === 'object'){
+        if(!Array.isArray(parent)) bad('list');
+        const i = parent.findIndex(e=> e && String(e.id) === String(key.i));
+        if(i < 0) bad('entry');
+        if(op.x) parent.splice(i, 1); else parent[i] = op.s;
+      } else if(op.x){
+        if(Array.isArray(parent)) bad('index');
+        delete parent[key];
+      } else parent[key] = op.s;
+      continue;
+    }
+    const arr = ldGet(root, p);
+    if(!Array.isArray(arr)) bad('not a list');
+    if(op.r){
+      const rm = new Set(op.r.map(String));
+      for(let i = arr.length - 1; i >= 0; i--) if(arr[i] && rm.has(String(arr[i].id))) arr.splice(i, 1);
+    } else if(op.fa){
+      const tail = arr.slice(); arr.length = 0;
+      op.fa.forEach(e=> arr.push(e)); tail.forEach(e=> arr.push(e));
+    } else if(op.ba){
+      op.ba.forEach(e=> arr.push(e));
+    } else if(op.o){
+      const m = new Map();
+      arr.forEach(e=>{ if(e) m.set(String(e.id), e); });
+      (op.a || []).forEach(e=> m.set(String(e.id), e));
+      const next = op.o.map(id=>{ const e = m.get(String(id)); if(!e) bad('missing entry'); return e; });
+      arr.length = 0; next.forEach(e=> arr.push(e));
+    } else if(op.f){
+      if(!(op.k >= 0 && op.k <= arr.length)) bad('front');
+      const keep = arr.slice(0, op.k); arr.length = 0;
+      op.f.forEach(e=> arr.push(e)); keep.forEach(e=> arr.push(e));
+    } else if(op.b){
+      if(!(op.k >= 0 && op.k <= arr.length)) bad('back');
+      const keep = arr.slice(arr.length - op.k); arr.length = 0;
+      keep.forEach(e=> arr.push(e)); op.b.forEach(e=> arr.push(e));
+    } else bad('step');
+  }
+  return root;
+}
+
 /* ============================================================
    SUPABASE — real accounts, and a database that enforces the rules
    The shared-password server trusts whoever holds the password. This does
@@ -50003,6 +50747,9 @@ ACT.syncNewCode = ()=>{
 const Supa = {
   client:null, user:null, member:null, roster:[], invites:[], missing:false, status:'off', msg:'',
   busy:false, pending:false, channel:null, lastPush:0, booting:false,
+  /* The server's copy at a revision, as compared (see ldStrip), written out:
+     what a change sent over the live connection is made on. */
+  dBase:null, deltaUsed:0, deltaMiss:0, deltaSent:0,
   /* True once this phone holds the server's latest copy. Nothing runs on its
      own until then — see syncSettled(). */
   caught:false, lastTryAt:0, rejects:0, lastRetakeAt:0, lastJournalPushAt:0,
@@ -50328,6 +51075,7 @@ const Supa = {
         if(this.caught && (needs || this.owed())){ this.unsentTried = true; this.lastJournalPushAt = Date.now(); this.must = true; setTimeout(()=> this.push(), 300); }
       } else {
         this.caught = true;
+        this.guessBase();
         this.set('ok','Up to date');
         if(loud) toast('Already up to date');
         /* Nothing newer up there — but something written here never made it. */
@@ -50351,15 +51099,32 @@ const Supa = {
   },
   /* Bring the league down at a given revision: the packed copy if it matches,
      otherwise the full one. Returns whether this phone has anything to add. */
+  /* The packed copy's revision: a few bytes. Null if there is none to read. */
+  async packRev(){
+    const {data, error} = await this.client.from('fo_league_z').select('rev').eq('league_id', this.cfg().leagueId).maybeSingle();
+    if(error){ if(/fo_league_z|schema cache|relation|does not exist/i.test(error.message||'')) this.packOk = false; throw error; }
+    return data ? (+data.rev||0) : null;
+  },
   async fetchAndAdopt(head, force){
     if(Pack.ok() && this.packOk !== false){
       try{
+        /* The phone that saved writes the packed copy a moment after its save.
+           Asked for in that moment it is a revision behind, and the whole league
+           used to come down instead - five times the size. Its revision number
+           costs a few bytes, so it is asked first and waited for a little. */
+        let pr = await this.packRev();
+        for(let i = 0; i < 4 && pr !== null && pr < head; i++){
+          await new Promise(r=> setTimeout(r, 1500));
+          pr = await this.packRev();
+        }
+        if(pr === null || pr < head) throw new Error('no packed copy at revision '+head);
         const {data, error} = await this.client.from('fo_league_z').select('rev,z').eq('league_id', this.cfg().leagueId).maybeSingle();
         if(error){ if(/fo_league_z|schema cache|relation|does not exist/i.test(error.message||'')) this.packOk = false; throw error; }
-        if(data && (+data.rev||0) === head && data.z){
+        if(data && (+data.rev||0) >= head && data.z){
           Net.add('down', data.z.length);
           const st = await Pack.unpack(data.z);
-          const needs = adoptRemote(st, head, force);
+          this.keepBase(st, +data.rev||head);
+          const needs = adoptRemote(st, +data.rev||head, force);
           if(this.member && this.member.team_id) S.league.myTeamId = this.member.team_id;
           this.packUsed = (this.packUsed||0) + 1;
           return !!needs;
@@ -50370,6 +51135,7 @@ const Supa = {
     if(error) throw error;
     if(!data) return false;
     try{ Net.add('down', JSON.stringify(data.state||'').length); }catch(e){}
+    this.keepBase(data.state, +data.rev||0);
     const needs = adoptRemote(data.state, +data.rev||0, force);
     if(this.member && this.member.team_id) S.league.myTeamId = this.member.team_id;
     /* Whoever brings the full copy down leaves a packed one behind for everyone else. */
@@ -50414,6 +51180,7 @@ const Supa = {
       this.missing = false;
       this.caught = true;
       if((+data.rev||0) > (+S.rev||0)){
+        this.keepBase(data.state, +data.rev||0);
         adoptRemote(data.state, +data.rev||0);
         if(this.member && this.member.team_id) S.league.myTeamId = this.member.team_id;
         this.set('ok','Up to date at revision '+data.rev);
@@ -50464,10 +51231,14 @@ const Supa = {
       const seq = saveSeq, sentAt = Date.now();
       Journal.sentUpTo = sentAt;
       /* The league as it travels: without what each phone fetches for itself. */
+      /* The key changes are locked with on the live connection: made once, by a
+         commissioner's phone, and saved with the league like anything else. */
+      if(this.boss() && S.league && !ldKeyOf(S) && ldCanLock()){ try{ S.league.liveKey = ldNewKey(); }catch(e){} }
       const json = JSON.stringify(pushShape(S));
       Net.add('up', json.length);
+      const fromRev = +S.rev||0, pState = JSON.parse(json);
       const {data, error} = await this.client.rpc('push_league', {
-        p_id:this.cfg().leagueId, p_rev:+S.rev||0, p_state:JSON.parse(json), p_note: note || null
+        p_id:this.cfg().leagueId, p_rev:fromRev, p_state:pState, p_note: note || null
       });
       if(error) throw error;
       if(data && data.conflict){
@@ -50475,6 +51246,7 @@ const Supa = {
            was done here goes back on top, and it is sent again. */
         const theirs = data.state, theirRev = +data.rev||0;
         try{ Net.add('down', JSON.stringify(theirs||'').length); }catch(e){}
+        this.keepBase(theirs, theirRev);
         const needs = adoptRemote(theirs, theirRev);
         this.caught = (+S.rev||0) >= theirRev;
         if(this.caught) this.set('ok','Synced');
@@ -50495,8 +51267,30 @@ const Supa = {
         try{ Journal.clear(sentAt); }catch(e){}
         this.set('ok','Saved revision '+S.rev);
         if(loud) toast('Saved','good');
-        /* A packed copy for the others to fetch, and a word to them that it is there. */
-        this.writePack(json, S.rev).then(()=> this.announce(S.rev));
+        /* A packed copy for the others to fetch, and a word to them that it is
+           there - with the change itself when it is small. */
+        const was = this.dBase, nowRev = +S.rev||0;
+        let mine = null;
+        try{ mine = ldStrip(pState); this.dBase = {rev: nowRev, lg: this.cfg().leagueId, json: JSON.stringify(mine), key: ldKeyOf(mine)}; }catch(e){ this.dBase = null; }
+        this.writePack(json, nowRev).then(()=>{
+          let extra = null;
+          try{
+            /* Locked with the key of the copy it was made on, which every phone
+               holding that copy has. A save that changes the key itself goes as
+               the word alone - the new key never travels on the connection. */
+            if(mine && was && was.rev === fromRev && was.lg === this.cfg().leagueId && nowRev === fromRev + 1 &&
+               was.key && was.key === ldKeyOf(mine)){
+              const a = JSON.parse(was.json);
+              const d = ldDiff(a, mine);
+              if(d){
+                const prints = ldReprint(was.prints || ldPrints(a), mine, d);
+                extra = {from: fromRev, d, h: ldCombine(prints), key: was.key};
+                if(this.dBase && this.dBase.rev === nowRev && !this.dBase.prints) this.dBase.prints = prints;
+              }
+            }
+          }catch(e){ extra = null; }
+          this.announce(nowRev, extra);
+        });
       }
     }catch(e){
       const msg = (e && e.message) || String(e);
@@ -50573,15 +51367,20 @@ const Supa = {
        phone then fetches the packed copy once, if it is newer than its own. */
     this.channel = this.client.channel('fo-rev:'+id, {config:{broadcast:{self:false}}})
       .on('broadcast', {event:'rev'}, (m)=>{
-        const r = +(((m||{}).payload)||{}).rev || 0;
+        const pl = ((m||{}).payload) || {};
+        const r = +pl.rev || 0;
         if(r <= (+S.rev||0)) return;
-        this.caught = false;
-        /* A tab nobody is looking at — the app left open on a computer behind
-           other windows — used to download the whole league on every save
-           anybody made, all day. It now notes that it is behind and fetches
-           once, the moment it is looked at again. */
-        if(document.visibilityState === 'hidden'){ this.awayRev = Math.max(+this.awayRev||0, r); return; }
-        this.soon();
+        /* The change came with the word, locked: opened, made here and checked,
+           nothing fetched - also on a phone nobody is looking at, since it costs
+           no data. One at a time, in the order they came. A change sent as it
+           is, unlocked, is never used: anybody can send on this connection. */
+        if(pl.c && pl.iv){
+          this.dChain = (this.dChain || Promise.resolve())
+            .then(()=> this.takeSealed(pl)).catch(()=> false)
+            .then((ok)=>{ if(!ok) this.behind(r); }).catch(()=>{});
+          return;
+        }
+        this.behind(r);
       })
       .subscribe();
     /* In case the signal is missed: a look at the revision number now and then
@@ -50611,7 +51410,7 @@ const Supa = {
       const head = await this.serverRev();
       if(head === null) return;
       if(head > (+S.rev||0)){ this.caught = false; this.soon(); }
-      else { this.caught = true; this.lastPullAt = Date.now(); }
+      else { this.caught = true; this.lastPullAt = Date.now(); this.guessBase(); }
     }catch(e){}
   },
   /* Gathered: several saves in a row are one download, not several. A phone
@@ -50622,8 +51421,98 @@ const Supa = {
     if(Net.saver()) Net.skip();
     this.soonT = setTimeout(()=>{ this.soonT = null; this.pull(); }, ms);
   },
-  announce(rev){
-    try{ if(this.channel) this.channel.send({type:'broadcast', event:'rev', payload:{rev}}); }catch(e){}
+  async announce(rev, extra){
+    let payload = {rev};
+    if(extra && Array.isArray(extra.d) && extra.key && ldCanLock()){
+      try{
+        const inner = JSON.stringify({d: extra.d, h: extra.h});
+        if(inner.length <= LIVE_D_MAX + 2000){
+          const box = await ldSeal(extra.key, inner, extra.from+'>'+rev+'@'+this.cfg().leagueId);
+          const withIt = {rev, from: extra.from, iv: box.iv, c: box.c};
+          if(JSON.stringify(withIt).length <= LD_WIRE_MAX){ payload = withIt; this.deltaSent++; }
+        }
+      }catch(e){ payload = {rev}; }
+    }
+    try{ if(this.channel) this.channel.send({type:'broadcast', event:'rev', payload}); }catch(e){}
+  },
+  /* The server's copy at revision rev, kept as compared, before this phone puts
+     anything of its own on it. */
+  keepBase(st, rev){
+    try{
+      if(!st || typeof st !== 'object' || !Array.isArray(st.teams)) return;
+      this.dBase = {rev: +rev||0, lg: this.cfg().leagueId, json: ldBaseJson(st), key: ldKeyOf(st)};
+    }catch(e){ this.dBase = null; }
+  },
+  /* Level with the server and nothing of this phone's waiting to go up: this
+     phone's copy is the server's, as far as anybody can tell. Kept as a guess
+     - a change made on it is checked against the fingerprint all the same. */
+  guessBase(){
+    try{
+      if(this.dBase && this.dBase.rev === (+S.rev||0) && this.dBase.lg === this.cfg().leagueId) return;
+      if(Journal.has() || unsentAt()) return;
+      const sh = pushShape(S);
+      this.dBase = {rev: +S.rev||0, lg: this.cfg().leagueId, json: ldBaseJson(sh), key: ldKeyOf(sh), guess: true};
+    }catch(e){}
+  },
+  /* Behind the server: fetched, the usual way. */
+  behind(r){
+    if(r <= (+S.rev||0)) return;
+    this.caught = false;
+    /* A tab nobody is looking at — the app left open on a computer behind
+       other windows — used to download the whole league on every save
+       anybody made, all day. It now notes that it is behind and fetches
+       once, the moment it is looked at again. */
+    if(document.visibilityState === 'hidden'){ this.awayRev = Math.max(+this.awayRev||0, r); return; }
+    this.soon();
+  },
+  /* A locked change: opened with the key of the copy it was made on. */
+  async takeSealed(pl){
+    const b = this.dBase, from = +pl.from||0, to = +pl.rev||0;
+    if(!b || !b.key || b.rev !== from || to !== from + 1 || (+S.rev||0) !== from || b.lg !== this.cfg().leagueId) return false;
+    if(!ldCanLock() || typeof pl.iv !== 'string' || typeof pl.c !== 'string') return false;
+    let inner = null;
+    try{ inner = JSON.parse(await ldOpen(b.key, pl.iv, pl.c, from+'>'+to+'@'+b.lg)); }
+    catch(e){ this.deltaMiss++; return false; }
+    /* Something else got there while it was being opened. */
+    if(this.dBase !== b || (+S.rev||0) !== from) return false;
+    if(!inner || !Array.isArray(inner.d) || !inner.h){ this.deltaMiss++; return false; }
+    return this.takeDelta({rev: to, from, d: inner.d, h: inner.h}, pl.c.length + pl.iv.length + 40);
+  },
+  /* A change that came with the word: made on this phone's copy of the server's
+     revision, checked, and taken - nothing fetched. False, and the phone fetches
+     the packed copy as before. */
+  takeDelta(pl, wire){
+    try{
+      const from = +pl.from||0, to = +pl.rev||0, b = this.dBase;
+      if(!Array.isArray(pl.d) || !pl.h || to !== from + 1) return false;
+      if(!b || b.rev !== from || b.lg !== this.cfg().leagueId || (+S.rev||0) !== from) return false;
+      if(this.busy || ui.tmp.conflict || this.paused()) return false;
+      const obj = JSON.parse(b.json);
+      const before = b.prints || ldPrints(obj);
+      if(!b.prints) b.prints = before;
+      ldApply(obj, pl.d);
+      const prints = ldReprint(before, obj, pl.d);
+      if(ldCombine(prints) !== pl.h){ this.deltaMiss++; return false; }
+      const json = JSON.stringify(obj);
+      /* What every phone fetches for itself stays this phone's own. */
+      const full = Object.assign({}, obj);
+      full.live = Object.assign({}, obj.live || {});
+      if(S.live) Object.keys(J_SKIP_LIVE).forEach(k=>{ if(S.live[k] !== undefined) full.live[k] = S.live[k]; });
+      try{ Net.add('down', wire || JSON.stringify(pl).length); }catch(e){}
+      const asked = Date.now();
+      const needs = adoptRemote(full, to);
+      if((+S.rev||0) < to){ this.deltaMiss++; return false; }
+      if(this.member && this.member.team_id) S.league.myTeamId = this.member.team_id;
+      this.dBase = {rev: to, lg: b.lg, json, prints, key: ldKeyOf(obj)};
+      this.deltaUsed++;
+      this.caught = true;
+      this.lastPullAt = Date.now();
+      this.set('ok','Up to date at revision '+to);
+      renderQuiet();
+      if(!needs && !Journal.has()){ unsentClear(asked); this.unsentTried = true; this.level(); }
+      if(needs || this.owed()){ this.unsentTried = true; this.lastJournalPushAt = Date.now(); this.must = true; setTimeout(()=> this.push(), 300); }
+      return true;
+    }catch(e){ this.deltaMiss++; return false; }
   }
 };
 let supaT = null;
@@ -51052,13 +51941,17 @@ function liveFetchTick(){
      minutes so they open again soon after it ends, not an hour later. */
   const waiting = (()=>{ try{ const f = extFreeze(); return f.frozen && weekCard(+S.live.week||1).length; }catch(e){ return false; } })();
   const kickGap = anyLive ? 45000 : ((route==='live' || waiting) ? 120000 : 3600000);
+  /* A miss (ESPN and Sleeper both silent) waits before asking again - it used to
+     ask every second, which free services answer by blocking the address. */
   if(!ui.tmp.kickBusy && (Date.now() - (S.live.kicksAt||0)) > kickGap &&
+     (Date.now() - (ui.tmp.kickMissAt||0)) > Math.min(kickGap, 120000) &&
      (anyLive || !haveCard || route==='live' || waiting)){
     ui.tmp.kickBusy = true;
     setTimeout(()=>{ pullKickoffs().then(nn=>{
       ui.tmp.kickBusy = false;
+      if(!nn) ui.tmp.kickMissAt = Date.now();
       if(nn && (route==='live'||route==='teams')) render();
-    }, ()=>{ ui.tmp.kickBusy = false; }); }, 300);
+    }, ()=>{ ui.tmp.kickBusy = false; ui.tmp.kickMissAt = Date.now(); }); }, 300);
   }
   /* Weather for the week's open-air grounds — it keeps itself fresh and costs
      nothing between refreshes. */
@@ -51090,7 +51983,11 @@ function tickWaiting(){
      long sleep. Ask again every few seconds rather than waiting minutes. A
      phone that has used its share of the month's data waits its quarter of an
      hour as usual, and a look already on its way is left to arrive. */
-  if(typeof Supa === 'object' && Supa.ready() && !Supa.busy && !Supa.soonT && Date.now() - (Supa.lastTryAt||0) > 8000){
+  /* Not while nobody is looking: a tab left open behind other windows used to
+     fetch the whole league here after every save anybody made. Brought back to
+     the screen, it fetches once (see Supa.listen). */
+  if(typeof Supa === 'object' && Supa.ready() && !Supa.busy && !Supa.soonT && document.visibilityState !== 'hidden' &&
+     Date.now() - (Supa.lastTryAt||0) > 8000){
     Supa.lastTryAt = Date.now();
     if(Net.saver()) Supa.soon(); else Supa.pull();
   }
