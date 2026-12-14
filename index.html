@@ -2186,7 +2186,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-13b · Drops only when the move goes through';
+const APP_BUILD = '2026-12-14b · Signed in once, signed in for good';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -2281,7 +2281,73 @@ async function findHomeLeague(){
    ============================================================ */
 'use strict';
 
-/* ---------- storage adapter (artifact host → localStorage → memory) ---------- */
+/* ---------- a drawer in IndexedDB ----------------------------------------------
+   One connection, kept; opened again if the phone dropped it while the app was
+   asleep (iOS does). Writes go in the order they were asked for. */
+function idbKV(name){
+  let dbp = null, chain = Promise.resolve();
+  const open = ()=>{
+    if(dbp) return dbp;
+    dbp = new Promise((res, rej)=>{
+      try{
+        const rq = indexedDB.open(name, 1);
+        rq.onupgradeneeded = ()=>{ try{ rq.result.createObjectStore('kv'); }catch(e){} };
+        rq.onsuccess = ()=>{
+          const db = rq.result;
+          db.onclose = ()=>{ dbp = null; };
+          db.onversionchange = ()=>{ try{ db.close(); }catch(e){} dbp = null; };
+          res(db);
+        };
+        rq.onerror = ()=> rej(rq.error || new Error('IndexedDB would not open'));
+        rq.onblocked = ()=> rej(new Error('IndexedDB is blocked'));
+      }catch(e){ rej(e); }
+    });
+    dbp.catch(()=>{ dbp = null; });
+    return dbp;
+  };
+  const run = async (mode, fn)=>{
+    for(let i = 0; i < 2; i++){
+      try{
+        const db = await open();
+        return await new Promise((res, rej)=>{
+          const tx = db.transaction('kv', mode);
+          let out;
+          const rq = fn(tx.objectStore('kv'));
+          if(rq) rq.onsuccess = ()=>{ out = rq.result; };
+          tx.oncomplete = ()=> res(out === undefined ? null : out);
+          tx.onerror = ()=> rej(tx.error || new Error('IndexedDB'));
+          tx.onabort = ()=> rej(tx.error || new Error('IndexedDB: not written'));
+        });
+      }catch(e){ dbp = null; if(i) throw e; }
+    }
+  };
+  const queue = (fn)=>{ const p = chain.then(fn); chain = p.catch(()=>{}); return p; };
+  return {
+    get: (k)=> run('readonly', (st)=> st.get(k)),
+    set: (k, v)=> queue(()=> run('readwrite', (st)=>{ st.put(v, k); })),
+    del: (k)=> queue(()=> run('readwrite', (st)=>{ st.delete(k); }))
+  };
+}
+/* As an iPhone counts a stored string: two bytes a character once anything in it
+   is past Latin-1. */
+function storedBytes(x){ const t = String(x == null ? '' : x); return /[^\u0000-ÿ]/.test(t) ? t.length * 2 : t.length; }
+/* The league copy's own drawer. LEAGUE_IDB: true once it has worked, false once
+   it would not open (then localStorage, as before). */
+const LEAGUE_DB = idbKV('frontoffice-league');
+let LEAGUE_IDB = null, LEAGUE_BYTES = 0;
+/* Of two copies of the league, the one saved last (then the later revision); the
+   first named wins a tie. */
+function leagueNewest(list){
+  let best = null;
+  for(const o of list){
+    if(!o || typeof o !== 'object') continue;
+    if(!best){ best = o; continue; }
+    const a = +((o.meta || {}).savedAt) || 0, b = +((best.meta || {}).savedAt) || 0;
+    if(a > b || (a === b && (+o.rev || 0) > (+best.rev || 0))) best = o;
+  }
+  return best;
+}
+/* ---------- storage adapter (artifact host → IndexedDB for the league → localStorage → memory) ---------- */
 const MEM = {};
 const Store = {
   /* Returns {ok, value}. "Nothing saved" and "could not read" are different
@@ -2293,6 +2359,21 @@ const Store = {
         return {ok:true, value: (r && r.value) ? JSON.parse(r.value) : null};
       }
     }catch(e){ return {ok:false, value:null, err:e.message}; }
+    /* The league: from IndexedDB - or, the first time, from where it used to
+       be, moved across, and the room it took in localStorage handed back. */
+    if(k === KEY && LEAGUE_IDB !== false){
+      let fromDb = null, fromLs = null, rawLs = null;
+      try{ const raw = await LEAGUE_DB.get(k); LEAGUE_IDB = true; if(typeof raw === 'string' && raw){ try{ fromDb = JSON.parse(raw); LEAGUE_BYTES = storedBytes(raw); }catch(e){} } }
+      catch(e){ LEAGUE_IDB = false; }
+      if(LEAGUE_IDB){
+        try{ rawLs = localStorage.getItem(k); if(rawLs){ try{ fromLs = JSON.parse(rawLs); }catch(e){} } }catch(e){}
+        const v = leagueNewest([fromDb, fromLs]);
+        if(v && v === fromLs){
+          try{ await LEAGUE_DB.set(k, rawLs); LEAGUE_BYTES = storedBytes(rawLs); localStorage.removeItem(k); }catch(e){}
+        } else if(v && rawLs != null){ try{ localStorage.removeItem(k); }catch(e){} }
+        if(v) return {ok:true, value:v};
+      }
+    }
     try{
       const v = localStorage.getItem(k);
       if(v!=null) return {ok:true, value: JSON.parse(v)};
@@ -2303,6 +2384,16 @@ const Store = {
   async set(k,v){
     const s = JSON.stringify(v); MEM[k]=v;
     try{ if(window.storage && window.storage.set){ await window.storage.set(k,s); return true; } }catch(e){}
+    /* The league goes to IndexedDB; whatever copy is still in localStorage is
+       handed back, because that room is what the sign-in needs. */
+    if(k === KEY && LEAGUE_IDB !== false){
+      try{
+        await LEAGUE_DB.set(k, s);
+        LEAGUE_IDB = true; LEAGUE_BYTES = storedBytes(s);
+        try{ localStorage.removeItem(k); }catch(e){}
+        return true;
+      }catch(e){ LEAGUE_IDB = false; }
+    }
     try{ localStorage.setItem(k,s); return true; }
     catch(e){
       /* Out of room. Saved copies are the first thing to give up — the live
@@ -2325,6 +2416,7 @@ const Store = {
   async del(k){
     delete MEM[k];
     try{ if(window.storage && window.storage.delete){ await window.storage.delete(k); return true; } }catch(e){}
+    if(k === KEY){ try{ await LEAGUE_DB.del(k); }catch(e){} }
     try{ localStorage.removeItem(k); return true; }catch(e){ return false; }
   }
 };
@@ -2435,19 +2527,21 @@ const Baks = {
    and losing it means signing in again after every deploy. */
 function isProtectedKey(k){ return /auth-token|^sb-|supabase/i.test(String(k||'')); }
 /* Roughly how much of the browser's allowance is in use, and what is taking it. */
+/* Counted as an iPhone counts it (storedBytes), which is half the room the
+   character count suggested - the readout used to say 2.5 MB of a full 5. */
 function storageReport(){
   let total = 0, baks = 0, league = 0, auth = 0;
   try{
     for(let i=0; i<localStorage.length; i++){
       const k = localStorage.key(i);
-      const n = (k||'').length + String(localStorage.getItem(k)||'').length;
+      const n = storedBytes(k||'') + storedBytes(localStorage.getItem(k)||'');
       total += n;
       if(/bak/i.test(k)) baks += n;
       else if(isProtectedKey(k)) auth += n;
       else if(k===KEY) league += n;
     }
   }catch(e){}
-  return {total, baks, league, auth};
+  return {total, baks, league, auth, elsewhere: LEAGUE_IDB === true ? LEAGUE_BYTES : 0};
 }
 /* How big one saved copy is, roughly. */
 function bakSize(o){ try{ return JSON.stringify(o).length; }catch(e){ return 0; } }
@@ -5824,13 +5918,44 @@ function needsSeat(){
   if(ui.tmp.gateOff) return false;
   /* Signed in but with no membership row at all: they created an account from
      the plain link and nothing has put them in the league yet. They wait too —
-     otherwise they drop into the league reading somebody else's seat. */
-  if(!Supa.member) return true;
+     otherwise they drop into the league reading somebody else's seat. But only
+     once the league has said so to them: an answer to a stranger (the sign-in
+     not renewed) is no answer, and it used to put the commissioner in here. */
+  if(!Supa.member) return !!Supa.memberKnown;
   if(Supa.member.team_id) return false;
   if(Supa.member.role==='commish') return false;
   return true;
 }
 function waitingMembers(){ return (Supa.roster||[]).filter(m=> !m.team_id && m.role!=='commish'); }
+/* Signed in on a device holding no league yet (a new account, a new phone), and
+   the league has not answered where this account sits. */
+function seatPending(){
+  const c = S.settings.supa || {};
+  if(!c.on || !c.leagueId || typeof Supa !== 'object' || !Supa.user || ui.tmp.gateOff) return false;
+  if(Supa.memberKnown || Supa.member) return false;
+  return !(S.teams||[]).length;
+}
+function seatCheckView(){
+  const tr = typeof Supa === 'object' && Supa.signTrouble;
+  return `
+  <div class="wrap" style="max-width:520px;margin:6vh auto">
+    <div class="panel">
+      <div class="ph"><h3>${esc(S.league.name || 'The league')}</h3></div>
+      <div class="pb stack">
+        <p class="muted" style="margin:0">${tr
+          ? 'The league cannot be reached just now, so it cannot say where you are yet. This tries again by itself.'
+          : 'Checking where you are in the league…'}</p>
+        <div class="kv"><dt>Signed in as</dt><dd>${esc((Supa.user||{}).email||'')}</dd></div>
+        <div class="row">
+          <button class="btn pri" data-a="seatCheck">Check again</button>
+          <div class="spacer"></div>
+          <button class="btn ghost sm" data-a="supaSignOut">Sign out</button>
+        </div>
+      </div>
+    </div>
+    ${buildStampLine()}
+  </div>`;
+}
 /* ---- Staying signed in ------------------------------------------------------
    The sign-in lives on this device (Supabase keeps it, and renews it as it
    goes) until you sign out. Opening the app — the home-screen version too —
@@ -5846,28 +5971,83 @@ function sbTokenSaved(){
   try{ for(let i=0;i<localStorage.length;i++){ if(/^sb-.+-auth-token$/.test(localStorage.key(i)||'')) return true; } }catch(e){}
   return false;
 }
-function rememberedSignIn(){ return sbTokenSaved(); }
+function rememberedSignIn(){ return sbTokenSaved() || !!authMark(); }
 /* Signed in, or signed in here before and on the way back in. */
 function signedInHere(){ return !!(typeof Supa === 'object' && (Supa.user || (!Supa.settled && rememberedSignIn()))); }
 function signedInEmail(){ return (typeof Supa === 'object' && Supa.user && Supa.user.email) || ((authMark()||{}).email) || ''; }
-/* Where the sign-in is kept. A full store (the league and its saved copies take
-   room) must never cost somebody their sign-in: old saved copies give way. */
+/* Where the sign-in is kept: in IndexedDB, which a phone does not run out of, and
+   in localStorage as well when there is room. supabase-js reads it afresh on
+   every request and writes each renewal back; a renewal that was not kept left
+   the old one in place, the server refused that one ten seconds later, and the
+   person was signed out. So a copy that could not be brought up to date is
+   removed rather than left to be read back, and when nothing lasting will take
+   it, it is held for this visit rather than lost. Of the copies there are, the
+   one that runs out last is the one used. */
+const AUTH_DB = idbKV('frontoffice-auth');
+function authNewest(list){
+  let best = null, bestAt = -1;
+  for(const v of list){
+    if(v == null) continue;
+    let at = 0;
+    try{ const o = JSON.parse(v); at = +(o && o.expires_at) || 0; }catch(e){}
+    if(best === null || at > bestAt){ best = v; bestAt = at; }
+  }
+  return best;
+}
 const AuthStore = {
-  getItem(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
-  setItem(k, v){
-    try{ localStorage.setItem(k, v); return; }catch(e){}
-    for(let i=BAKS; i>=1; i--){ try{ localStorage.removeItem(bakKey(i)); }catch(_){} }
-    try{ localStorage.setItem(k, v); }catch(e2){ try{ console.warn('[front office] could not keep the sign-in', e2); }catch(_){} }
+  mem: {}, kept: '',
+  async getItem(k){
+    let a = null, b = null;
+    try{ a = await AUTH_DB.get(k); }catch(e){}
+    try{ b = localStorage.getItem(k); }catch(e){}
+    return authNewest([a, b, (k in this.mem) ? this.mem[k] : null]);
   },
-  removeItem(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  async setItem(k, v){
+    let inDb = false, inLs = false;
+    try{ await AUTH_DB.set(k, v); inDb = true; }catch(e){ try{ await AUTH_DB.del(k); }catch(_){} }
+    try{ localStorage.setItem(k, v); inLs = true; }
+    catch(e){
+      /* Saved copies still kept in localStorage (where IndexedDB will not open)
+         give way first; failing that, the old copy goes rather than stay. */
+      for(let i=BAKS; i>=1; i--){ try{ localStorage.removeItem(bakKey(i)); }catch(_){} }
+      try{ localStorage.setItem(k, v); inLs = true; }catch(_){ try{ localStorage.removeItem(k); }catch(__){} }
+    }
+    if(inDb || inLs) delete this.mem[k]; else this.mem[k] = v;
+    if(/-auth-token$/.test(k)) this.kept = inDb && inLs ? 'IndexedDB and localStorage' : inDb ? 'IndexedDB' : inLs ? 'localStorage' : 'this visit only';
+  },
+  async removeItem(k){
+    delete this.mem[k];
+    try{ await AUTH_DB.del(k); }catch(e){}
+    try{ localStorage.removeItem(k); }catch(e){}
+  }
 };
+/* Every copy of the sign-in for this league's project, wherever it is kept. */
+async function authForget(c){
+  let ref = '';
+  try{ ref = new URL(String((c || {}).url || '')).hostname.split('.')[0]; }catch(e){}
+  if(!ref) return;
+  const base = 'sb-' + ref + '-auth-token';
+  for(const k of [base, base + '-code-verifier', base + '-user']){ try{ await AuthStore.removeItem(k); }catch(e){} }
+}
+/* Where this device has the sign-in right now - for the server report. */
+async function authKeptWhere(c){
+  let ref = '';
+  try{ ref = new URL(String((c || {}).url || '')).hostname.split('.')[0]; }catch(e){}
+  if(!ref) return '';
+  const k = 'sb-' + ref + '-auth-token';
+  let inDb = false, inLs = false;
+  try{ inDb = (await AUTH_DB.get(k)) != null; }catch(e){}
+  try{ inLs = localStorage.getItem(k) != null; }catch(e){}
+  return inDb && inLs ? 'IndexedDB and localStorage' : inDb ? 'IndexedDB' : inLs ? 'localStorage'
+    : (k in AuthStore.mem) ? 'this visit only' : 'nowhere';
+}
 addEventListener('online', ()=>{ try{ if(typeof Supa === 'object' && !Supa.user && rememberedSignIn()) Supa.retryLater(0); }catch(e){} });
 /* The account line: who this device is signed in as, and the way out. */
 function acctLineHTML(){
   if(typeof Supa !== 'object' || !signedInHere()) return '';
   const em = signedInEmail();
   return '<div class="acctline">'+(em ? '<span class="dim">Signed in as</span> <b>'+esc(em)+'</b>' : '<span class="dim">Signed in</span>')+
-    (!Supa.user ? ' <span class="pill warn" style="font-size:11px">reconnecting</span>' : '')+
+    ((!Supa.user || Supa.signTrouble) ? ' <span class="pill warn" style="font-size:11px">reconnecting</span>' : '')+
     ' <button class="btn ghost sm" data-a="supaSignOut">Sign out</button></div>';
 }
 function needsGate(){
@@ -6011,7 +6191,9 @@ function phoneNotes(){
     /* The old league server only counts when it is what this league syncs
        through; with the Supabase league signed in, that is what keeps it in step. */
     if(Sync.ready() && Sync.status === 'bad' && !(typeof Supa === 'object' && Supa.ready && Supa.ready()))
-      bits.push('Offline'+(Sync.msg ? ' \u2014 '+Sync.msg : ''));
+      bits.push('Offline'+(Sync.msg ? ' — '+Sync.msg : ''));
+    if(typeof Supa === 'object' && Supa.signTrouble && Supa.user)
+      bits.push('Reconnecting to the league — showing what is on this phone');
   }catch(e){}
   return bits.length ? '<div class="phnotes">'+bits.map(b=> '<span>'+esc(b)+'</span>').join('')+'</div>' : '';
 }
@@ -6035,6 +6217,7 @@ function render(){
     return;
   }
   if(needsSeat()){ $('#view').innerHTML = seatView(); return; }
+  if(seatPending()){ $('#view').innerHTML = seatCheckView(); return; }
   const previewBar = viewAsTeam()
     ? '<div class="previewbar"><b>Seeing the site as '+esc(teamName(viewAsTeam()))+'</b>'+
       '<span class="dim tiny">commissioner tools are hidden so this is what they get</span>'+
@@ -6166,7 +6349,7 @@ function seatView(){
           commissioner cannot see you to give you a team. Ask ${boss.length?esc(boss.join(' or ')):'the commissioner'}
           to send you your own invite link \u2014 opening that puts you on the list straight away.</div>
           <button class="btn pri" data-a="seatJoin">Try to join the league now</button>
-          ${S.meta.seatSelfAdd? '<div class="hint dim tiny">Reason: '+esc(S.meta.seatSelfAdd)+'</div>':''}`}
+          ${ui.tmp.seatSelfAdd? '<div class="hint dim tiny">Reason: '+esc(ui.tmp.seatSelfAdd)+'</div>':''}`}
         <div class="kv">
           <dt>Signed in as</dt><dd>${esc((Supa.user||{}).email||'')}</dd>
           <dt>League</dt><dd>${esc(S.league.name)}</dd>
@@ -6192,10 +6375,14 @@ ACT.seatJoin = async ()=>{
   toast('Asking the league to add you\u2026');
   const ok = await joinOpenLeague();
   render();
-  toast(ok? 'You are on the list \u2014 waiting for a team' : (S.meta.seatSelfAdd||'The league would not add you'), ok?'good':'bad');
+  if(!Supa.user) return;
+  if(!ok && Supa.signTrouble) return toast('Cannot reach the league right now — trying again by itself','warn');
+  toast(ok? 'You are on the list — waiting for a team' : (ui.tmp.seatSelfAdd||'The league would not add you'), ok?'good':'bad');
 };
 ACT.seatCheck = async ()=>{
   await Supa.loadMember();
+  if(!Supa.user){ render(); return; }
+  if(Supa.signTrouble){ render(); return toast('Cannot reach the league right now — trying again by itself','warn'); }
   if(Supa.member && Supa.member.team_id){
     await Supa.pull(true);
     render();
@@ -6249,8 +6436,9 @@ function gateView(){
         ${(homeLeagueOn() && !(S.settings.supa||{}).leagueId)
           ? (S.meta.homeTrouble
               ? '<div class="hint bad">'+esc(S.meta.homeTrouble)+'</div>'
-              : '<div class="hint">Finding the league\u2026</div>')
+              : '<div class="hint">Finding the league…</div>')
           : ''}
+        ${ui.tmp.signedOutWhy ? '<div class="hint bad">'+esc(ui.tmp.signedOutWhy)+'</div>' : ''}
         ${holdForCommish()
           ? (pend
               ? '<p class="muted" style="margin:0">You have been invited to <b>'+esc(name)+'</b>. Make an account and '+
@@ -12728,11 +12916,24 @@ function adRemember(pid, done){
   ui.tmp.adMoves = (ui.tmp.adMoves || []).filter(m=> now - m.at < 15*60000).slice(-9);
   ui.tmp.adMoves.push({pid, name:p.name, drops: done ? done.names.slice() : [], at:now});
 }
+/* Is this pickup in that journal entry: its man in it, and the entry written
+   when the pickup was made or after - not an older save of the same man. */
+function adIn(e, m){
+  if(!e || (+e.at||0) < (+m.at||0) - 2000) return false;
+  return (e.ops||[]).some(op=> op && op.p && op.p[0] === 'players' &&
+    op.p[1] && typeof op.p[1] === 'object' && String(op.p[1].i) === String(m.pid));
+}
+/* Saves that have gone up, or are already in the server's copy: the pickups in
+   them can no longer be beaten to, so they are forgotten. */
+function adSettled(entries){
+  const moves = ui.tmp.adMoves || [];
+  if(!moves.length || !Array.isArray(entries) || !entries.length) return;
+  ui.tmp.adMoves = moves.filter(m=> !entries.some(e=> adIn(e, m)));
+}
 function adLostSay(list){
   const moves = ui.tmp.adMoves || [];
   if(!moves.length || !Array.isArray(list) || !list.length) return '';
-  const hit = moves.filter(m=> list.some(e=> (e.ops||[]).some(op=> op && op.p && op.p[0] === 'players' &&
-    op.p[1] && typeof op.p[1] === 'object' && String(op.p[1].i) === String(m.pid))));
+  const hit = moves.filter(m=> list.some(e=> adIn(e, m)));
   if(!hit.length) return '';
   ui.tmp.adMoves = moves.filter(m=> hit.indexOf(m) < 0);
   return hit.map(m=> 'Somebody else got '+m.name+' first, so your move did not go through'+
@@ -34725,7 +34926,11 @@ const SaSync = {
     const lg = this.league(); if(!lg) return;
     const who = Supa.user.id+'|'+lg;
     if(!force && this.pulledFor === who && Date.now() - this.pullAt < 30*60000) return;
-    this.busy = true; this.pulledFor = who; this.pullAt = Date.now();
+    /* Asked without the sign-in the answer is "none", and every alert kept here
+       that the server has would be dropped as deleted elsewhere. */
+    this.busy = true;
+    if(!await Supa.live()){ this.busy = false; return; }
+    this.pulledFor = who; this.pullAt = Date.now();
     try{
       const {data, error} = await Supa.client.from('fo_stat_alerts').select('id,rule,active').eq('league_id', lg).eq('user_id', Supa.user.id);
       if(error) throw error;
@@ -47260,10 +47465,12 @@ VIEWS.settings = function(){
           ${(()=>{ const r = storageReport(); const mb=(n)=> (n/1048576).toFixed(2)+'MB';
             const tight = r.total > 4200000;
             return '<div><div class="flabel">Room used in this browser</div>'+
-              '<div class="'+(tight?'bad':'dim')+'">'+mb(r.total)+' in all \u2014 '+mb(r.league)+' league, '+
-              mb(r.baks)+' saved copies'+(r.auth?', '+mb(r.auth)+' sign-in':'')+'</div>'+
-              (tight? '<div class="hint bad">This browser is nearly full. Saved copies are released automatically '+
-                'when room is needed, so signing in will still work.</div>' : '')+
+              '<div class="'+(tight?'bad':'dim')+'">'+mb(r.total)+' of about 5MB in its small store'+
+              (r.league ? ' — '+mb(r.league)+' of it the league' : '')+
+              (r.baks ? ', '+mb(r.baks)+' saved copies' : '')+(r.auth?', '+mb(r.auth)+' sign-in':'')+'</div>'+
+              (r.elsewhere ? '<div class="dim">The league itself ('+mb(r.elsewhere)+') and the saved copies are kept in '+
+                'the browser’s larger store, which has hundreds of megabytes.</div>' : '')+
+              (tight? '<div class="hint bad">This browser’s small store is nearly full.</div>' : '')+
             '</div>'; })()}
           <button class="btn sm" data-a="serverReport">Run a server report</button>
           ${isCommish() ? '<button class="btn sm" data-a="forceMine">This copy is the right one — send it up</button>' : ''}
@@ -48043,6 +48250,11 @@ async function rpcTry(list){
 async function joinOpenLeague(){
   const id = Supa.cfg().leagueId;
   if(!id || !Supa.user) return false;
+  /* Never without the sign-in: the server would see nobody and say "make your
+     account first" - which is what the commissioner was shown as the reason he
+     could not join his own league. */
+  const a = await Supa.token();
+  if(!a.tok){ Supa.signInTrouble(a); return false; }
   try{
     const r = await rpcTry([
       ['join_open',   {p_league:id, p_label:Supa.user.email}],
@@ -48050,10 +48262,14 @@ async function joinOpenLeague(){
       ['join_league', {p_code:id, p_label:Supa.user.email}]
     ]);
     if(r && r.error) throw r.error;
+    ui.tmp.seatSelfAdd = null;
     await Supa.loadMember();
     return !!Supa.member;
   }catch(e){
-    S.meta.seatSelfAdd = e.message;
+    if(signInMissing(e)){ Supa.signInTrouble({why:'net', err:e}); return false; }
+    /* Kept for this sitting only: written into the league, it outlived the
+       moment and was still shown as the reason weeks later. */
+    ui.tmp.seatSelfAdd = e.message;
     return false;
   }
 }
@@ -48066,8 +48282,17 @@ ACT.serverReport = async ()=>{
   L.push('league in file: '+(HOME_LEAGUE.leagueId||'(none)'));
   L.push('league in use: '+(c.leagueId||'(none)'));
   L.push('signed in: '+(Supa.user? (Supa.user.email||'yes') : 'no'));
-  L.push('my member row: '+(Supa.member? ('team='+(Supa.member.team_id||'none')+' role='+(Supa.member.role||'?')) : 'NONE'));
+  L.push('my member row: '+(Supa.member? ('team='+(Supa.member.team_id||'none')+' role='+(Supa.member.role||'?')+
+    (Supa.memberKnown ? '' : ' (as last confirmed on this device)')) : (Supa.memberKnown ? 'NONE' : 'not checked yet')));
+  const tk = Supa.client ? await Supa.token() : null;
+  if(tk) L.push('sign-in on this device: '+(tk.tok ? 'live' : tk.why === 'gone' ? 'NONE KEPT'
+    : 'COULD NOT BE RENEWED'+(tk.err && tk.err.message ? ' ('+tk.err.message+')' : '')));
+  { const kw = await authKeptWhere(Supa.cfg()); if(kw) L.push('sign-in kept in: '+kw); }
+  L.push('league kept in: '+(LEAGUE_IDB === true ? 'IndexedDB' : LEAGUE_IDB === false ? 'localStorage (IndexedDB would not open)' : 'not saved yet'));
   if(!Supa.client){ L.push('not connected'); }
+  /* Asked without the sign-in, the server answers as it would a stranger, and
+     every line below would be about nobody. */
+  else if(!tk.tok){ L.push('server not asked: no sign-in to send with the questions'); }
   else {
     /* Reading the league row proves the id and the security rules. */
     try{
@@ -48079,7 +48304,7 @@ ACT.serverReport = async ()=>{
     const probes = [
       ['league_lobby',   {p_code:'x'}],
       ['join_league',    {p_code:'x', p_label:'x'}],
-      ['join_open',      {p_league:c.leagueId, p_label:'x'}],
+      ['join_open',      {p_league:'(no such league)', p_label:'x'}],
       ['redeem_code',    {p_code:'x'}],
       ['set_member',     {p_league:c.leagueId, p_user:'00000000-0000-0000-0000-000000000000', p_team:null, p_role:'owner'}],
       ['assign_team',    {p_league:c.leagueId, p_user:'00000000-0000-0000-0000-000000000000', p_team:null}],
@@ -50202,6 +50427,7 @@ const Journal = {
     });
     if(!boot && (lost.length || spent.length)){
       this.entries = list.filter(e=> lost.indexOf(e) < 0 && spent.indexOf(e) < 0);
+      try{ adSettled(spent); }catch(e){}
       this.keep();
     }
     return {done, lost: boot ? 0 : lost.length, touched, lostList: boot ? [] : lost};
@@ -50209,6 +50435,7 @@ const Journal = {
   clear(upTo){
     const list = this.all();
     this.entries = upTo == null ? [] : list.filter(e=> e.at > upTo);
+    try{ adSettled(upTo == null ? list : list.filter(e=> e.at <= upTo)); }catch(e){}
     this.keep();
   }
 };
@@ -50744,6 +50971,40 @@ function ldApply(root, ops){
    not: you sign in, the database knows which team is yours, and it refuses
    writes it should not accept rather than hoping the app asked nicely.
    ============================================================ */
+/* ---- Whether the server saw the sign-in -----------------------------------
+   supabase-js renews the sign-in every hour. When it cannot (a phone just woken
+   with its connection not back yet, the renewal cut off when the home-screen
+   app was put away), it hands back no session and sends the next requests with
+   the bare publishable key: the server sees nobody, and answers as it would a
+   stranger - no membership row, nobody on the roster, "make your account first",
+   "sign in first". Those answers used to be taken at their word while the app
+   still had the person signed in: the commissioner landed in the waiting room
+   of his own league, and a move made then was "turned down" and dropped. An
+   answer now only counts if the sign-in went with it. */
+function signInMissing(e){
+  const m = String((e && e.message) || ''), c = String((e && e.code) || '');
+  return /make your account first|sign in first|\bJWT\b|not authenticated|auth session missing/i.test(m) || /^PGRST30\d$/.test(c);
+}
+/* Where the league last had this account, on this device: a check that cannot
+   be made leaves the person where they were - the commissioner keeps his
+   buttons - until the league says otherwise, to them. */
+const SEAT_KEY = 'frontoffice.seat.v1';
+function seatKeep(user, lid, m){
+  try{
+    if(!user || !lid) return;
+    if(!m){ localStorage.removeItem(SEAT_KEY); return; }
+    localStorage.setItem(SEAT_KEY, JSON.stringify({uid:user.id, lid:lid, team_id:m.team_id || null, role:m.role || 'owner', at:Date.now()}));
+  }catch(e){}
+}
+function seatKept(user, lid){
+  try{
+    const k = JSON.parse(localStorage.getItem(SEAT_KEY) || 'null');
+    if(k && user && lid && k.uid === user.id && k.lid === lid)
+      return {league_id:lid, user_id:k.uid, team_id:k.team_id || null, role:k.role || 'owner', kept:true};
+  }catch(e){}
+  return null;
+}
+function seatForget(){ try{ localStorage.removeItem(SEAT_KEY); }catch(e){} }
 const Supa = {
   client:null, user:null, member:null, roster:[], invites:[], missing:false, status:'off', msg:'',
   busy:false, pending:false, channel:null, lastPush:0, booting:false,
@@ -50764,6 +51025,83 @@ const Supa = {
   seated(){ return this.ready() && this.member && this.member.team_id; },
   boss(){ return !!(this.member && this.member.role==='commish'); },
   set(st,msg){ this.status=st; this.msg=msg||''; renderShell(); },
+  /* Has the league answered, to this person, where they sit? Until it has, the
+     membership is the one last confirmed on this device, if any. */
+  memberKnown:false,
+  /* Set while the sign-in on this device cannot be renewed: {at, msg}. */
+  signTrouble:null,
+  /* The sign-in the next request will carry - or why there is none: 'net' when
+     supabase-js holds one it cannot renew just now, 'gone' when none is kept. */
+  async token(){
+    if(!this.client) return {tok:null, why:'net', err:{message:'not connected'}};
+    const a = this.client.auth;
+    if(!a || typeof a.getSession !== 'function') return {tok:'-', user:this.user};   /* not supabase-js: nothing to renew */
+    try{
+      const {data, error} = await a.getSession();
+      const ss = data && data.session;
+      if(ss && ss.access_token && ss.user) return {tok:ss.access_token, user:ss.user, exp:+ss.expires_at || 0};
+      return {tok:null, why: error ? 'net' : 'gone', err: error || null};
+    }catch(e){ return {tok:null, why:'net', err:e}; }
+  },
+  /* Ready to ask the league something as this person? If not, nothing is asked,
+     and it tries again by itself. */
+  async live(loud){
+    const a = await this.token();
+    if(a.tok) return true;
+    this.signInTrouble(a);
+    if(loud && this.user) toast('Cannot reach the league right now — trying again by itself','warn');
+    return false;
+  },
+  signInTrouble(a){
+    a = a || {};
+    if(a.why === 'gone') return this.lostSignIn();
+    const first = !this.signTrouble;
+    this.signTrouble = {at: first ? Date.now() : this.signTrouble.at, msg: (a.err && a.err.message) || ''};
+    this.set('warn', 'Reconnecting — the sign-in on this device could not be renewed just now'+
+      (this.signTrouble.msg ? ' ('+this.signTrouble.msg+')' : ''));
+    this.recheckSoon();
+    if(first) renderQuiet();
+    return null;
+  },
+  signedOk(){
+    if(!this.signTrouble) return;
+    this.signTrouble = null;
+    this.set('ok', 'Signed in as '+((this.user||{}).email||''));
+    renderQuiet();
+    /* What was kept waiting goes up now. */
+    setTimeout(()=>{ try{ if(this.user && (this.must || (typeof Journal === 'object' && Journal.has()))) this.push(); }catch(e){} }, 1200);
+  },
+  /* Try again shortly. One already due sooner is left alone, so a save or a
+     pull asking every few seconds never pushes the retry back for ever. */
+  recheckSoon(ms){
+    ms = ms == null ? 15000 : ms;
+    const at = Date.now() + ms;
+    if(this._recheckT && (this._recheckAt||0) <= at) return;
+    if(this._recheckT) clearTimeout(this._recheckT);
+    this._recheckAt = at;
+    this._recheckT = setTimeout(()=>{ this._recheckT = null; this.recheck(); }, ms);
+  },
+  async recheck(){
+    if(!this.client || !this.user || this._rechecking) return;
+    this._rechecking = true;
+    try{ await this.afterSignIn(); }catch(e){}
+    this._rechecking = false;
+  },
+  /* No sign-in kept on this device any more, so nothing to renew it from: the
+     sign-in screen, saying why - never a waiting room for a league they are in. */
+  lostSignIn(){
+    if(this._recheckT){ clearTimeout(this._recheckT); this._recheckT = null; }
+    this.user = null; this.member = null; this.memberKnown = false; this.roster = []; this.signTrouble = null;
+    authMarkClear(); seatForget();
+    this.settled = true;
+    if(this.channel){ try{ this.client.removeChannel(this.channel); }catch(e){} this.channel = null; }
+    ui.tmp.gate = Object.assign({}, ui.tmp.gate || {}, {mode:'old'});
+    ui.tmp.signedOutWhy = 'The sign-in on this device had run out, so the league could not tell it was you. '+
+      'Sign in again — nothing in the league has changed.';
+    this.set('warn','Signed out');
+    render();
+    return null;
+  },
 
   /* Two things can ask for the client at once — the page opening and an
      invitation link arriving. Whoever asks second must wait for the first
@@ -50796,10 +51134,18 @@ const Supa = {
       if(!this.user && error && rememberedSignIn()) this.retryLater();
       else this.settled = true;
       if(this.user) authMarkSet(this.user);
+      /* Where the league last had this account on this device, until it answers. */
+      this.memberKnown = false;
+      if(this.user && !this.member) this.member = seatKept(this.user, c.leagueId);
       this.client.auth.onAuthStateChange((ev, sess)=>{
+        const was = this.user ? this.user.id : null;
         this.user = sess ? sess.user : null;
+        if((this.user ? this.user.id : null) !== was){
+          this.memberKnown = false; this.signTrouble = null;
+          this.member = this.user ? seatKept(this.user, this.cfg().leagueId) : null;
+        }
         if(this.user){ authMarkSet(this.user); this.settled = true; }
-        if(ev === 'SIGNED_OUT'){ authMarkClear(); this.settled = true; }
+        if(ev === 'SIGNED_OUT'){ authMarkClear(); seatForget(); this.settled = true; }
         if(ev === 'PASSWORD_RECOVERY'){
           // They came back from a reset email; the session is temporary until a
           // new password is set.
@@ -50809,6 +51155,7 @@ const Supa = {
         if(this.user) this.afterSignIn(); else { this.member=null; this.roster=[]; render(); }
       });
       this.set(this.user?'ok':'warn', this.user?('Signed in as '+this.user.email):'Not signed in');
+      if(this.user) render();
       if(this.user) await this.afterSignIn();
       this.booting = false;
       return true;
@@ -50842,37 +51189,68 @@ const Supa = {
     }, ms == null ? 15000 : ms);
   },
 
-  async afterSignIn(){
+  afterSignIn(){
+    /* Run twice at once as the app opens (the library's own first event, and the
+       connection itself): the second waits on the first instead of asking the
+       league everything over again - and joining it twice. */
+    const who = this.user ? this.user.id : null;
+    if(this._after && this._afterWho === who) return this._after;
+    this._afterWho = who;
+    const p = this._after = this._afterSignIn().finally(()=>{ if(this._after === p) this._after = null; });
+    return p;
+  },
+  async _afterSignIn(){
     /* Signing in is the moment their own membership row becomes readable, so if
        we still do not know the league, this is when to look it up. */
     if(homeLeagueOn() && !HOME_LEAGUE.leagueId && !this.cfg().leagueId){
       try{ await findHomeLeague(); }catch(e){}
     }
     await this.loadMember();
+    /* The sign-in turned out to be gone: the sign-in screen is already up. */
+    if(!this.user){ render(); return; }
     /* No membership row: they made an account straight from the league address.
        Ask the server to put them in with no team, so they show up on the
-       commissioner's list as waiting instead of being invisible. */
-    if(!this.member && this.cfg().leagueId && this.user){
+       commissioner's list as waiting instead of being invisible - but only when
+       the league itself has said, to this person, that there is no row. */
+    if(!this.member && this.memberKnown && this.cfg().leagueId && this.user){
       await joinOpenLeague();
     }
-    if(this.cfg().leagueId){ await this.pull(); this.listen(); }
+    if(this.cfg().leagueId && !this.signTrouble){ await this.pull(); this.listen(); }
     render();
   },
 
   async loadMember(){
     const c = this.cfg();
-    if(!this.client || !this.user || !c.leagueId){ this.member=null; return; }
+    if(!this.client || !this.user || !c.leagueId){ this.member=null; this.memberKnown=false; return; }
     try{
+      /* Only an answer given to this person counts (see signInMissing): with no
+         sign-in to send, nothing is asked and nothing is concluded. */
+      const a = await this.token();
+      if(!a.tok) return this.signInTrouble(a);
       const {data, error} = await this.client
         .from('league_members').select('*')
         .eq('league_id', c.leagueId).eq('user_id', this.user.id).maybeSingle();
       if(error) throw error;
+      if(!data){
+        /* Nothing came back. That is "not on the list" only if the sign-in was
+           still there to go with the question. */
+        const b = await this.token();
+        if(!b.tok) return this.signInTrouble(b);
+        if(b.tok !== a.tok){ this.recheckSoon(500); return; }
+      }
+      this.signedOk();
       this.member = data || null;
+      this.memberKnown = true;
+      seatKeep(this.user, c.leagueId, this.member);
+      ui.tmp.signedOutWhy = null;
       if(this.member && this.member.team_id){
         S.league.myTeamId = this.member.team_id;   // your seat travels with your account
       }
       await this.loadRoster();
-    }catch(e){ this.set('bad', e.message); }
+    }catch(e){
+      if(signInMissing(e)) return this.signInTrouble({why:'net', err:e});
+      this.set('bad', e.message);
+    }
   },
 
   async loadRoster(){
@@ -51021,9 +51399,12 @@ const Supa = {
   },
   async signOut(){
     if(this._retryT){ clearTimeout(this._retryT); this._retryT = null; }
+    if(this._recheckT){ clearTimeout(this._recheckT); this._recheckT = null; }
+    this.memberKnown = false; this.signTrouble = null; seatForget(); ui.tmp.signedOutWhy = null;
     if(this.client){ try{ await this.client.auth.signOut(); }catch(e){} }
     /* Gone from this device whether or not the server could be told. */
     try{ Object.keys(localStorage).filter(k=> /^sb-.+-auth-token/.test(k)).forEach(k=> localStorage.removeItem(k)); }catch(e){}
+    try{ await authForget(this.cfg()); }catch(e){}
     authMarkClear();
     this.settled = true;
     if(!this.client){ this.user=null; this.member=null; this.roster=[]; this.set('warn','Signed out'); render(); return; }
@@ -51048,6 +51429,8 @@ const Supa = {
     if(!this.ready() || this.busy) return;
     if(this.paused()){ this.caught = false; return; }
     this.busy = true;
+    /* As a stranger the league row is not there to see: nothing to learn. */
+    if(!await this.live(loud)){ this.busy = false; return; }
     try{
       /* The revision number first — a few bytes. The league itself only comes
          down when it is actually newer than what this phone already has. It
@@ -51083,6 +51466,7 @@ const Supa = {
       }
     }catch(e){ this.caught = false; this.set('bad', e.message); if(loud) toast('Pull failed — '+e.message,'bad'); }
     this.busy = false;
+    this.again();
   },
   /* Is there anything on this phone the server has not had? Something a person
      did that is still written down, or — once per sitting — a save from before
@@ -51157,6 +51541,7 @@ const Supa = {
   async pullFull(loud){
     if(!this.ready() || this.busy) return;
     this.busy = true;
+    if(!await this.live(loud)){ this.busy = false; return; }
     try{
       const {data, error} = await this.client.from('leagues')
         .select('rev,state').eq('id', this.cfg().leagueId).maybeSingle();
@@ -51193,6 +51578,7 @@ const Supa = {
       }
     }catch(e){ this.set('bad', e.message); if(loud) toast('Pull failed — '+e.message,'bad'); }
     this.busy = false;
+    this.again();
   },
 
   async push(loud, note){
@@ -51204,6 +51590,11 @@ const Supa = {
     if(typeof viewAsTeam === 'function' && viewAsTeam()) return;
     if(this.busy){ this.pending = true; return; }
     this.busy = true;
+    /* Without the sign-in the server would see nobody and turn the save down -
+       which used to be taken as the league refusing the move, and the move was
+       undone here and never sent. It waits on this phone instead, kept, and goes
+       the moment the sign-in is back. */
+    if(!await this.live(loud)){ this.busy = false; this.must = true; return; }
     const startedAt = Date.now();
     try{
       /* Somebody else saved since this phone last looked? Take theirs first —
@@ -51294,6 +51685,9 @@ const Supa = {
       }
     }catch(e){
       const msg = (e && e.message) || String(e);
+      /* The sign-in did not go with it: not a ruling on the move. Kept, and sent
+         again once the sign-in is back. */
+      if(signInMissing(e)){ this.busy = false; this.must = true; this.signInTrouble({why:'net', err:e}); return; }
       this.set('bad', msg);
       if(this.refused(e)){
         this.busy = false;
@@ -51308,6 +51702,7 @@ const Supa = {
   /* Did the server turn the save down on purpose — a rule, not a bad line? */
   refused(e){
     const m = String((e && e.message) || ''), c = String((e && e.code) || '');
+    if(signInMissing(e)) return false;
     return c === 'P0001' || c === '42501' ||
       /only (a|the) commissioner|not a member|not been given|permission denied|not allowed|row-level security|violates/i.test(m);
   },
@@ -51760,6 +52155,9 @@ function migrate(j){
   out.league = Object.assign({}, d.league, j.league||{});
   out.live = Object.assign({}, d.live, j.live||{});
   out.meta = Object.assign({}, d.meta, j.meta||{});
+  /* The waiting room's last "reason" used to be written into the league and
+     stayed there - "make your account first", weeks after the moment. */
+  delete out.meta.seatSelfAdd;
   ['teams','players','picks','auctions','trades','rules','notices','log','faAuctions','taxiClaims','pending','signings']
     .forEach(k=> out[k] = Array.isArray(j[k]) ? j[k] : []);
   /* The "wire is open" notices sent after a run where nobody claimed anybody
@@ -52210,7 +52608,7 @@ setInterval(tickAll, 1000);
 /* Somebody sitting in the waiting room should not have to keep pressing a
    button. Only runs while they are actually waiting. */
 setInterval(async ()=>{
-  if(typeof needsSeat!=='function' || !needsSeat()) return;
+  if(typeof needsSeat!=='function' || !(needsSeat() || seatPending())) return;
   if(ui.tmp.seatBusy) return;
   ui.tmp.seatBusy = true;
   try{
@@ -52224,6 +52622,12 @@ setInterval(async ()=>{
   ui.tmp.seatBusy = false;
 }, 12000);
 setInterval(()=>{ if(!$('#modal').classList.contains('on')) renderShell(); }, 60000);
+/* The signal back, or the app brought forward again: a sign-in that could not
+   be renewed is tried again at once rather than at the next quarter-minute. */
+addEventListener('online', ()=>{ try{ if(Supa.signTrouble) Supa.recheckSoon(400); }catch(e){} });
+document.addEventListener('visibilitychange', ()=>{
+  try{ if(document.visibilityState === 'visible' && Supa.signTrouble) Supa.recheckSoon(800); }catch(e){}
+});
 
 /* ============================================================
    BOOT
