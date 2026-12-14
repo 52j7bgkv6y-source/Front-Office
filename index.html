@@ -2186,7 +2186,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-14b · Signed in once, signed in for good';
+const APP_BUILD = '2026-12-14c · Toilet bowl lineups set by the pick holder';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -7448,11 +7448,12 @@ VIEWS.dash = function(){
     ${(()=>{ try{ return playoffPictureHTML(t.id); }catch(e){ console.error(e); return ''; } })()}
   </div>
 
-  ${(pend.length||mine.length||interestFor(t.id).length) ? `
+  ${(pend.length||mine.length||interestFor(t.id).length||tbBossFor(t.id).length) ? `
   <div class="section"><header><h2>Needs your attention</h2></header>
     ${interestFor(t.id).length ? '<div class="panel" style="margin-bottom:10px"><div class="ph"><h3>Interest in your players</h3></div><div class="pb">'+
       interestFor(t.id).map(x=> interestHTML(x, t.id)).join('')+'</div></div>' : ''}
     <div class="panel"><div class="pb tight">
+      ${tbBossHTML(t.id)}
       ${mine.map(tr=>`<div style="padding:12px 14px;border-bottom:1px solid var(--rule-soft)" class="row">
         <div style="flex:1;min-width:200px"><b>${esc(tr.type==='multi'?(tr.teams||[]).length+'-team deal':teamName(tr.a.teamId))}</b>
           <span class="dim">${tr.type==='multi'?'needs your word':'offered you a trade'}</span><div class="tiny muted">${tradeLine(tr)}</div></div>
@@ -11428,6 +11429,9 @@ VIEWS.teams = function(){
           ? 'a hand on another team is switched off in Settings \u2192 Powers'
           : 'you can look at any team, but only act on your own')+
         '">looking only</span>' : ''}
+      ${(()=>{ const b = lineupBoss(tid, +S.live.week||1);
+        return b !== tid ? '<span class="pill warn" title="'+esc(teamName(b)+' holds '+teamName(tid)+'’s '+(S.league.season+1)+
+          ' first-round pick, so sets this lineup in the '+loserName())+'">lineup set by '+esc(teamName(b))+'</span>' : ''; })()}
       ${rosterLocked(tid) ? '<span class="pill bad" title="nothing can be done until this is put right">'+
         overRoster(tid)+' over the limit</span>' : ''}
       ${lineupLocked(tid) ? '<span class="pill bad" title="every lineup move is locked until this is put right">lineup locked</span>' : ''}
@@ -12621,9 +12625,11 @@ VIEWS.teams = function(){
         ${lb.length?`<div class="pb tight scrollx"><table>
           <thead><tr><th>In it</th><th>Lineup set by</th><th class="right">This week</th><th></th></tr></thead>
           <tbody>${loserField().map(t=>{
-            const boss = lineupBoss(t.id), lu = lineupFor(t.id);
+            const boss = tbSetter(t.id), lu = lineupFor(t.id);
+            const lr = loserWeekRange(), wk = +S.live.week||1;
             return `<tr><td>${esc(t.name)}</td>
-              <td class="${boss===t.id?'dim':'warn'}">${esc(teamName(boss))}${boss===t.id?'':' <span class="tiny">(holds their first)</span>'}</td>
+              <td class="${boss===t.id?'dim':'warn'}">${esc(teamName(boss))}${boss===t.id?'':' <span class="tiny">(holds their '+
+                (S.league.season+1)+' first'+(lr && wk < lr.from ? ' · from week '+lr.from : '')+')</span>'}</td>
               <td class="right num">${lu.total.toFixed(1)}${lu.saved?'':' <span class="tiny dim">best</span>'}</td>
               <td class="right">${canSetLineup(t.id, +S.live.week||1)
                 ? '<button class="btn sm" data-a="editLineup" data-team="'+t.id+'" data-w="'+(+S.live.week||1)+'">Set lineup</button>'
@@ -14932,8 +14938,8 @@ function luMainView(teamId, week){
       luPtsHTML(p, week)+'</div></div>';
   }).join('');
   return `
-    ${boss!==teamId?`<div class="hint warn">You are setting this because you hold ${esc(teamName(teamId))}'s
-      ${S.league.season+1} first-round pick, and the ${esc(loserName())} decides who takes the first pick.</div>`:''}
+    ${boss!==teamId?`<div class="hint warn">${actingTeam()===boss ? 'You are setting this because you hold' : esc(teamName(boss))+' sets this — they hold'}
+      ${esc(teamName(teamId))}'s ${S.league.season+1} first-round pick, and the ${esc(loserName())} decides who takes the first pick.</div>`:''}
     ${(()=>{ const n = lineupLockNote(); return n? '<div class="hint warn">'+esc(n)+'</div>':''; })()}
     ${ssLineupNote(teamId, week)}
     ${(()=>{
@@ -23030,7 +23036,7 @@ function tbRemindRun(){
       : 'Week '+w+', '+what+' of the '+Ln+': '+t.name+(r.opp ? ' plays '+teamName(r.opp) : ' plays')+'. You set its lineup — you hold its '+next+' first-round pick.';
     n += tbSend(E, 'tb:'+season+':'+w+':'+t.id+':'+holder, holder,
       line+'\nIf '+t.name+' wins the '+Ln+through+', that pick becomes the first overall pick of the '+next+' rookie draft — and it is yours.'+
-      (r.bye ? '' : '\nSet it under Teams › Standings, in the '+Ln+' table.'),
+      (r.bye ? '' : '\nIt is waiting on your Front Office tab — or under Teams › Standings, in the '+Ln+' table.'),
       'Message from The Front Office', r.bye ? t.name+' has a bye in the '+Ln+'.' : 'Set '+t.name+'’s lineup for the '+Ln+'.');
   });
   return n;
@@ -41165,8 +41171,56 @@ function lineupBoss(teamId, week){
 function canSetLineup(teamId, week){
   /* Somebody else's lineup is somebody else's, unless a hand on another team is
      switched on — the same rule as every other button on his roster. */
-  if(actingTeam() === lineupBoss(teamId, week)) return true;
+  const boss = lineupBoss(teamId, week);
+  if(actingTeam() === boss) return true;
+  /* While the holder of its first has it, the team's own manager does not: the
+     holder would set it and he could undo it. The commissioner's hand on other
+     teams still reaches it; previewing a manager shows exactly what he can do. */
+  if(boss !== teamId){
+    const seat = viewAsTeam();
+    if(seat) return seat === boss;
+    const chief = isCommish() || (typeof Supa === 'object' && Supa.boss && Supa.boss());
+    return !!chief && handOnOthers();
+  }
   return canManage(teamId);
+}
+/* The pick holder's say over loser-bracket lineups is on. */
+function tbPickControl(){
+  const L = loserSettings();
+  return !!(L.on && L.pickControl !== false && loserPrizeOn());
+}
+/* Who sets this team's lineup in the loser bracket, whatever week it is now:
+   whoever holds its next first-round pick, or the team itself. */
+function tbSetter(teamId){
+  return (tbPickControl() && inLoserBracket(teamId) && pickHolderFor(teamId)) || teamId;
+}
+/* The loser-bracket lineups this team sets for somebody else this week, holding
+   their first - each with a game to play (a bye needs nothing set). */
+function tbBossFor(teamId){
+  const w = +S.live.week || 1;
+  if(!teamId || !tbPickControl() || !inLoserWeeks(w)) return [];
+  return loserField().filter(x=> x.id !== teamId && pickHolderFor(x.id) === teamId).map(x=>{
+    const r = tbRoundFor(x.id, w);
+    return (r && !r.bye && canSetLineup(x.id, w)) ? {team:x, round:r.round, opp:r.opp, week:w} : null;
+  }).filter(Boolean);
+}
+/* On the Front Office tab, under Needs your attention. */
+function tbBossHTML(teamId){
+  const list = tbBossFor(teamId);
+  if(!list.length) return '';
+  const next = S.league.season + 1, Ln = loserName();
+  return list.map(b=>{
+    const what = b.round.final ? 'the final' : 'round '+b.round.round;
+    const saved = !!((((S.lineups||{})[b.week]||{})[b.team.id])||[]).length;
+    return '<div style="padding:12px 14px;border-bottom:1px solid var(--rule-soft)" class="row tbboss">'+
+      '<div style="flex:1;min-width:200px"><b>Set '+esc(b.team.name)+'’s lineup</b> '+
+        '<span class="dim">'+esc(Ln)+', '+what+(b.opp ? ' against '+esc(teamName(b.opp)) : '')+', week '+b.week+'</span>'+
+        '<div class="tiny muted">You hold their '+next+' first-round pick. If they come out of the '+esc(Ln)+
+          ', it is the first overall pick — and yours. '+
+          (saved ? 'A lineup is saved; you can still change it until each game starts.'
+                 : 'Nothing is set yet, so the app fields their best lineup.')+'</div></div>'+
+      '<button class="btn sm" data-a="editLineup" data-team="'+b.team.id+'" data-w="'+b.week+'">Set lineup</button></div>';
+  }).join('');
 }
 /* The lineup as it stands: what was saved, or the best one if nothing was. */
 function lineupFor(teamId, week){
