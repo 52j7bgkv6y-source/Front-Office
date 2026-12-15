@@ -840,6 +840,23 @@ th.sortable .sarr{font-style:normal;font-size:11px;margin-left:4px;opacity:.85}
 
 /* Chat reactions, sticker picker and the beat reporters */
 .reactrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:6px}
+/* Who has read to here, and who is on the app (2026-12-15a) */
+.face{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border-radius:50%;
+  font:700 7px/1 var(--body, system-ui);letter-spacing:0;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.45);
+  border:1.5px solid var(--ink, #0F1A24);margin-left:-2px;overflow:hidden}
+/* The team's picture over its initials: a picture that will not load leaves them showing. */
+.face .facepic{position:absolute;inset:0;border-radius:50%;background-repeat:no-repeat}
+.face:first-child{margin-left:0}
+.face.big{width:26px;height:26px;font-size:9.5px;margin-left:-4px;border-width:2px}
+.seenrow{display:flex;justify-content:flex-end;align-items:center;gap:0;margin-top:-5px;padding:0 4px;cursor:pointer;min-height:18px}
+.seenrow .tiny{margin-left:4px}
+.chathere{display:inline-flex;align-items:center;margin-left:2px;cursor:pointer;position:relative;vertical-align:middle}
+.chathere:empty{display:none}
+.chathere .face.big{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.chathere::after{content:'';position:absolute;right:-2px;bottom:-1px;width:8px;height:8px;border-radius:50%;
+  background:var(--good, #3FB27F);border:2px solid var(--ink, #0F1A24)}
+.chathere .herex{margin-left:6px}
+.head .chathere{align-self:center;margin-left:0}
 .reactchip{background:var(--chip);border:1px solid var(--rule);border-radius:20px;padding:1px 7px;font-size:13px;
   color:var(--mute);cursor:pointer}
 .reactchip.on{border-color:var(--brass);color:var(--bone)}
@@ -1156,6 +1173,7 @@ h1.fitname{line-height:1.08;word-break:break-word}
 .thinfo{text-decoration:underline dotted;text-underline-offset:3px;cursor:help;padding:6px 0}
 .pstats th[title]{cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
 .pstats td,.pstats th{white-space:nowrap}
+.pstats tr.nogame td{opacity:.62}
 
 /* ── The Clubhouse ─────────────────────────────────────────── */
 /* Crowns and shame, worn beside a name */
@@ -2186,7 +2204,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-14c · Toilet bowl lineups set by the pick holder';
+const APP_BUILD = '2026-12-15c · No snap and no points is not a game';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -3998,9 +4016,27 @@ function lateCutWeek(){
   return w > 0 ? w : 15;
 }
 function lateCutOn(){ return ((S.settings.cap||{}).lateCutOn) !== false; }
+/* 11:59 PM Central the night of the late-cut week's last game, when that
+   week's games are known; null when they are not yet. */
+function lateCutAt(){
+  const lw = lateCutWeek();
+  let k = (((S.live||{}).nfl||{})[lw] || []).map(g=> +g.at).filter(v=> v && !isNaN(v));
+  if(!k.length){ const book = (((S.live||{}).kicks)||{})[lw] || {}; k = Object.keys(book).map(x=> +book[x]).filter(v=> v && !isNaN(v)); }
+  if(!k.length) return null;
+  return lateCutNight(Math.max.apply(null, k));
+}
+/* 11:59 PM Central on the day of a given moment. */
+function lateCutNight(t){
+  const q = ctParts(t);
+  return ctAt(q.year, q.month, q.day, 23, 59);
+}
 function pastLateCut(week){
   if(!lateCutOn()) return false;
-  return (+week || +S.live.week || 1) > lateCutWeek();
+  const cur = +((S.live||{}).week) || 1, w = +week || cur, lw = lateCutWeek();
+  if(w > lw) return true;
+  /* The late-cut week itself: from 11:59 PM the night of its last game. */
+  if(w === lw && w === cur){ const at = lateCutAt(); if(at && Date.now() >= at) return true; }
+  return false;
 }
 /* What cutting him would actually free up this season. */
 function cutSaving(p, week){
@@ -4242,6 +4278,185 @@ function extOneYearFix(){
   clearCapCache(); save();
   if(done.length) toast(done.map(x=> x.p.name).join(' and ')+' put right through 2028 — see Transactions', 'good', 7000);
   return done.length;
+}
+/* ---- Weeks already kept, looked up (2026-12-15c) --------------------------------
+   Weeks written before this build kept only what the league scores, not the
+   snap counts that say whether he was on the field at all. Each week he scored
+   nothing in is looked up in Sleeper's weekly feed - the one the Find a player
+   table keeps on this phone - and marked a game or not. On a commissioner's
+   phone, whenever any are left to look up (a phone on an older build closing a
+   week leaves them unmarked). A man not in the feed that week is left counted,
+   as he always was. */
+function gamesMarkable(p){ return !!p && LSTAT_POS.indexOf(p.pos) >= 0 && p.pos !== 'DEF' && !!pstatId(p); }
+function gamesToMark(){
+  const out = {};
+  if(!S || !S.season || !S.league || +S.season.year !== +S.league.season) return out;
+  const bp = S.season.byPlayer || {};
+  /* Only weeks Sleeper's feed can have yet. */
+  const upTo = Math.min(18, lstatWeeks(+S.league.season));
+  for(const pid in bp){
+    const l = bp[pid]; if(!l || !l.weeks) continue;
+    let p;
+    for(const w in l.weeks){
+      const wk = l.weeks[w];
+      if(!wk || wk.g != null || +w > upTo || Math.round((+wk.fpts||0)*100) || !countsAsGame(wk.stats||{})) continue;
+      if(p === undefined) p = byId(S.players, pid) || null;
+      if(!gamesMarkable(p)) break;
+      (out[w] = out[w] || []).push(pid);
+    }
+  }
+  return out;
+}
+/* Only on a commissioner's phone, and only once the league on it is the league
+   as it stands: on accounts, signed in and caught up, nothing held. */
+function gamesJobReady(){
+  if(!S || !S.league || (S.meta && S.meta.demo) || viewAsTeam()) return false;
+  if(typeof Supa === 'object' && Supa.configured && Supa.configured() &&
+     !(Supa.ready() && Supa.caught && !Supa.busy && !(Supa.paused && Supa.paused()))) return false;
+  return reallyCommish();
+}
+let gamesMarkAt = 0, gameRuleExtAt = 0, gamesFeedAgainAt = 0;
+/* A week of Sleeper's feed with hardly anybody in it came back broken, not empty. */
+function gamesFeedWhole(rows){ return Object.keys(rows || {}).length >= 50; }
+function gamesMarkRun(){
+  if(!gamesJobReady()) return 0;
+  if(Date.now() - gamesMarkAt < 20000) return 0;
+  gamesMarkAt = Date.now();
+  const season = +S.league.season, todo = gamesToMark();
+  const weeks = Object.keys(todo).map(Number).filter(w=> w >= 1 && w <= 18).sort((a, b)=> a - b);
+  if(!weeks.length) return 0;
+  const L = LSTAT[season];
+  if(!(L && L.disk && !L.busy && weeks.every(w=> L.weeks[w]))){ try{ lstatWant(season); }catch(e){} return 0; }
+  /* A week Sleeper sent back empty or cut short is not gone by on: left as it
+     is, and the feed asked for again now and then until it comes back whole. */
+  const whole = weeks.filter(w=> gamesFeedWhole((L.weeks[w] || {}).rows));
+  if(whole.length < weeks.length && Date.now() - gamesFeedAgainAt > 10*60000){
+    gamesFeedAgainAt = Date.now();
+    try{ lstatLoad(season, true); }catch(e){}
+  }
+  if(!whole.length) return 0;
+  let looked = 0, not = 0;
+  const who = new Set(), bp = S.season.byPlayer;
+  whole.forEach(w=>{
+    const rows = (L.weeks[w] || {}).rows || {};
+    todo[w].forEach(pid=>{
+      const p = byId(S.players, pid), wk = ((bp[pid] || {}).weeks || {})[w];
+      if(!p || !wk) return;
+      const r = rows[pstatId(p)];
+      wk.g = r ? (playedGame(r.s || {}, 0, p) ? 1 : 0) : 1;
+      looked++;
+      if(!wk.g){ not++; who.add(pid); }
+    });
+  });
+  if(!looked) return 0;
+  who.forEach(pid=>{ const l = bp[pid]; if(l && l.weeks){ const pl = byId(S.players, pid); l.gp = Object.keys(l.weeks).filter(k=> weekCounts(l.weeks[k], pl)).length; } });
+  if(not) logIt('Games played: '+not+' week'+(not === 1 ? '' : 's')+' across '+who.size+' player'+(who.size === 1 ? '' : 's')+
+    ' where he was on the field for none of his side\u2019s snaps and scored nothing '+(not === 1 ? 'is' : 'are')+' no longer counted as games \u2014 '+
+    'toward the games an extension needs, or in his games played and average. From Sleeper\u2019s snap counts', {type:'admin', id:'gamesmark:'+season+':'+whole.join('-')});
+  clearCapCache(); save();
+  return 1;
+}
+/* ---- This season's extensions, against the new count (2026-12-15c) -------------
+   Once every week is looked up: each extension signed this season whose man is
+   now short of his games, with none left before extensions close, is priced as
+   he would be today. Where that is his rookie draft price, the extension is
+   re-priced to it - the same years and the same structure, from next season -
+   so long as the deal still reads exactly as the extension left it and he is
+   still with the team that signed it. Anything else the new count would change
+   is left alone and named to the commissioner. Once, on a commissioner's phone,
+   with a copy kept first. */
+function extAsSigned(p, e, list){
+  const c = p && p.contract;
+  if(!c || !e || !e.prev || !Array.isArray(c.salaries)) return null;
+  const before = JSON.parse(JSON.stringify(e.prev));
+  const earlier = list.slice(0, list.indexOf(e));
+  if(earlier.length) before.extensions = JSON.parse(JSON.stringify(earlier)); else delete before.extensions;
+  const keep = extKeptYears(before);
+  const add = e.extra != null ? +e.extra : (+e.years || 0) - extPriced(before);
+  if(!(add >= 1)) return null;
+  const was = extSalaries(before, add, +e.aav, e.structId);
+  const kept = (before.salaries || []).slice(0, keep);
+  const same = c.salaries.length === keep + was.length &&
+    was.every((v, i)=> Math.abs(v - (+c.salaries[keep + i] || 0)) < 0.011) &&
+    kept.every((v, i)=> Math.abs((+v || 0) - (+c.salaries[i] || 0)) < 0.011);
+  return same ? {before, keep, add} : null;
+}
+function gameRuleExtFixRun(){
+  if(!S || !S.league || S.league.gameRuleExtFix) return 0;
+  if(!S.season || +S.season.year !== +S.league.season) return 0;
+  if(!gamesJobReady()) return 0;
+  if(Date.now() - gameRuleExtAt < 15000) return 0;
+  gameRuleExtAt = Date.now();
+  /* Every week looked up first. */
+  if(Object.keys(gamesToMark()).length) return 0;
+  const y = +S.league.season, need = minGames();
+  const s = (n)=> n === 1 ? '' : 's';
+  const change = [], left = [], other = [];
+  if(need > 0){
+    for(const p of S.players){
+      const c = p.contract, list = (c && c.extensions) || [];
+      const mine = list.filter(x=> x && +x.from === y + 1);
+      if(!mine.length) continue;
+      const here = gamesIn(p.id, y);
+      if(here >= need) continue;
+      const g = extShortGate(p, need, here);
+      /* Still being looked up on this phone, or he can still get there: later. */
+      if(g.loading || g.preview) return 0;
+      const e = mine[mine.length - 1];
+      if(!g.ok){ continue; }
+      if(g.basis !== 'draft' || g.draftPrice == null){
+        const would = g.tierPrice != null ? g.tierPrice : g.rank ? extPriceFor(p, ladderPrice(p.pos, g.rank.rank)).price : null;
+        if(would != null && Math.abs(would - (+e.aav || 0)) >= 0.005)
+          other.push({p, aav:+e.aav, would, basis: g.tierPrice != null ? 'the lowest '+p.pos+' tier' : 'his '+g.rank.year+' season'});
+        continue;
+      }
+      const price = roundInc(g.draftPrice);
+      if(Math.abs(price - (+e.aav || 0)) < 0.005) continue;
+      const signedFor = e.prev && e.prev.teamId;
+      if(list[list.length - 1] !== e){ left.push({p, aav:+e.aav, price, why:'extended again since'}); continue; }
+      if(signedFor && c.teamId !== signedFor){ left.push({p, aav:+e.aav, price, why:'traded since'}); continue; }
+      const v = extAsSigned(p, e, list);
+      if(!v){ left.push({p, aav:+e.aav, price, why:'his deal has been changed since'}); continue; }
+      change.push({p, e, v, price, here, note: String(g.note || '')});
+    }
+  }
+  if(change.length){ try{ keepBackup(deep(S), 'before re-pricing extensions under the games rule'); }catch(e){} }
+  change.forEach(x=>{
+    const {p, e, v, price} = x, c = p.contract;
+    const wasAav = +e.aav, wasSal = c.salaries.slice();
+    const nw = extSalaries(v.before, v.add, price, e.structId);
+    c.salaries = c.salaries.slice(0, v.keep).concat(nw);
+    c.total = fixInc(sum(c.salaries));
+    e.aav = fixInc(price);
+    e.putRight = {at: Date.now(), was: {aav: wasAav, salaries: wasSal}, why: 'weeks without a snap or a point are not games (2026-12-15c)'};
+    const why = x.note.indexOf('rookie deal') >= 0
+      ? 'he has never played '+need+' in a season and is still on his rookie deal'
+      : 'he has no NFL season to price him off';
+    const pay = nw.map((amt, i)=> (y + 1 + i)+' '+money(amt)).join(', ');
+    logIt(teamName(c.teamId)+': '+p.name+'\u2019s extension re-priced at his rookie draft price \u2014 '+money(price)+' a year, was '+money(wasAav)+
+      '. Weeks he was on the field for none of his side\u2019s snaps and scored nothing no longer count as games, which leaves him '+x.here+' of the '+need+
+      ' he needs, and '+why+'. His deal now pays '+pay,
+      {type:'contract', teams:[c.teamId], players:[p.id], id:'gamesext:'+p.id});
+    notify('Extension re-priced', p.name+'\u2019s extension is now '+money(price)+' a year, his rookie draft price ('+money(wasAav)+' before): '+pay+'. '+
+      'A week he was on the field for none of his side\u2019s snaps and scored nothing no longer counts as a game, so he has '+x.here+' of the '+need+' he needs, and '+why+'.',
+      'info', [c.teamId]);
+  });
+  S.league.gameRuleExtFix = {at: Date.now(), season: y,
+    changed: change.map(x=> x.p.id), left: left.map(x=> x.p.id+' ('+x.why+')'), other: other.map(x=> x.p.id)};
+  if(left.length || other.length || change.length){
+    const lines = [];
+    if(change.length) lines.push('Re-priced at the rookie draft price: '+change.map(x=> x.p.name+' ('+teamName(x.p.contract.teamId)+') '+money(+x.e.putRight.was.aav)+' \u2192 '+money(x.price)).join('; ')+'.');
+    if(left.length) lines.push('Would be at the rookie draft price but left alone: '+left.map(x=> x.p.name+' ('+teamName((x.p.contract||{}).teamId)+') '+money(x.aav)+' \u2192 '+money(x.price)+' \u2014 '+x.why).join('; ')+'. Change them in Edit contract if you want them re-priced.');
+    if(other.length) lines.push('Priced differently under the new count, not at a rookie draft price, and left alone: '+other.map(x=> x.p.name+' ('+teamName(x.p.contract.teamId)+') '+money(x.aav)+', now '+money(x.would)+' off '+x.basis).join('; ')+'.');
+    S.notices.unshift({id:'gamesext:'+y, at:Date.now(), kind: left.length || other.length ? 'warn' : 'info',
+      title:'Extensions checked against the new games rule',
+      body:'A week a player was on the field for none of his side\u2019s snaps and scored nothing no longer counts as a game. Every extension signed this season was checked against that. '+lines.join(' '),
+      teams:[S.league.commishTeamId || mySeatId()].filter(Boolean), read:false, by:null});
+    if(S.notices.length > 200) S.notices.length = 200;
+  }
+  clearCapCache(); save();
+  if(change.length) toast(change.length+' extension'+s(change.length)+' re-priced at the rookie draft price \u2014 see Transactions', 'good', 7000);
+  return 1;
 }
 function keptDealsBack(){
   if(!S || !S.league || S.league.keptDealsBack) return 0;
@@ -6172,9 +6387,11 @@ function grabChatScroll(){
   return {top: sc.scrollTop, atBottom};
 }
 function putChatScroll(was){
-  if(!was) return;
   const sc = document.querySelector('#chatScroll');
   if(!sc) return;
+  /* Just opened: the front page's corner of the chat at its newest, at the foot
+     (the chat page has its newest at the top, where it opens anyway). */
+  if(!was){ if(route === 'dash') sc.scrollTop = sc.scrollHeight; return; }
   /* Somebody reading further up stays where he was. Somebody already at the
      newest message is kept there, so a new one does not leave him stranded. */
   sc.scrollTop = was.atBottom ? sc.scrollHeight : was.top;
@@ -6269,6 +6486,7 @@ function render(){
   putBoxScroll(boxesWere);
   /* And put the chat back exactly where it was being read. */
   putChatScroll(chatWas);
+  try{ ChatSeen.afterRender(); }catch(e){}
 }
 /* ---- A row of tabs wider than the phone --------------------------------------
    Roster, Squads, Values, Extensions, Coming free, Dead cap, Free agents, Draft
@@ -7492,7 +7710,7 @@ VIEWS.dash = function(){
     <!-- League chat sits under the outlook so it is on screen without scrolling,
          in the space the outlook used to stretch into. -->
     <div class="panel dashchat">
-      <div class="ph"><h3>League chat</h3><div class="spacer"></div>
+      <div class="ph"><h3>League chat</h3>${ChatSeen.hereHTML()}<div class="spacer"></div>
         <button class="btn ghost sm" data-a="go" data-r="chat">Open full chat</button></div>
       <div class="pb">
         <div id="chatScroll" class="chatscroll">
@@ -15920,7 +16138,8 @@ function playerLog(p, year){
   const line = src[p.id];
   if(!line || !line.weeks) return [];
   return Object.keys(line.weeks).map(Number).sort((a,b)=>a-b)
-    .map(w=> ({week:w, fpts:line.weeks[w].fpts, stats:line.weeks[w].stats, opp:line.weeks[w].opp||''}));
+    .map(w=> Object.assign({week:w, fpts:line.weeks[w].fpts, stats:line.weeks[w].stats, opp:line.weeks[w].opp||''},
+      line.weeks[w].g != null ? {g: line.weeks[w].g} : {}));
 }
 /* Which seasons we hold anything for. */
 function playerYears(p){
@@ -16078,10 +16297,13 @@ function playerStatBlock(p){
   const w = +S.live.week||1;
   const live = (S.live.stats||{})[p.id];
   const liveOn = live && countsAsGame(live) && !log.some(x=> x.week === w);
+  const liveGame = liveOn && playedGame(live, scoreLine(live, p), p);
   const seasonStats = sumStatLines(log.map(x=> x.stats).concat(liveOn ? [live] : []));
-  const games = log.filter(x=> countsAsGame(x.stats) || +x.fpts).length + (liveOn ? 1 : 0);
+  /* Games he played: a week on the field for none of his side's snaps with
+     nothing scored is listed, but is not one. */
+  const games = log.filter(x=> weekCounts(x, p)).length + (liveGame ? 1 : 0);
   const pts = log.reduce((n,x)=> n + (+x.fpts||0), 0) + (liveOn ? scoreLine(live, p) : 0);
-  if(!games && !live) return '';
+  if(!games && !live && !log.some(x=> countsAsGame(x.stats) || +x.fpts)) return '';
   const cell = (c, st)=> '<td class="right num" title="'+esc(c[1])+'">'+esc(String(c[2](st)))+'</td>';
   const head = '<tr><th></th><th class="right" title="Fantasy points" data-a="statHelp" data-h="Pts — fantasy points, on this league’s scoring">Pts</th>'+cols.map(c=> '<th class="right" title="'+esc(c[1])+'" data-a="statHelp" data-h="'+esc(c[0]+' — '+c[1])+'">'+esc(c[0])+'</th>').join('')+'</tr>';
   const rows = [];
@@ -16105,8 +16327,9 @@ function playerStatBlock(p){
   if(played.length){
     rows.push('<tr class="pstats-sep"><td colspan="'+(cols.length+2)+'" class="tiny dim" style="padding-top:10px">Game by game</td></tr>');
     played.forEach(x=>{
-      const opp = oppOf(x);
-      rows.push('<tr><td class="nowrap">Wk '+x.week+(opp ? ' <span class="dim tiny">'+esc(opp)+'</span>' : '')+'</td>'+
+      const opp = oppOf(x), not = !weekCounts(x, p);
+      rows.push('<tr'+(not ? ' class="nogame"' : '')+'><td class="nowrap">Wk '+x.week+(opp ? ' <span class="dim tiny">'+esc(opp)+'</span>' : '')+
+        (not ? ' <span class="tiny dim" data-nogame="1" title="On the field for none of his side\u2019s snaps and scored nothing, so it is not counted as a game">\u00b7 not a game</span>' : '')+'</td>'+
         '<td class="right num">'+(+x.fpts||0).toFixed(1)+'</td>'+cols.map(c=> cell(c, x.stats||{})).join('')+'</tr>');
     });
   }
@@ -17920,10 +18143,10 @@ function keyDates(){
     if(lateCutOn()){
       const lw = lateCutWeek();
       if(w <= lw){
-        const k = ((S.live.nfl||{})[lw]||[]).map(g=> +g.at).filter(Boolean);
-        const at = k.length ? Math.max.apply(null, k) + 4*3600000 : null;
-        const guess = est(lw) ? est(lw) + 4*86400000 + 4*3600000 : null;
-        add('latecut', 'Late cuts save nothing', at || guess, !at, 'teams');
+        const at = lateCutAt();
+        /* Not known yet: the Monday of that week, 11:59 PM. */
+        const guess = est(lw) ? lateCutNight(est(lw) + 4*86400000) : null;
+        if(!pastLateCut()) add('latecut', 'Late cuts save nothing', at || guess, !at, 'teams');
       }
     }
     const wv = S.settings.waivers || {};
@@ -24843,6 +25066,8 @@ function extInfoPanel(p, noFloorNote){
       (rk && rk.live ? ' <span class="dim tiny">incl. this week</span>' : '')+'</dd>'+
     '<dt>Games needed to extend</dt><dd class="num">'+need+' '+(met ? '<span class="good">✓</span>' :
       '<span class="bad">'+(need-here)+' more</span>')+'</dd></div>'+
+    (()=>{ const n = weeksNotGames(p); return n ? '<div class="tiny dim" data-nogames="'+n+'" style="margin-top:4px">'+n+' week'+(n === 1 ? '' : 's')+
+      ' Sleeper lists him in '+(n === 1 ? 'is' : 'are')+' not counted: on the field for none of his side\u2019s snaps, and nothing scored.</div>' : ''; })()+
     (g.ok && !g.current && g.note
       ? '<div class="hint warn" data-extbasis="'+esc(String(g.basis))+'">'+esc(g.note)+
         (g.rank ? ' That is '+money(extPriceFor(p, ladderPrice(p.pos, g.rank.rank)).price)+' a year.' : '')+'</div>' : '')+
@@ -25753,7 +25978,7 @@ function capLadderHTML(pend){
             <span class="dim">— on injured reserve in real life and $1.00 or less in every season left on his deal:
             cutting him is a free cut, no dead money at all, picked automatically on the cut screen</span></span></label>
               <span>Late cuts save nothing
-                <span class="dim">— past the week below, the whole season's salary stays on the books</span></span></label>
+                <span class="dim">— from 11:59 PM Central the night of the last game of the week below, the whole season's salary stays on the books</span></span></label>
             ${!lateCutOn() ? '' : `<label class="f"><span>From after week</span>
               <input type="number" min="1" max="18" data-set="settings.cap.lateCutWeek" value="${lateCutWeek()}"></label>`}
         <label class="check"><input type="checkbox" data-set="settings.cap.deadCapSpread" ${c.deadCapSpread?'checked':''}><span>Spread the charge across the remaining years instead of all at once</span></label>
@@ -30496,6 +30721,270 @@ ACT.chatSend = ()=>{
   const box = $('#chatText'); if(box) box.style.height = '';
 };
 
+/* ---- Who has read the league chat, and who is on the app ---------------------
+   As Sleeper has it: under the last message each manager has read, a small
+   picture of his team; beside the chat's name, the managers on the app now.
+
+   How far each manager has read is one small row on the server (fo_chat_reads),
+   written only through fo_chat_read(): not in the league, which would mean the
+   whole league going up every time somebody read a message. Who is on the app is
+   Realtime presence - nothing stored, gone when the app is put away. Both travel
+   locked with the league's key: the connection is open to anybody holding the
+   app's public address for it, and tells them nothing. Seeing the site as
+   somebody else marks nothing read and shows nobody as here. */
+function seenMissing(e){
+  const c = String((e && e.code) || ''), m = String((e && e.message) || '');
+  return /^(PGRST202|PGRST205|42P01|42883)$/.test(c) || /schema cache|does not exist/i.test(m);
+}
+function seenFace(tid, big){
+  const t = byId(S.teams, tid) || {id: tid, name: String(tid || '')};
+  const pic = teamPic(t), paint = esc(teamPaint(t).main);
+  const ini = String(t.abbr || initialsOf(t.name) || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || '?';
+  return '<span class="face'+(big ? ' big' : '')+'" style="background-color:'+paint+'" title="'+esc(t.name || '')+'">'+esc(ini)+
+    (pic ? '<i class="facepic" style="'+picStyle(pic)+(pic.fit === 'contain' ? ';background-color:'+paint : '')+'"></i>' : '')+'</span>';
+}
+const ChatSeen = {
+  reads: {},        /* team id -> when the newest message he has read was sent */
+  here: {},         /* team id -> on the app now */
+  mine: 0,          /* the newest message this device has said it read */
+  missing: false,   /* the server has no fo_chat_reads yet */
+  ch: null, sid: null, subscribed: false, tracked: false, trackedAs: null, loadedAt: 0, ver: 0, failAt: 0,
+  /* Connected and not holding a restored copy: you are on the app - previewing
+     somebody else or not, it is still you. */
+  can(){
+    return typeof Supa === 'object' && !!Supa.ready && Supa.ready() && !(Supa.holding && Supa.holding());
+  },
+  /* Reading and showing: not while previewing, which marks nothing. */
+  on(){ return this.can() && !viewAsTeam(); },
+  /* The seat the league has confirmed - never one this phone only thinks it has. */
+  me(){
+    const t = (Supa.seated && Supa.seated()) ? Supa.member.team_id : null;
+    return t && byId(S.teams, t) ? t : null;
+  },
+  /* Asked of the league only with the sign-in going with it. */
+  async signed(){ try{ const a = await Supa.token(); return !!(a && a.tok); }catch(e){ return false; } },
+  key(){ return ldCanLock() ? ldKeyOf(S) : null; },
+  tag(kind){ return kind + '@' + ((S.settings.supa || {}).leagueId || ''); },
+  /* How far everybody has read, from the server. */
+  async load(){
+    if(!this.on() || this.missing) return;
+    this.loadedAt = Date.now();
+    if(!(await this.signed())) return;
+    try{
+      const {data, error} = await Supa.client.from('fo_chat_reads').select('team_id,msg_at')
+        .eq('league_id', Supa.cfg().leagueId);
+      if(error){ if(seenMissing(error)) this.missing = true; return; }
+      const r = {};
+      (data || []).forEach(x=>{ if(x && x.team_id) r[x.team_id] = Math.max(r[x.team_id] || 0, +x.msg_at || 0); });
+      /* never backwards: word that came while this was on its way stands */
+      Object.keys(this.reads).forEach(t=>{ if((this.reads[t] || 0) > (r[t] || 0)) r[t] = this.reads[t]; });
+      const was = JSON.stringify(this.reads);
+      this.reads = r;
+      const me = this.me(); if(me && r[me]) this.mine = Math.max(this.mine, r[me]);
+      if(JSON.stringify(r) !== was){ this.ver++; this.redraw(); }
+    }catch(e){}
+  },
+  /* How far the chat on the screen goes: the newest message any of whose bubble
+     is in view, with the app in front. Scrolled back through older ones, the
+     newer ones above are not read yet. */
+  seenPoint(){
+    if(document.visibilityState !== 'visible') return 0;
+    const sc = document.querySelector('#chatScroll');
+    if(!sc) return 0;
+    const vh = innerHeight || document.documentElement.clientHeight || 0;
+    const b = sc.getBoundingClientRect();
+    /* On a phone the page scrolls between the top bar and the tab bar: what is
+       under either is not on the screen. */
+    const pm = (typeof pageScroller === 'function' && pageScroller()) ? pageScroller().getBoundingClientRect() : {top: 0, bottom: vh};
+    const top = Math.max(0, b.top, pm.top), bot = Math.min(vh, b.bottom, pm.bottom);
+    if(bot - top < 8) return 0;
+    let best = 0;
+    sc.querySelectorAll('[data-at]').forEach(el=>{
+      const r = el.getBoundingClientRect();
+      if(r.height > 0 && r.top < bot - 4 && r.bottom > top + 4){ const at = +el.getAttribute('data-at') || 0; if(at > best) best = at; }
+    });
+    return best;
+  },
+  check(){
+    if(this._t) return;
+    this._t = setTimeout(()=>{ this._t = null; this.mark(); }, 1200);
+  },
+  async mark(){
+    if(!this.on() || this.missing || this._marking) return;
+    if(Date.now() - this.failAt < 30000) return;
+    const me = this.me(); if(!me) return;
+    const at = this.seenPoint();
+    if(!at || at <= this.mine) return;
+    const last = (S.chat || []).find(m=> m && +m.at === at) || {};
+    this._marking = true;
+    try{ if(!(await this.signed())){ this.failAt = Date.now(); return; } }finally{ this._marking = false; }
+    if(at <= this.mine) return;
+    this.mine = at;
+    if(at > (this.reads[me] || 0)){ this.reads[me] = at; this.ver++; }
+    try{
+      const r = await Supa.client.rpc('fo_chat_read', {p_league: Supa.cfg().leagueId, p_msg: String(last.id || ''), p_at: at});
+      if(r && r.error){
+        if(seenMissing(r.error)) this.missing = true; else { this.mine = 0; this.failAt = Date.now(); }
+        return;
+      }
+    }catch(e){ this.mine = 0; this.failAt = Date.now(); return; }
+    this.hint(me, at);
+  },
+  /* Everybody on the app hears it at once, locked. */
+  async hint(team, at){
+    const k = this.key(); if(!k || !this.ch || !this.subscribed) return;
+    try{
+      const box = await ldSeal(k, JSON.stringify({t: team, at}), this.tag('read'));
+      this.ch.send({type: 'broadcast', event: 'read', payload: box});
+    }catch(e){}
+  },
+  async heard(pl){
+    const k = this.key(); if(!k || !pl || !pl.iv || !pl.c) return;
+    try{
+      const o = JSON.parse(await ldOpen(k, pl.iv, pl.c, this.tag('read')));
+      if(!o || !byId(S.teams, o.t)) return;
+      const at = +o.at || 0;
+      if(at > (this.reads[o.t] || 0)){ this.reads[o.t] = at; this.ver++; this.redraw(); }
+    }catch(e){}
+  },
+  /* On the app: presence on its own channel, keyed by this visit, saying only
+     (locked) which team. Away from the screen, gone. */
+  async room(k){
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fo-here|' + k + '|' + (Supa.cfg().leagueId || '')));
+    return 'fo-here:' + Array.from(new Uint8Array(d)).slice(0, 12).map(x=> x.toString(16).padStart(2, '0')).join('');
+  },
+  async join(){
+    if(this.ch || this._joining || !this.can() || !Supa.client || typeof Supa.client.channel !== 'function') return;
+    const k = this.key(); if(!k) return;
+    this._joining = true;
+    try{
+      const name = await this.room(k);
+      if(this.ch || !this.can()) return;
+      this.sid = this.sid || ('v' + Math.random().toString(36).slice(2, 12));
+      const ch = this.ch = Supa.client.channel(name, {config: {presence: {key: this.sid}, broadcast: {self: false}}});
+      this.roomKey = k;
+      ch.on('presence', {event: 'sync'}, ()=>{ if(this.ch === ch) this.sync(); })
+        .on('broadcast', {event: 'read'}, (m)=>{ if(this.ch === ch) this.heard((m || {}).payload); })
+        .subscribe((st)=>{
+          if(this.ch !== ch) return;
+          /* Joined - or joined again after the connection dropped, when what it
+             said about itself has to be said again. */
+          if(st === 'SUBSCRIBED'){ this.subscribed = true; this.tracked = false; this.track(); }
+          else if(st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED'){ this.subscribed = false; this.tracked = false; }
+        });
+    }catch(e){}
+    finally{ this._joining = false; }
+  },
+  /* One at a time, so the app put away straight after it came back is not left
+     showing as here. */
+  track(){ this._q = (this._q || Promise.resolve()).then(()=> this._track(), ()=> this._track()); return this._q; },
+  async _track(){
+    if(!this.ch || !this.subscribed) return;
+    const me = this.me(), k = this.key();
+    const want = document.visibilityState === 'visible' && this.can() && !!me && !!k;
+    if(!want){
+      if(this.tracked){ this.tracked = false; this.trackedAs = null; try{ await this.ch.untrack(); }catch(e){} }
+      return;
+    }
+    if(this.tracked && this.trackedAs === me) return;
+    try{
+      const box = await ldSeal(k, JSON.stringify({t: me}), this.tag('here'));
+      const r = await this.ch.track(box);
+      if(r === 'ok' || r === undefined){ this.tracked = true; this.trackedAs = me; }
+    }catch(e){}
+  },
+  async sync(){
+    const k = this.key(); if(!k || !this.ch) return;
+    let st = {};
+    try{ st = this.ch.presenceState() || {}; }catch(e){}
+    const here = {};
+    for(const key of Object.keys(st)){
+      for(const meta of (st[key] || [])){
+        try{
+          const o = JSON.parse(await ldOpen(k, meta.iv, meta.c, this.tag('here')));
+          if(o && byId(S.teams, o.t)) here[o.t] = true;
+        }catch(e){}
+      }
+    }
+    const was = Object.keys(this.here).sort().join(), now = Object.keys(here).sort().join();
+    this.here = here;
+    if(was !== now) this.redrawHere();
+  },
+  leave(){
+    if(this.ch){ try{ Supa.client.removeChannel(this.ch); }catch(e){} }
+    this.ch = null; this.subscribed = false; this.tracked = false; this.trackedAs = null; this.roomKey = null;
+    this.here = {}; this.reads = {}; this.mine = 0; this.loadedAt = 0; this.ver++;
+  },
+  /* Each manager once, under the newest message he has read - not your own. */
+  placed(){
+    const chat = S.chat || [];
+    const pk = this.ver + '|' + chat.length + '|' + ((chat[chat.length - 1] || {}).id || '') + '|' + this.me();
+    if(this._pk === pk) return this._pl;
+    const out = {}, me = this.me();
+    const msgs = chat.filter(m=> m && m.id && +m.at).slice().sort((a, b)=> (+a.at) - (+b.at));
+    Object.keys(this.reads).forEach(t=>{
+      if(t === me || !byId(S.teams, t)) return;
+      const at = +this.reads[t] || 0;
+      let lo = 0, hi = msgs.length - 1, hit = -1;
+      while(lo <= hi){ const mid = (lo + hi) >> 1; if(+msgs[mid].at <= at){ hit = mid; lo = mid + 1; } else hi = mid - 1; }
+      if(hit >= 0) (out[msgs[hit].id] = out[msgs[hit].id] || []).push(t);
+    });
+    this._pk = pk; this._pl = out;
+    return out;
+  },
+  rowHTML(mm){
+    if(!mm || !mm.id || !this.on()) return '';
+    const who = this.placed()[mm.id];
+    if(!who || !who.length) return '';
+    const names = who.map(t=> teamName(t)).join(', ');
+    return '<div class="seenrow" data-a="chatSeenWho" data-id="'+esc(mm.id)+'" title="Read up to here: '+esc(names)+'" '+
+      'aria-label="Read up to here: '+esc(names)+'">'+who.slice(0, 8).map(t=> seenFace(t)).join('')+
+      (who.length > 8 ? '<span class="tiny dim">+'+(who.length - 8)+'</span>' : '')+'</div>';
+  },
+  hereIds(){ const me = this.me(); return Object.keys(this.here).filter(t=> t !== me && byId(S.teams, t)); },
+  hereHTML(){
+    const ids = this.on() ? this.hereIds() : [];
+    const title = ids.length ? 'On the app now: '+ids.map(t=> teamName(t)).join(', ') : '';
+    return '<span class="chathere" data-a="chatHereWho"'+(title ? ' title="'+esc(title)+'" aria-label="'+esc(title)+'"' : '')+'>'+
+      ids.slice(0, 5).map(t=> seenFace(t, true)).join('')+
+      (ids.length > 5 ? '<span class="tiny dim herex">+'+(ids.length - 5)+'</span>' : '')+'</span>';
+  },
+  /* Only the little row beside the chat's name changes: nothing else is drawn again. */
+  redrawHere(){
+    const html = this.hereHTML();
+    document.querySelectorAll('.chathere').forEach(el=>{ el.outerHTML = html; });
+  },
+  redraw(){ if(route === 'chat' || route === 'dash') renderQuiet(); },
+  afterRender(){
+    if(!this.can()) return;
+    /* A new league key means a new room. */
+    if(this.ch && this.roomKey && this.key() && this.key() !== this.roomKey){
+      try{ Supa.client.removeChannel(this.ch); }catch(e){}
+      this.ch = null; this.subscribed = false; this.tracked = false; this.trackedAs = null; this.here = {};
+    }
+    if(!this.ch) this.join(); else this.track();
+    if(!this.on()) return;
+    const age = Date.now() - this.loadedAt;
+    if(!this._loading && ((route === 'chat' && age > 60000) || (route === 'dash' && age > 5*60000))){
+      this._loading = true;
+      this.load().then(()=>{ this._loading = false; }, ()=>{ this._loading = false; });
+    }
+    this.check();
+  }
+};
+ACT.chatSeenWho = (d)=>{
+  const who = ChatSeen.placed()[d.id] || [];
+  if(who.length) toast('Read up to here: '+who.map(t=> teamName(t)).join(', '));
+};
+ACT.chatHereWho = ()=>{
+  const ids = ChatSeen.hereIds();
+  toast(ids.length ? 'On the app now: '+ids.map(t=> teamName(t)).join(', ') : 'Nobody else is on the app right now');
+};
+addEventListener('scroll', ()=>{ try{ ChatSeen.check(); }catch(e){} }, {passive: true, capture: true});
+document.addEventListener('visibilitychange', ()=>{
+  try{ ChatSeen.track(); if(document.visibilityState === 'visible') ChatSeen.check(); }catch(e){}
+});
+
 /* ---- League chat rendering (shared by the chat page and the dashboard) ---- */
 function chatMediaHTML(mm, max){
   max = max || 240;
@@ -30506,6 +30995,10 @@ function chatMediaHTML(mm, max){
   return '<img src="'+mm.media.src+'" alt="" loading="lazy" style="'+st+'">';
 }
 function chatBubble(mm){
+  const h = chatBubbleOnly(mm), at = Math.round(+(mm && mm.at) || 0);
+  return (at > 0 ? h.replace('<div class="chatrow', '<div data-at="'+at+'" class="chatrow') : h) + ChatSeen.rowHTML(mm);
+}
+function chatBubbleOnly(mm){
   const me = myTeam();
   const teamColor = (id)=> teamPaint(byId(S.teams,id)||{}).main;
   /* names are drawn on the bubble, so they are made to read on it */
@@ -30696,7 +31189,7 @@ VIEWS.chat = function(){
   const un = dmUnread(me);
   return `
   <section class="wrap chatpage">
-    <div class="head"><h1>League Chat</h1><div class="spacer"></div>
+    <div class="head"><h1>League Chat</h1>${ChatSeen.hereHTML()}<div class="spacer"></div>
       <span class="tiny dim">${S.chat.length} message${S.chat.length===1?'':'s'}</span></div>
     <div class="tabs">
       <button class="on" data-a="sub" data-s="room">The room</button>
@@ -31118,7 +31611,8 @@ function lstatSeason(season){
   });
   const list = Object.keys(by).map(id=>{
     const a = by[id], ws = Object.keys(a.wk);
-    a.gp = ws.length;
+    const who = a.p || {pos: a.pos};
+    a.gp = ws.filter(w=> playedGame(a.wk[w].s, a.wk[w].pts, who)).length;
     a.rz = ws.reduce((t,w)=> t + (a.wk[w].rz||0), 0);
     a.rzT = ws.reduce((t,w)=> t + (a.wk[w].rzT||0), 0);
     a.tot = sumStats(ws.map(w=> a.wk[w].s));
@@ -35869,12 +36363,15 @@ function foldWeekIntoSeason(){
     if(!countsAsGame(src)) return;
     const line = S.season.byPlayer[pid] = S.season.byPlayer[pid] || {gp:0, fpts:0, stats:{}};
     Object.keys(src).forEach(k=>{ if(+src[k]) line.stats[k] = Math.round(((line.stats[k]||0) + +src[k])*100)/100; });
-    line.gp++;
     const wk = +S.live.week||1, got = fpts(pid);
+    /* On the field for none of his side's snaps and nothing scored: not a game. */
+    const counts = playedGame(src, got, byId(S.players, pid));
+    if(counts) line.gp++;
     line.fpts = Math.round((line.fpts + got)*100)/100;
     /* the week-by-week log */
     line.weeks = line.weeks || {};
     line.weeks[wk] = {fpts: Math.round(got*100)/100, stats: Object.assign({}, src)};
+    if(!Math.round(got*100)) line.weeks[wk].g = counts ? 1 : 0;
     { const pl = byId(S.players, pid), o = pl ? thisWeekOpponent(pl.nfl, wk) : null;
       if(o) line.weeks[wk].opp = (o.atHome ? 'vs ' : '@ ') + o.code; }
   });
@@ -37038,26 +37535,70 @@ function countsAsGame(st){
   if(st.gp != null) return +st.gp > 0;
   return Object.keys(st).some(k=> !NOT_HIS.test(k) && +st[k]);
 }
-function playedThisWeek(pid){ return countsAsGame((S.live.stats||{})[pid]); }
+/* ---- A game, for the games a man is counted (2026-12-15c) --------------------
+   Sleeper marks a man as having played whenever he was active, and gives
+   special-teams snaps to men who never lined up on offense. A week he was on
+   the field for none of his own side's snaps and scored nothing is not a game:
+   not toward the games an extension needs, and not in his games played or his
+   average. His side: offense for the men with the ball, special teams for a
+   kicker, defense for a defender; a team defense counts as before. Where
+   Sleeper had no snap counts for him that week, his own plays decide. */
+const NOT_A_PLAY = /^(tm_|pts_|rank_|pos_rank_|gms_active$|gs$|gp$|off_snp$|def_snp$|st_snp$|st_|kr$|kr_|pr$|pr_)/;
+function playedGame(st, pts, p){
+  if(Math.round((+pts || 0) * 100)) return true;
+  st = st || {};
+  if(p && String(p.pos || '').toUpperCase() === 'DEF') return countsAsGame(st);
+  const k = snapKeysFor(p);
+  if(+st[k[0]] > 0) return true;
+  if(+st[k[1]] > 0) return false;
+  return Object.keys(st).some(x=> !NOT_A_PLAY.test(x) && +st[x]);
+}
+/* Does a kept week count as a game? Marked when it was written, from Sleeper's
+   full line; a week from before that is not marked yet goes on the snap counts
+   kept with it, and with none kept it counts as it always did until it is
+   looked up (gamesMarkRun). who: the player, or a function giving him. */
+function weekCounts(wk, who){
+  if(!wk) return false;
+  if(Math.round((+wk.fpts || 0) * 100)) return true;
+  if(wk.g != null) return !!+wk.g;
+  const st = wk.stats || {};
+  if(!countsAsGame(st)) return false;
+  if(st.off_snp == null && st.def_snp == null && st.st_snp == null && !(+st.tm_off_snp) && !(+st.tm_def_snp) && !(+st.tm_st_snp)) return true;
+  return playedGame(st, 0, typeof who === 'function' ? who() : who);
+}
+/* Weeks Sleeper lists him in that are not games, this season. */
+function weeksNotGames(p){
+  const l = p && (((S.season||{}).byPlayer)||{})[p.id];
+  if(!l || !l.weeks) return 0;
+  return Object.keys(l.weeks).filter(w=>{ const wk = l.weeks[w]; return (countsAsGame((wk||{}).stats||{}) || +(wk||{}).fpts) && !weekCounts(wk, p); }).length;
+}
+function playedThisWeek(pid){
+  const st = (S.live.stats||{})[pid];
+  if(!countsAsGame(st)) return false;
+  const p = byId(S.players, pid);
+  return playedGame(st, p ? scoreLine(st, p) : 0, p);
+}
 function seasonLine(pid, year){
   const y = year == null ? S.league.season : year;
   const base = lineIn(pid, y);
-  if(y !== S.league.season || !playedThisWeek(pid)) return fixGp(base);
+  if(y !== S.league.season || !playedThisWeek(pid)) return fixGp(base, pid);
   const w = +S.live.week || 1;
-  if(base && base.weeks && base.weeks[w]) return fixGp(base);    /* already folded in */
+  if(base && base.weeks && base.weeks[w]) return fixGp(base, pid);    /* already folded in */
   const st = (S.live.stats||{})[pid], p = byId(S.players, pid);
   const stats = Object.assign({}, (base && base.stats) || {});
   Object.keys(st).forEach(k=>{ if(+st[k]) stats[k] = Math.round(((+stats[k]||0) + +st[k])*100)/100; });
-  const b2 = fixGp(base);
+  const b2 = fixGp(base, pid);
   return {gp:((b2 && +b2.gp) || 0) + 1, fpts:((base && +base.fpts) || 0) + scoreLine(st, p), stats, live:true};
 }
 /* Games counted from the weeks themselves, by the rule above — a closed week
    where he only carried the team's numbers is not a game he played. */
-function fixGp(line){
+function fixGp(line, pid){
   if(!line || !line.weeks) return line;
   const ws = Object.keys(line.weeks);
   if(!ws.length) return line;
-  const gp = ws.filter(k=> countsAsGame((line.weeks[k]||{}).stats) || (+(line.weeks[k]||{}).fpts)).length;
+  let who;
+  const pl = ()=> who !== undefined ? who : (who = (pid && byId(S.players, pid)) || null);
+  const gp = ws.filter(k=> weekCounts(line.weeks[k], pl)).length;
   return gp === +line.gp ? line : Object.assign({}, line, {gp});
 }
 /* Every man at a position who has played this season, in order, best first —
@@ -40816,6 +41357,8 @@ function writeSeasonWeek(w, stats, ptsW, bySid, keep){
     const line = bp[p.id] = bp[p.id] || {gp:0, fpts:0, stats:{}, weeks:{}};
     line.weeks = line.weeks || {};
     line.weeks[w] = {fpts: ptsW && ptsW[sid] != null ? r2s(ptsW[sid]) : scoreLine(src, p), stats: slim};
+    /* Nothing scored: whether it was a game, while the snap counts are to hand. */
+    if(!Math.round((+line.weeks[w].fpts || 0) * 100)) line.weeks[w].g = playedGame(src, 0, p) ? 1 : 0;
   });
 }
 /* Season totals worked out again from the weeks, so they can never drift. */
@@ -40825,7 +41368,9 @@ function reTotalSeason(){
     const l = bp[pid]; if(!l || !l.weeks) return;
     const ws = Object.keys(l.weeks);
     if(!ws.length){ delete bp[pid]; return; }
-    l.gp = ws.length;
+    let who;
+    const pl = ()=> who !== undefined ? who : (who = byId(S.players, pid) || null);
+    l.gp = ws.filter(k=> weekCounts(l.weeks[k], pl)).length;
     l.fpts = r2s(ws.reduce((n,k)=> n + (+l.weeks[k].fpts||0), 0));
     const tot = {};
     ws.forEach(k=> Object.keys(l.weeks[k].stats||{}).forEach(sk=>{
@@ -46512,7 +47057,8 @@ VIEWS.settings = function(){
                 'Once it cannot, he is priced off the last season he played '+ct.minGames+' \u2014 where his average per game put him at his position '+
                 'that year, from Sleeper. Never that many: the last season he played at all, unless he is still on his rookie deal \u2014 then his rookie draft price. '+
                 'No NFL season: his rookie draft price, or with none, the lowest tier at his position.'
-              : 'No gate — anyone can be extended at any time.'}</div>
+              : 'No gate — anyone can be extended at any time.'}${ct.minGames>0
+              ? ' A week he was on the field for none of his side\u2019s snaps and scored nothing is not a game, whatever Sleeper says.' : ''}</div>
             <div class="hr"></div>
             <label class="check"><input type="checkbox" data-set="settings.contracts.ladder.on" ${ct.ladder.on?'checked':''}>
               <span>Price extensions off the rank ladder</span></label>
@@ -47366,13 +47912,13 @@ VIEWS.settings = function(){
         <label class="f"><span>Dead cap when you cut a player (%)</span><input type="number" min="0" max="100" data-set="settings.cap.deadCapPct" value="${c.cap.deadCapPct}"></label>
         <label class="check" style="grid-column:1/-1"><input type="checkbox" data-set="settings.cap.lateCutOn" ${lateCutOn()?'checked':''}>
           <span>Late cuts save nothing
-            <span class="dim">— past the week below, the whole of that season's salary stays on your books</span></span></label>
+            <span class="dim">— from 11:59 PM Central the night of the last game of the week below, the whole of that season's salary stays on your books</span></span></label>
         ${!lateCutOn() ? '' : `<label class="f"><span>From after week</span>
           <input type="number" min="1" max="18" data-set="settings.cap.lateCutWeek" value="${lateCutWeek()}"></label>
-        <div class="hint" style="grid-column:1/-1">Past week ${lateCutWeek()}, releasing somebody frees a
+        <div class="hint" style="grid-column:1/-1">${lateCutAt() ? 'This season that is '+esc(new Date(lateCutAt()).toLocaleString('en-US', {timeZone:'America/Chicago', weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))+' Central. ' : ''}From then, releasing somebody frees a
           roster place and nothing more — you are actually worse off if you replace him, because the
           replacement costs ${money(+S.settings.waivers.salary||1)} or more on top.
-          ${pastLateCut() ? '<b>It is week '+(+S.live.week||1)+', so this is in force now.</b>'
+          ${pastLateCut() ? '<b>This is in force now.</b>'
             : 'It is week '+(+S.live.week||1)+', so cuts still save money at the usual '+
               pct(+S.settings.cap.deadCapPct||0)+'.'}</div>`}
         <label class="check"><input type="checkbox" data-set="settings.cap.deadCapSpread" ${c.cap.deadCapSpread?'checked':''}>
@@ -51149,6 +51695,7 @@ const Supa = {
     authMarkClear(); seatForget();
     this.settled = true;
     if(this.channel){ try{ this.client.removeChannel(this.channel); }catch(e){} this.channel = null; }
+    try{ ChatSeen.leave(); }catch(e){}
     ui.tmp.gate = Object.assign({}, ui.tmp.gate || {}, {mode:'old'});
     ui.tmp.signedOutWhy = 'The sign-in on this device had run out, so the league could not tell it was you. '+
       'Sign in again — nothing in the league has changed.';
@@ -51199,7 +51746,7 @@ const Supa = {
           this.member = this.user ? seatKept(this.user, this.cfg().leagueId) : null;
         }
         if(this.user){ authMarkSet(this.user); this.settled = true; }
-        if(ev === 'SIGNED_OUT'){ authMarkClear(); seatForget(); this.settled = true; }
+        if(ev === 'SIGNED_OUT'){ authMarkClear(); seatForget(); this.settled = true; try{ ChatSeen.leave(); }catch(e){} }
         if(ev === 'PASSWORD_RECOVERY'){
           // They came back from a reset email; the session is temporary until a
           // new password is set.
@@ -51464,6 +52011,7 @@ const Supa = {
     if(!this.client){ this.user=null; this.member=null; this.roster=[]; this.set('warn','Signed out'); render(); return; }
     this.user=null; this.member=null; this.roster=[];
     if(this.channel){ this.client.removeChannel(this.channel); this.channel=null; }
+    try{ ChatSeen.leave(); }catch(e){}
     this.set('warn','Signed out'); render();
   },
 
@@ -51849,6 +52397,7 @@ const Supa = {
         if(Date.now() - (this.lastPullAt||0) > (Net.saver() ? 5*60000 : 20000)) this.soon();
       });
     }
+    try{ ChatSeen.join(); }catch(e){}
   },
   /* Is there anything newer? Only the revision number is read. Level with the
      server and this phone is caught up; behind, and the league is fetched on the
@@ -52532,6 +53081,10 @@ function tickBody(){
   try{ if(bigsbyBack()) needsRender = true; }catch(e){}
   /* Once: the two extensions that only re-priced 2027, run through 2028. */
   try{ if(extOneYearFix()) needsRender = true; }catch(e){}
+  /* The games rule (2026-12-15c): the weeks already kept looked up, then this
+     season's extensions checked against the new count. */
+  try{ if(gamesMarkRun()) needsRender = true; }catch(e){}
+  try{ if(gameRuleExtFixRun()) needsRender = true; }catch(e){}
   /* When this season's rookie draft ends on Sleeper, its date goes in on its own. */
   try{ rdCheck(); }catch(e){}
   /* Injury listings, through the day, on whichever phone is open. */
