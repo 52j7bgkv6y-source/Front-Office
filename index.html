@@ -2204,7 +2204,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15c · No snap and no points is not a game';
+const APP_BUILD = '2026-12-15e · Tag price shown before tags open';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -31611,8 +31611,10 @@ function lstatSeason(season){
   });
   const list = Object.keys(by).map(id=>{
     const a = by[id], ws = Object.keys(a.wk);
+    /* This season by the new rule; earlier seasons - and every ranking in
+       them - exactly as they always were (2026-12-15d). */
     const who = a.p || {pos: a.pos};
-    a.gp = ws.filter(w=> playedGame(a.wk[w].s, a.wk[w].pts, who)).length;
+    a.gp = +season < +S.league.season ? ws.length : ws.filter(w=> playedGame(a.wk[w].s, a.wk[w].pts, who)).length;
     a.rz = ws.reduce((t,w)=> t + (a.wk[w].rz||0), 0);
     a.rzT = ws.reduce((t,w)=> t + (a.wk[w].rzT||0), 0);
     a.tot = sumStats(ws.map(w=> a.wk[w].s));
@@ -37581,24 +37583,26 @@ function playedThisWeek(pid){
 function seasonLine(pid, year){
   const y = year == null ? S.league.season : year;
   const base = lineIn(pid, y);
-  if(y !== S.league.season || !playedThisWeek(pid)) return fixGp(base, pid);
+  if(y !== S.league.season || !playedThisWeek(pid)) return fixGp(base, pid, y);
   const w = +S.live.week || 1;
-  if(base && base.weeks && base.weeks[w]) return fixGp(base, pid);    /* already folded in */
+  if(base && base.weeks && base.weeks[w]) return fixGp(base, pid, y);    /* already folded in */
   const st = (S.live.stats||{})[pid], p = byId(S.players, pid);
   const stats = Object.assign({}, (base && base.stats) || {});
   Object.keys(st).forEach(k=>{ if(+st[k]) stats[k] = Math.round(((+stats[k]||0) + +st[k])*100)/100; });
-  const b2 = fixGp(base, pid);
+  const b2 = fixGp(base, pid, y);
   return {gp:((b2 && +b2.gp) || 0) + 1, fpts:((base && +base.fpts) || 0) + scoreLine(st, p), stats, live:true};
 }
 /* Games counted from the weeks themselves, by the rule above — a closed week
    where he only carried the team's numbers is not a game he played. */
-function fixGp(line, pid){
+function fixGp(line, pid, year){
   if(!line || !line.weeks) return line;
   const ws = Object.keys(line.weeks);
   if(!ws.length) return line;
   let who;
   const pl = ()=> who !== undefined ? who : (who = (pid && byId(S.players, pid)) || null);
-  const gp = ws.filter(k=> weekCounts(line.weeks[k], pl)).length;
+  /* An earlier season counts its games as it always did (2026-12-15d). */
+  const past = year != null && +year !== +S.league.season;
+  const gp = ws.filter(k=> past ? (countsAsGame((line.weeks[k]||{}).stats) || +(line.weeks[k]||{}).fpts) : weekCounts(line.weeks[k], pl)).length;
   return gp === +line.gp ? line : Object.assign({}, line, {gp});
 }
 /* Every man at a position who has played this season, in order, best first —
@@ -49794,8 +49798,8 @@ ACT.takeSeat = (d)=>{
 };
 ACT.tagPlayer = (d)=>{
   { const o = ownerOf(d.id); if(o && !mustManage(o)) return; }
-  { const g = tagWindowOpen();
-    if(!g.ok) return toast(g.why,'bad'); }
+  /* Shut: the price is still shown, the button is not there to press. */
+  const shut = tagWindowOpen();
   const p = byId(S.players, d.id);
   if(!p || !p.contract) return;
   const tid = p.contract.teamId, price = tagPriceFor(p);
@@ -49803,7 +49807,9 @@ ACT.tagPlayer = (d)=>{
   if(cap && tagsUsed(tid) >= cap && !isTagged(p))
     return toast('You have used your '+cap+' tag'+(cap>1?'s':''),'bad');
   const going = tagPrice(p.pos), bump = roundInc(aavOf(p) * (clamp(+S.settings.contracts.tagPct||100,100,300)/100));
-  modal('Franchise tag '+p.name, `
+  modal((shut.ok ? 'Franchise tag ' : 'Not yet \u2014 franchise tag ')+p.name, `
+    ${shut.ok ? '' : '<div class="hint bad" data-tagshut="1" style="margin-top:0"><b>Tags are not open yet.</b> '+esc(shut.why)+
+      ' This is what he would cost if he were tagged today.</div>'}
     <p>A tag holds him for ${S.league.season+1} on a one-year deal, whatever else is going on.</p>
     <div class="kv" style="margin:12px 0">
       <dt>Going rate at ${p.pos}</dt><dd>${money(going)} <span class="dim tiny">average of the top ${tagCount(p.pos)}</span></dd>
@@ -49818,9 +49824,13 @@ ACT.tagPlayer = (d)=>{
       Change that under Settings › Rookie scale.</div>`,
     '<button class="btn ghost" data-a="closeModal">Cancel</button>'+
     (isTagged(p)?'<button class="btn danger" data-a="untag" data-id="'+p.id+'">Take the tag off</button>':'')+
-    '<button class="btn pri" data-a="tagGo" data-id="'+p.id+'">Tag him at '+money(price)+'</button>');
+    (shut.ok
+      ? '<button class="btn pri" data-a="tagGo" data-id="'+p.id+'">Tag him at '+money(price)+'</button>'
+      : '<button class="btn pri" disabled title="'+esc(shut.why)+'">Not open yet</button>'));
 };
 ACT.tagGo = (d)=>{
+  { const g = tagWindowOpen(); if(!g.ok){ closeModal(); return toast(g.why,'bad'); } }
+  { const o = ownerOf(d.id); if(o && !mustManage(o)) return; }
   const p = byId(S.players,d.id), tid = p.contract.teamId, price = tagPriceFor(p);
   p.tag = {year:S.league.season+1, price, at:Date.now(), byTeam:tid, pos:p.pos};
   logIt(teamName(tid)+' franchise tagged '+p.name+' for '+p.tag.year+' at '+money(price),
