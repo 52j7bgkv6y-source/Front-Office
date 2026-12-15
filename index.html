@@ -2204,7 +2204,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15g · Extension structure changed after the fact';
+const APP_BUILD = '2026-12-15j · Penix, Mitchell and Corum re-split';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -3134,14 +3134,17 @@ function structPctRaw(st, years){
 }
 
 /* Split a total into per-year salaries; largest-remainder keeps the sum exact. */
+/* Set only while working out what a deal paid under the old floor (the
+   one-time fix below): every year lifted to at least this. */
+let salariesMin = null;
 function salariesFor(total, years, structId){
   years = clamp(years|0, 1, 20);
   const p = structPct(structById(structId), years, total);
   const inc = centsOn() ? 0.01 : (+S.settings.cap.increment || 1);
-  const rule = +S.settings.contracts.minSalary || 0;
-  // The league minimum can't be honoured if the whole deal is worth less than
-  // one minimum per year — in that case the total wins and the UI flags it.
-  const min = total >= years*rule ? rule : 0;
+  /* Each year is exactly its share of the total. The league minimum is what a
+     deal pays a year on average, not a floor under every year: a Front Load -
+     Max deal puts a few cents into its last years, as the structure says. */
+  const min = (salariesMin != null && total >= years*salariesMin) ? salariesMin : 0;
   const raw = p.map(x=> total*x/100);
   const base = raw.map(x=> Math.max(min, Math.floor(x/inc+1e-9)*inc));
   let left = Math.round((total - sum(base))/inc);
@@ -4456,6 +4459,66 @@ function gameRuleExtFixRun(){
   }
   clearCapCache(); save();
   if(change.length) toast(change.length+' extension'+s(change.length)+' re-priced at the rookie draft price \u2014 see Transactions', 'good', 7000);
+  return 1;
+}
+const EXT_RESPLIT = ['p_3980nmb', 'p_fj2otmn', 'p_hwokm24'];   /* Michael Penix, Adonai Mitchell, Blake Corum */
+let extResplitAt = 0;
+function extResplitRun(){
+  if(!S || !S.league || S.league.extResplit) return 0;
+  if(!gamesJobReady()) return 0;
+  if(Date.now() - extResplitAt < 15000) return 0;
+  extResplitAt = Date.now();
+  const y = +S.league.season, floor = +S.settings.contracts.minSalary || 0;
+  const done = [], left = [];
+  const plans = [];
+  EXT_RESPLIT.forEach(id=>{
+    const p = byId(S.players, id);
+    if(!p){ left.push({name:id, why:'not in the league'}); return; }
+    const c = p.contract, list = (c && c.extensions) || [], e = list[list.length - 1];
+    if(!c || !e || +e.from !== y + 1 || !e.prev){ left.push({name:p.name, why:'no extension signed this season with his deal before it kept'}); return; }
+    const before = JSON.parse(JSON.stringify(e.prev));
+    const earlier = list.slice(0, -1);
+    if(earlier.length) before.extensions = JSON.parse(JSON.stringify(earlier)); else delete before.extensions;
+    const keep = extKeptYears(before);
+    const add = e.extra != null ? +e.extra : (+e.years || 0) - extPriced(before);
+    if(!(add >= 1)){ left.push({name:p.name, why:'his extension cannot be worked out again'}); return; }
+    let was;
+    salariesMin = floor;
+    try{ was = extSalaries(before, add, +e.aav, e.structId); } finally { salariesMin = null; }
+    const nw = extSalaries(before, add, +e.aav, e.structId);
+    const now = (c.salaries || []).slice(keep);
+    const same = (a, b)=> a.length === b.length && a.every((v, i)=> Math.abs((+v||0) - (+b[i]||0)) < 0.011);
+    if(same(now, nw)){ left.push({name:p.name, why:'already on the exact shares'}); return; }
+    if(!same(now, was) || !same((c.salaries||[]).slice(0, keep), (before.salaries||[]).slice(0, keep))){
+      left.push({name:p.name, why:'his deal has been changed since the extension'}); return; }
+    plans.push({p, c, e, keep, nw});
+  });
+  if(plans.length){ try{ keepBackup(deep(S), 'before re-splitting Penix, Mitchell and Corum'); }catch(e){} }
+  plans.forEach(x=>{
+    const {p, c, e, keep, nw} = x;
+    const wasSal = c.salaries.slice();
+    c.salaries = c.salaries.slice(0, keep).concat(nw);
+    c.total = fixInc(sum(c.salaries));
+    e.resplit = {at: Date.now(), was: {salaries: wasSal}, why: 'structure shares paid exactly (2026-12-15j)'};
+    const pay = nw.map((amt, i)=> ((+c.startYear) + keep + i)+' '+money(amt)).join(', ');
+    const st = (structById(e.structId) || {}).name || 'its structure';
+    logIt(teamName(c.teamId)+': '+p.name+'\u2019s extension re-split on '+st+'\u2019s exact shares by the commissioner \u2014 '+
+      'the league minimum had lifted a year to '+money(floor)+' and taken it from another. Same years, '+money(e.aav)+' a year and '+
+      money(sum(nw))+' as before, now paid '+pay, {type:'contract', teams:[c.teamId], players:[p.id], id:'resplit:'+p.id});
+    notify('Extension re-split', p.name+'\u2019s extension now follows '+st+' exactly: '+pay+'. Same years, same '+money(e.aav)+' a year, same total.',
+      'info', [c.teamId]);
+    done.push(p.name);
+  });
+  S.league.extResplit = {at: Date.now(), done, left: left.map(x=> x.name+' ('+x.why+')')};
+  if(left.length){
+    S.notices.unshift({id:'resplit:'+y, at:Date.now(), kind:'warn', title:'Extensions re-split',
+      body:(done.length ? 'Re-split on their structure\u2019s exact shares: '+done.join(', ')+'. ' : '')+
+        'Left alone: '+left.map(x=> x.name+' \u2014 '+x.why).join('; ')+'. Change them in Edit the contract if they still need it.',
+      teams:[S.league.commishTeamId || mySeatId()].filter(Boolean), read:false, by:null});
+    if(S.notices.length > 200) S.notices.length = 200;
+  }
+  clearCapCache(); save();
+  if(done.length) toast(done.join(', ')+' re-split on the exact shares \u2014 see Transactions', 'good', 7000);
   return 1;
 }
 function keptDealsBack(){
@@ -24250,6 +24313,8 @@ ACT.editContract = (d)=>{
       return b ? '<div class="hr"></div>'+b : '';
     })()}`,
     '<button class="btn ghost" data-a="closeModal">Cancel</button>'+
+    ((c && isCommish() && (c.extensions||[]).length) ? '<button class="btn ghost" data-a="extShape" data-id="'+p.id+'">Change extension structure</button>'+
+      '<button class="btn ghost danger" data-a="undoExtension" data-id="'+p.id+'">Undo extension</button>' : '')+
     (c?'<button class="btn danger" data-a="voidContract" data-id="'+p.id+'">Void deal</button>':'')+
     '<button class="btn pri" data-a="saveContract">Save contract</button>');
 };
@@ -24509,8 +24574,8 @@ function contractSummary(){
     <div class="hint">${cd.byYear
       ? 'Every figure is yours to set, so an existing league can be copied across exactly. Shorten the deal and the extra years are put aside, not thrown away — lengthen it again and they come back.'
       : 'Bars show the shape of the deal. Change the structure to move money between years — the total never changes.'}</div>
-    ${Math.min.apply(null, sal) < (+S.settings.contracts.minSalary||0)
-      ? '<div class="hint '+(isCommish()?'warn':'bad')+'">At least one year falls under the league minimum of '+
+    ${(sum(sal) / Math.max(1, sal.length)) < (+S.settings.contracts.minSalary||0) - 0.004
+      ? '<div class="hint '+(isCommish()?'warn':'bad')+'">The deal averages under the league minimum of '+
         money(S.settings.contracts.minSalary)+'. '+(isCommish()
           ? 'You can save it anyway \u2014 you will be asked to confirm.'
           : 'Raise the total or shorten the deal.')+'</div>' : ''}
@@ -47051,7 +47116,7 @@ VIEWS.settings = function(){
       <div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Terms</h3></div><div class="pb grid g4 keep2">
         <label class="f"><span>Shortest deal (years)</span><input type="number" min="1" max="10" data-set="settings.contracts.minYears" value="${ct.minYears}"></label>
         <label class="f"><span>Longest deal (years)</span><input type="number" min="1" max="10" data-set="settings.contracts.maxYears" value="${ct.maxYears}"></label>
-        <label class="f"><span>Minimum yearly salary</span><input type="number" step="${c.cap.increment}" data-set="settings.contracts.minSalary" value="${ct.minSalary}"></label>
+        <label class="f"><span>Minimum yearly salary <span class="dim">— a year on average; a structure can put less in a year</span></span><input type="number" step="${c.cap.increment}" data-set="settings.contracts.minSalary" value="${ct.minSalary}"></label>
         <label class="f"><span>Loading allowed from <span class="dim">— smaller deals stay flat</span></span>
           <input type="number" min="0" step="0.01" data-set="settings.contracts.loadMinTotal" value="${ct.loadMinTotal??0}"></label>
         <label class="f" style="grid-column:1/-1"><span>Lengths that must be paid evenly</span>
@@ -53201,6 +53266,7 @@ function tickBody(){
      season's extensions checked against the new count. */
   try{ if(gamesMarkRun()) needsRender = true; }catch(e){}
   try{ if(gameRuleExtFixRun()) needsRender = true; }catch(e){}
+  try{ if(extResplitRun()) needsRender = true; }catch(e){}
   /* When this season's rookie draft ends on Sleeper, its date goes in on its own. */
   try{ rdCheck(); }catch(e){}
   /* Injury listings, through the day, on whichever phone is open. */
