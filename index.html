@@ -2204,7 +2204,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15f · Tags only in the last year of a deal';
+const APP_BUILD = '2026-12-15g · Extension structure changed after the fact';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -11611,6 +11611,10 @@ function rosterActsHTML(p){
     })()+
     (isCommish() ? row('<button class="btn wide" data-a="editContract" data-id="'+p.id+'">Edit the contract</button>',
       'commissioner') : '')+
+    ((isCommish() && (c.extensions||[]).length) ? row('<button class="btn wide" data-a="extShape" data-id="'+p.id+'">Change the extension\u2019s structure</button>',
+      'commissioner \u2014 the same years and price, paid another way') : '')+
+    ((isCommish() && (c.extensions||[]).length) ? row('<button class="btn wide danger" data-a="undoExtension" data-id="'+p.id+'">Undo the extension</button>',
+      'commissioner \u2014 his deal back to how it was before it') : '')+
     ((isCommish() && freeCutOk(p).ok) ? row('<button class="btn wide" data-a="hurtCut" data-id="'+p.id+'">Let him go free</button>',
       'minimum deal and on injured reserve \u2014 he can go for nothing') : '')+
     row('<button class="btn wide danger" data-a="release" data-id="'+p.id+'">Cut him</button>',
@@ -23646,6 +23650,7 @@ ACT.playerCard = (d)=>{
         '<button class="btn pri" data-a="tradeFor" data-id="'+p.id+'">Start a trade</button>' : '')+
     (c && !isWaiver(p) && !rookieExtBarred(p)?'<button class="btn" data-a="extend" data-id="'+p.id+'">Extend</button>':'')+
     (c && (c.extensions||[]).length ? '<button class="btn ghost" data-a="extCopy" data-id="'+p.id+'">Copy extension</button>' : '')+
+    (c && isCommish() && (c.extensions||[]).length ? '<button class="btn ghost" data-a="extShape" data-id="'+p.id+'">Change extension structure</button>' : '')+
     (c && isCommish() && (c.extensions||[]).length ? '<button class="btn ghost danger" data-a="undoExtension" data-id="'+p.id+'">Undo extension</button>' : '')+
     '<button class="btn pri" data-a="editContract" data-id="'+p.id+'">'+(c?'Edit contract':'Sign him')+'</button>');
 };
@@ -24914,6 +24919,89 @@ function undoExtension(p){
   }
   return e;
 }
+/* ---- An extension's structure, changed after the fact (2026-12-15g) ----------
+   The same years at the same price a year, paid on another structure: worked
+   out exactly as signing it on that structure would have, from the deal as it
+   stood before the extension. Only while the deal still reads exactly as the
+   extension left it - otherwise Edit the contract is the way. */
+function extShapePlan(p, structId){
+  const c = p && p.contract, list = (c && c.extensions) || [], e = list[list.length - 1];
+  if(!e) return {ok:false, why:'He has no extension.'};
+  const v = extAsSigned(p, e, list);
+  if(!v) return {ok:false, why:'His deal has been changed since the extension was signed, so its years cannot be worked out again from it \u2014 use Edit the contract.'};
+  const st = (S.settings.contracts.structures || []).find(x=> x.id === structId);
+  if(!st) return {ok:false, why:'No such structure.'};
+  const nw = extSalaries(v.before, v.add, +e.aav, structId);
+  const salaries = c.salaries.slice(0, v.keep).concat(nw);
+  return {ok:true, e, v, st, salaries, first: v.keep, from: (+c.startYear) + v.keep};
+}
+function extShapeNow(p){
+  const e = ((p.contract || {}).extensions || []).slice(-1)[0];
+  return e ? (e.structId || 'ev') : null;
+}
+ACT.extShape = (d)=>{
+  if(!isCommish()) return toast('Commissioners only','bad');
+  const p = byId(S.players, d.id), c = p && p.contract;
+  const e = c && (c.extensions || []).slice(-1)[0];
+  if(!e) return toast('He has no extension','bad');
+  const cur = extShapeNow(p);
+  const sts = S.settings.contracts.structures || [];
+  let pick = ui.tmp.extShape && ui.tmp.extShape.id === p.id ? ui.tmp.extShape.st : (sts.find(x=> x.id !== cur) || {}).id;
+  ui.tmp.extShape = {id: p.id, st: pick};
+  const plan = extShapePlan(p, pick);
+  const nameOf = (id)=> ((sts.find(x=> x.id === id) || {}).name) || id;
+  const yrs = (c.salaries || []).map((v, i)=> (+c.startYear) + i);
+  const table = plan.ok
+    ? '<div class="scrollx"><table class="tight"><thead><tr><th>Year</th><th class="right">Now</th><th class="right">'+esc(nameOf(pick))+'</th></tr></thead><tbody>'+
+      yrs.map((y, i)=>{
+        const a = +c.salaries[i] || 0, b = +plan.salaries[i] || 0, ext = i >= plan.first;
+        return '<tr'+(ext ? '' : ' class="dim"')+'><td class="num">'+y+(ext ? '' : ' <span class="tiny dim">before the extension</span>')+'</td>'+
+          '<td class="right num">'+money(a)+'</td><td class="right num'+(Math.abs(a - b) >= 0.005 ? ' good' : '')+'">'+money(b)+'</td></tr>';
+      }).join('')+
+      '<tr><td><b>Total</b></td><td class="right num">'+money(sum(c.salaries))+'</td><td class="right num">'+money(sum(plan.salaries))+'</td></tr>'+
+      '</tbody></table></div>'+
+      (()=>{ const y1 = plan.from, k = plan.first, diff = (+plan.salaries[k] || 0) - (+c.salaries[k] || 0);
+        if(!c.teamId || Math.abs(diff) < 0.005) return '';
+        const room = capRoom(c.teamId, y1) - diff;
+        return '<div class="hint'+(room < 0 ? ' bad' : '')+'">'+esc(teamName(c.teamId))+' in '+y1+': '+money(Math.abs(diff))+(diff > 0 ? ' more' : ' less')+
+          ' against the cap, leaving '+money(room)+' of room.</div>'; })()
+    : '<div class="hint bad">'+esc(plan.why)+'</div>';
+  modal('Change '+p.name+'\u2019s extension structure', `
+    <p>His ${e.years}-year extension at ${money(e.aav)} a year${e.at ? ', signed '+esc(dstr(e.at)) : ''}, is paid on
+      <b>${esc(nameOf(cur))}</b>. Pick another: the same years and the same ${money(e.aav)} a year, spread the new way.</p>
+    <label class="flabel">Structure</label>
+    <select data-oninput="extShapePick" data-id="${p.id}">${sts.map(x=> '<option value="'+x.id+'"'+(x.id === pick ? ' selected' : '')+
+      (x.id === cur ? ' disabled' : '')+'>'+esc(x.name)+(x.id === cur ? ' (now)' : '')+'</option>').join('')}</select>
+    <div style="margin-top:10px">${table}</div>`,
+    '<button class="btn ghost" data-a="closeModal">Leave it</button>'+
+    (plan.ok ? '<button class="btn pri" data-a="extShapeGo" data-id="'+p.id+'" data-st="'+esc(pick)+'">Change it to '+esc(nameOf(pick))+'</button>' : ''));
+};
+ACT.extShapePick = (d, el)=>{
+  ui.tmp.extShape = {id: d.id, st: el.value};
+  ACT.extShape({id: d.id});
+};
+ACT.extShapeGo = (d)=>{
+  if(!isCommish()) return toast('Commissioners only','bad');
+  const p = byId(S.players, d.id), c = p && p.contract;
+  const plan = p ? extShapePlan(p, d.st) : {ok:false, why:'No such player.'};
+  if(!plan.ok){ closeModal(); return toast(plan.why,'bad'); }
+  const e = plan.e, was = {structId: e.structId || 'ev', salaries: c.salaries.slice()};
+  const sts = S.settings.contracts.structures || [];
+  const nameOf = (id)=> ((sts.find(x=> x.id === id) || {}).name) || id;
+  c.salaries = plan.salaries;
+  c.total = fixInc(sum(c.salaries));
+  e.structId = d.st;
+  /* A deal paid on one structure all the way through says so; one that changes
+     part way keeps its own. */
+  if(!plan.first) c.structId = d.st;
+  (e.reshaped = e.reshaped || []).push({at: Date.now(), was});
+  const pay = plan.salaries.slice(plan.first).map((amt, i)=> (plan.from + i)+' '+money(amt)).join(', ');
+  logIt(teamName(c.teamId)+': '+p.name+'\u2019s extension changed from '+nameOf(was.structId)+' to '+nameOf(d.st)+
+    ' by the commissioner \u2014 '+e.years+' years at '+money(e.aav)+' a year as before, now paid '+pay,
+    {type:'contract', teams:[c.teamId], players:[p.id]});
+  ui.tmp.extShape = null;
+  closeModal(); clearCapCache(); save(); render(); toast(p.name+'\u2019s extension is now '+nameOf(d.st),'good');
+};
 ACT.undoExtension = (d)=>{
   if(!isCommish()) return toast('Commissioners only','bad');
   const p = byId(S.players, d.id);
