@@ -2234,7 +2234,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15k · Rule questions and rules search';
+const APP_BUILD = '2026-12-15l · A QB over the limit sits out the playoffs on the taxi squad';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -3239,6 +3239,7 @@ function canRedshirt(p){
   if(!redshirtOn() || !p || !p.contract || !p.contract.teamId) return {ok:false, why:'not available'};
   if(isRedshirt(p)) return {ok:false, why:p.name+' is already your redshirt'};
   if(!onTaxi(p)) return {ok:false, why:'He has to be on your taxi squad first'};
+  if(isQbParked(p)) return {ok:false, why:p.name+' is only on the taxi squad for the playoffs'};
   if(!isRookieNow(p)) return {ok:false, why:'Only a rookie can be redshirted'};
   if(redshirtRoom(p.contract.teamId) <= 0){
     const held = redshirtsOf(p.contract.teamId)[0];
@@ -3280,6 +3281,8 @@ function canFreePracticeCutHere(p){ return !!(p && p.contract && onNflPractice(p
 function offCap(p){
   /* A redshirt is parked but paid — his money counts all the same. */
   if(isRedshirt(p)) return false;
+  /* So is a QB sitting out the playoffs on the taxi squad. */
+  if(isQbParked(p)) return false;
   return onTaxi(p) || onPractice(p);
 }
 function isRetired(p){ return !!(p && p.retired); }
@@ -3749,7 +3752,7 @@ function slotRoom(teamId, slot){
             : slot==='ir' ? +S.settings.roster.ir||0
             : slot==='practice' ? +S.settings.roster.practice||0
             : +S.settings.roster.maxRoster||0;
-  return cap - slotPlayers(teamId, slot).length;
+  return cap - slotPlayers(teamId, slot).filter(p=> !(slot === 'taxi' && isQbParked(p))).length;
 }
 /* ---- Taking a man back you are still paying for ------------------------------
    Cut somebody and his money sits on your books as dead cap. Trade back for him
@@ -11710,6 +11713,12 @@ function rosterActsHTML(p){
       'commissioner \u2014 his deal back to how it was before it') : '')+
     ((isCommish() && freeCutOk(p).ok) ? row('<button class="btn wide" data-a="hurtCut" data-id="'+p.id+'">Let him go free</button>',
       'minimum deal and on injured reserve \u2014 he can go for nothing') : '')+
+    (()=>{
+      const ck = qbParkCheck(p);
+      if(ck.none) return '';
+      return row('<button class="btn wide" data-a="'+(ck.ok ? 'qbPark' : 'qbParkWhy')+'" data-id="'+p.id+'"'+(ck.ok ? '' : ' aria-disabled="true"')+'>Taxi squad for the playoffs</button>',
+        ck.ok ? esc('over the limit of '+surRules().startedMax+' starting '+surRules().pos+'s — he sits out the playoffs, not counted, salary still counts') : esc(ck.why));
+    })()+
     row('<button class="btn wide danger" data-a="release" data-id="'+p.id+'">Cut him</button>',
       pastLateCut() ? esc('week '+(+S.live.week||1)+' \u2014 cutting him saves nothing, his '+money(grossHit(p,y))+' stays on the books')
                     : esc('would free '+money(cutSaving(p)))) +
@@ -11918,7 +11927,7 @@ VIEWS.teams = function(){
             ${(S.settings.tag.on && !isWaiver(p))?'<button class="btn sm ghost" data-a="tagPlayer" data-id="'+p.id+'">'+(isTagged(p)?'Tagged':'Tag')+'</button>':''}
             ${isCommish()?'<button class="btn sm ghost" data-a="editContract" data-id="'+p.id+'">Edit</button>':''}
             <button class="btn sm ghost" data-a="blockPlayer" data-id="${p.id}">Block</button>
-            ${irRowBtns(p)}${sirRowBtn(p)}
+            ${irRowBtns(p)}${sirRowBtn(p)}${qbParkBtn(p)}
             ${isCommish() && freeCutOk(p).ok
               ? '<button class="btn sm" data-a="hurtCut" data-id="'+p.id+'" '+
                 'title="minimum deal and on injured reserve — he can go for nothing">Let go free</button> '
@@ -11972,7 +11981,7 @@ VIEWS.teams = function(){
       const mineIn = (S.taxiClaims||[]).filter(c=> c.status==='open' && c.fromTeam===tid);
       const mineOut = (S.taxiClaims||[]).filter(c=> c.status==='open' && c.toTeam===tid);
       /* A redshirt is not on the board — nobody can come for him. */
-      const board = S.players.filter(p=> p.contract && onTaxi(p) && p.contract.teamId!==tid && !isRedshirt(p));
+      const board = S.players.filter(p=> p.contract && onTaxi(p) && p.contract.teamId!==tid && !isRedshirt(p) && !isQbParked(p));
       const retired = S.players.filter(isRetired);
       /* Sides starting more of one position than the league allows. */
       const sr = surRules();
@@ -12029,24 +12038,32 @@ VIEWS.teams = function(){
             sr.startedMax+' '+esc(sr.pos)+'s who are named starters this week.</div></div>'}
           ${(()=>{ const mineMen = surHeld(tid, +S.live.week||1);
             return mineMen.length ? '<div class="pb"><div class="flabel">Your '+esc(sr.pos)+'s starting in the NFL this week</div>'+
-              '<div class="tiny">'+mineMen.map(p2=> esc(p2.name)+' <span class="dim">'+esc(p2.nfl||'')+' · '+esc(starterNote(p2)||'')+'</span>').join('<br>')+'</div>'+
+              '<div class="tiny">'+mineMen.map(p2=> esc(p2.name)+' <span class="dim">'+esc(p2.nfl||'')+' · '+esc(starterNote(p2)||'')+'</span>'+qbParkBtn(p2)).join('<br>')+'</div>'+
               '<div class="tiny dim" style="margin-top:4px">'+mineMen.length+' of the '+sr.startedMax+' the league allows.</div></div>' : ''; })()}
+          ${(()=>{ const parked = slotPlayers(tid, 'taxi').filter(isQbParked);
+            return parked.length ? '<div class="pb"><div class="flabel">On your taxi squad for the playoffs</div><div class="tiny">'+
+              parked.map(p2=> esc(p2.name)+' <span class="dim">'+esc(p2.nfl||'')+'</span>').join('<br>')+'</div>'+
+              '<div class="tiny dim" style="margin-top:4px">Not counted, and nobody can claim them. They stay there until the playoffs are over.</div></div>' : ''; })()}
           <div class="pb"><div class="hint">A side holding more than ${sr.startedMax} ${esc(sr.pos)}s who are
             their NFL club's named starter this week can be asked to give one up. They have ${sr.nameHours} hours
             to say which, you have ${sr.rejectHours} hours to turn him down, and they have ${sr.moveDays}
             day${sr.moveDays===1?'':'s'} from the claim to trade him on. If they do not, he is yours for your
             highest ${ordinal(sr.payRound)}-round pick — the soonest year, best slot — and you need one in hand to claim.
             A starter is read from this week's projections, and from the depth chart where those have not arrived;
-            anybody ruled out is not counted.</div></div>
+            anybody ruled out is not counted.
+            <br><b>In the playoffs</b>, a side that goes over because one of its ${esc(sr.pos)}s became his club's starter
+            can put one on its taxi squad for the rest of the playoffs instead: he cannot be played and is not counted,
+            his salary still counts, and he does not have to be cut. A ${esc(sr.pos)} picked up in the playoffs is not
+            covered.</div></div>
         </div>`;
       return `
       ${surPanel}
       <div class="grid g4 keep2" style="margin-bottom:14px">
         ${[['active','Active',R.maxRoster],['taxi','Taxi squad',R.taxi],['ir','Injured reserve',R.ir]]
           .map(([k,label,cap])=>{
-            const n = slotPlayers(tid,k).length;
+            const n = slotPlayers(tid,k).filter(x=> !(k==='taxi' && isQbParked(x))).length;
             return `<div class="tile"><div class="k">${label}</div><div class="v ${n>cap?'bad':''}">${n}<span class="dim" style="font-size:15px">/${cap}</span></div>
-              ${meter(n,cap||1)}<div class="s">${k==='taxi'?money(sum(slotPlayers(tid,'taxi').map(x=>grossHit(x,S.league.season))))+' kept off the cap'
+              ${meter(n,cap||1)}<div class="s">${k==='taxi'?money(sum(slotPlayers(tid,'taxi').filter(offCap).map(x=>grossHit(x,S.league.season))))+' kept off the cap'
                 : k==='ir'?money(sum(slotPlayers(tid,'ir').map(x=>irRelief(x,S.league.season))))+' in relief'
                 : k==='practice'?'off the cap, not claimable':money(teamCharged(tid,S.league.season))+' used'}</div></div>`;
           }).join('')}
@@ -12085,7 +12102,7 @@ VIEWS.teams = function(){
             const taxiOk = !taxiLocked() && !taxiIneligible(p) && slotRoom(tid,'taxi') > 0;
             const irOk = canPlaceIR(p).ok;
             const btns = (taxiOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="taxi">Taxi</button>' : '')+
-              (irOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="ir">IR</button>'+sirRowBtn(p) : '');
+              (irOk ? '<button class="btn sm ghost" data-a="setSlot" data-id="'+p.id+'" data-s="ir">IR</button>'+sirRowBtn(p) : '')+qbParkBtn(p);
             return btns || '<span class="tiny dim">—</span>';
           }, 'sqA')}
           </tbody></table></div></div>
@@ -12108,7 +12125,9 @@ VIEWS.teams = function(){
                 : (own && canRedshirt(p).ok
                     ? '<button class="btn sm ghost" data-a="redshirt" data-id="'+p.id+'" '+
                       'title="he cannot be claimed or promoted, and you pay him">Redshirt</button> ' : '')+
-                  (own ? '<button class="btn sm pri" data-a="setSlot" data-id="'+p.id+'" data-s="active">Promote</button>' : ''));
+                  (isQbParked(p)
+                    ? qbParkTag(p)+((own && (!playoffsRunning() || isCommish())) ? ' <button class="btn sm pri" data-a="setSlot" data-id="'+p.id+'" data-s="active">Promote</button>' : '')
+                    : (own ? '<button class="btn sm pri" data-a="setSlot" data-id="'+p.id+'" data-s="active">Promote</button>' : '')));
           }, 'sqT')}</tbody></table></div>
           <div class="pb"><div class="hint">Their salary sits at zero while they are here, but the deals still count against
             your contract length limits. Promote one and the money lands immediately.
@@ -15645,6 +15664,10 @@ ACT.setSlot = (d)=>{
   const p = byId(S.players, d.id), slot = d.s;
   if(!p || !p.contract) return;
   const tid = p.contract.teamId;
+  /* A QB over the limit in the playoffs goes on the taxi squad the playoff way. */
+  if(slot==='taxi' && playerSlot(p)!=='taxi' && qbParkCheck(p).ok) return ACT.qbPark({id:p.id});
+  if(slot!=='taxi' && isQbParked(p) && playoffsRunning() && !isCommish())
+    return toast(p.name+' stays on the taxi squad until the playoffs are over','bad');
   /* IR only on a listing that allows it; the taxi squad only while it is open
      and only for a man young enough for it. No one gets round either. */
   if(slot==='ir' && !onIR(p)){ const g = canPlaceIR(p); if(!g.ok) return toast(g.why,'bad'); }
@@ -15730,6 +15753,7 @@ ACT.setSlot = (d)=>{
     stampIR(p, was0);
     logIt(teamName(tid)+' moved '+p.name+' to '+SLOT_LABEL[slot].toLowerCase(), {type:'admin', teams:[tid], players:[p.id]});
   }
+  if(playerSlot(p) !== 'taxi') delete p.qbPark;
   save(); render();
 };
 /* ---- May he go on season-ending IR now? ------------------------------------------
@@ -24079,7 +24103,8 @@ ACT.taxiFixGo = ()=>{
 ACT.claimFor = (d, el)=>{ ui.tmp.claimFor = el.value; };
 ACT.taxiClaim = (d)=>{
   { const p2 = byId(S.players, d.id);
-    if(isRedshirt(p2)) return toast(p2.name+' is a redshirt — he cannot be claimed this season','bad'); }
+    if(isRedshirt(p2)) return toast(p2.name+' is a redshirt — he cannot be claimed this season','bad');
+    if(isQbParked(p2)) return toast(p2.name+' is only on the taxi squad for the playoffs — he cannot be claimed','bad'); }
   ui.tmp.claimFor = null;
   const p = byId(S.players, d.id), me = claimTeam();
   if(!p || !p.contract || !onTaxi(p)) return toast('He is not on a taxi squad','bad');
@@ -24111,6 +24136,7 @@ ACT.taxiClaim = (d)=>{
 ACT.taxiClaimGo = (d)=>{
   const p = byId(S.players,d.id), me = claimTeam();
   if(!p || !p.contract) return toast('He is not there any more','bad');
+  if(isQbParked(p)) return toast(p.name+' is only on the taxi squad for the playoffs — he cannot be claimed','bad');
   if(p.contract.teamId === me) return toast('He is already '+teamName(me)+"'s",'bad');
   if(!mustManage(me)) return;
   /* Checked again — the modal may have been sitting open while another of
@@ -42668,6 +42694,109 @@ function surOver(teamId, week){
   const men = surHeld(teamId, week);
   return men.length > r.startedMax ? men : null;
 }
+/* ---- A QB parked on the taxi squad for the playoffs (2026-12-15l) -----------
+   In the playoffs a side that goes over the limit because one of its QBs was
+   made his club's starter may put him on its taxi squad for the rest of the
+   playoffs: he cannot be played, he is not counted, and he does not have to be
+   cut. His salary still counts and nobody can claim him off the taxi squad.
+   A QB picked up in the playoffs is not covered: that is the claim. */
+function playoffsRunning(){
+  const w = +S.live.week || 1;
+  return w >= playoffStartWeek() && !seasonOver();
+}
+function isQbParked(p){
+  return !!(p && p.qbPark && +p.qbPark.year === +S.league.season && playerSlot(p) === 'taxi');
+}
+/* When the playoffs began: the end of the last regular-season week's last game. */
+function playoffsBeganAt(){
+  const k = (S.live.kicks || {});
+  const last = Object.values(k[playoffStartWeek() - 1] || {}).map(Number).filter(v=> v > 0);
+  if(last.length) return Math.max.apply(null, last) + 4*3600000;
+  const first = Object.values(k[playoffStartWeek()] || {}).map(Number).filter(v=> v > 0);
+  if(first.length) return Math.min.apply(null, first) - 3*86400000;
+  return null;
+}
+/* Did he come to this side during the playoffs - picked up, won, traded for, claimed? */
+function joinedInPlayoffs(p, teamId){
+  const from = playoffsBeganAt();
+  if(!from) return false;
+  return (S.log || []).some(e=> e && +e.at >= from && (e.players || []).indexOf(p.id) >= 0 &&
+    (e.teams || []).indexOf(teamId) >= 0 &&
+    (['waiver', 'add', 'auction', 'trade'].indexOf(e.type) >= 0 || / on a [A-Z]+ claim/.test(e.text || '')));
+}
+function qbParkCheck(p){
+  const r = surRules();
+  if(!r.on || !p || !p.contract || !p.contract.teamId || p.pos !== r.pos) return {ok:false, none:true};
+  if(playerSlot(p) !== 'active') return {ok:false, none:true};
+  if(!playoffsRunning()) return {ok:false, none:true};
+  const tid = p.contract.teamId, w = +S.live.week || 1;
+  const over = surOver(tid, w);
+  if(!over || over.indexOf(p) < 0) return {ok:false, none:true};
+  if(joinedInPlayoffs(p, tid))
+    return {ok:false, why:p.name+' came to you during the playoffs - only a '+r.pos+' already on your roster can sit out on the taxi squad'};
+  if(gameStarted(p) && (((S.lineups || {})[w] || {})[tid] || []).indexOf(p.id) >= 0)
+    return {ok:false, why:p.name+' is in your lineup and his game has started - move him after this week'};
+  return {ok:true, team:tid, over:over.length};
+}
+function qbParkBtn(p){
+  const ck = qbParkCheck(p);
+  if(ck.none || !canManage(p.contract.teamId)) return '';
+  return ck.ok
+    ? ' <button class="btn sm" data-a="qbPark" data-id="'+p.id+'" title="over the limit of '+surRules().startedMax+
+      ' starting '+esc(surRules().pos)+'s - he sits out the playoffs on the taxi squad and is not counted">Taxi for the playoffs</button>'
+    : ' <button class="btn sm ghost" data-a="qbParkWhy" data-id="'+p.id+'" aria-disabled="true" title="'+esc(ck.why)+'">Taxi for the playoffs</button>';
+}
+function qbParkTag(p){
+  return isQbParked(p) ? '<span class="pill warn" title="Over the '+esc(surRules().pos)+' limit, parked for the playoffs: '+
+    'he cannot be played, he is not counted, nobody can claim him, and his salary counts">playoffs</span>' : '';
+}
+ACT.qbParkWhy = (d)=>{ const ck = qbParkCheck(byId(S.players, d.id)); toast(ck.why || 'Not now', 'bad', 6000); };
+ACT.qbPark = (d)=>{
+  const p = byId(S.players, d.id); if(!p || !p.contract) return;
+  if(!mustManage(p.contract.teamId)) return;
+  const ck = qbParkCheck(p), r = surRules();
+  if(!ck.ok) return toast(ck.why || 'He cannot go there now', 'bad', 6000);
+  const claim = surOpenOn(ck.team);
+  modal('Put '+esc(p.name)+' on the taxi squad for the playoffs?',
+    '<p class="muted" style="margin:0 0 8px">'+esc(teamName(ck.team))+' is holding '+ck.over+' '+esc(r.pos)+
+      's who are starting this week, and the league allows '+r.startedMax+'. In the playoffs one can sit out on the taxi squad instead.</p>'+
+    '<div class="kv">'+
+      '<dt>Until</dt><dd>the playoffs are over</dd>'+
+      '<dt>He</dt><dd>cannot be played, and is not counted toward the '+r.startedMax+'</dd>'+
+      '<dt>His salary</dt><dd>still counts — '+money(grossHit(p, S.league.season))+'</dd>'+
+      '<dt>A claim</dt><dd>nobody can claim him off the taxi squad'+(claim ? ', and the claim '+esc(teamName(claim.toTeam))+' has running against you ends' : '')+'</dd>'+
+    '</div>'+
+    '<div class="hint">He does not take one of your taxi places, and the taxi squad being shut does not stop it.</div>',
+    '<button class="btn ghost" data-a="closeModal">Keep him</button>'+
+    '<button class="btn pri" data-a="qbParkGo" data-id="'+p.id+'">Put him on the taxi squad</button>');
+};
+ACT.qbParkGo = (d)=>{
+  const p = byId(S.players, d.id); if(!p || !p.contract) return;
+  if(!mustManage(p.contract.teamId)) return;
+  const ck = qbParkCheck(p), r = surRules(), w = +S.live.week || 1;
+  if(!ck.ok){ closeModal(); return toast(ck.why || 'He cannot go there now', 'bad', 6000); }
+  const tid = ck.team;
+  p.slot = 'taxi';
+  p.qbPark = {year: +S.league.season, week: w, at: Date.now()};
+  /* out of this week's lineup if he was in it - his game has not started */
+  const lu = ((S.lineups || {})[w] || {})[tid];
+  if(Array.isArray(lu)) S.lineups[w][tid] = lu.map(id=> id === p.id ? null : id);
+  logIt(teamName(tid)+' put '+p.name+' on the taxi squad for the playoffs — '+ck.over+' starting '+r.pos+'s, over the limit of '+
+    r.startedMax+'; he cannot be played and his salary still counts', {type:'admin', teams:[tid], players:[p.id]});
+  /* back within the limit: a claim against them has nothing left to claim */
+  let ended = 0;
+  if(!surOver(tid, w)) surClaims().forEach(c=>{
+    if(c.fromTeam !== tid || ['naming', 'deciding', 'moving'].indexOf(c.status) < 0) return;
+    c.status = 'void'; c.endedAt = Date.now(); c.why = p.name+' went on the taxi squad for the playoffs';
+    c.log = c.log || []; c.log.unshift({at: Date.now(), text: p.name+' went on the taxi squad for the playoffs, so the claim is off'});
+    notify('The '+r.pos+' claim is off', teamName(tid)+' put '+p.name+' on the taxi squad for the playoffs, as the rules allow, '+
+      'and is back within the limit. Nothing changes hands'+(c.pickId ? ' and you keep your pick' : '')+'.', 'info', [c.toTeam]);
+    ended++;
+  });
+  clearCapCache();
+  closeModal(); save(); render();
+  toast(p.name+' is on the taxi squad for the playoffs'+(ended ? ' — the claim against you is off' : ''), 'good');
+};
 function surClaims(){ S.surClaims = S.surClaims || []; return S.surClaims; }
 function surOpenOn(teamId){
   return surClaims().find(c=> c.fromTeam===teamId && ['naming','deciding','moving'].indexOf(c.status)>=0);
@@ -50736,6 +50865,8 @@ ACT.rollSeasonGo = ()=>{
   S.bracketResults = {playoff:{}, loser:{}};
   S.settings.rookie.baseSeason = S.settings.rookie.baseSeason || S.league.season;
   S.players.forEach(p=>{ if(p.ir){ delete p.ir; if(playerSlot(p)==='ir') p.slot='active'; } });
+  /* A QB who sat out the playoffs on the taxi squad comes back up. */
+  S.players.forEach(p=>{ if(p.qbPark){ if(p.contract && playerSlot(p)==='taxi') p.slot='active'; delete p.qbPark; } });
   S.teams.forEach(t=>{ if(S.settings.fa.resetEachSeason) t.faSpent = 0; });
   S.live = {week:1, games:[], stats:{}, feed:[], matchups:[], talk:[], lastTick:0};
   S.auctions = S.auctions.filter(a=> a.status==='open'||a.status==='running');
