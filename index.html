@@ -2234,7 +2234,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15l · A QB over the limit sits out the playoffs on the taxi squad';
+const APP_BUILD = '2026-12-15n · Extensions held to the six-season limit';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -7762,11 +7762,12 @@ VIEWS.dash = function(){
     ${(()=>{ try{ return playoffPictureHTML(t.id); }catch(e){ console.error(e); return ''; } })()}
   </div>
 
-  ${(pend.length||mine.length||interestFor(t.id).length||tbBossFor(t.id).length) ? `
+  ${(pend.length||mine.length||interestFor(t.id).length||tbBossFor(t.id).length||onTheClockFor(t.id).length) ? `
   <div class="section"><header><h2>Needs your attention</h2></header>
     ${interestFor(t.id).length ? '<div class="panel" style="margin-bottom:10px"><div class="ph"><h3>Interest in your players</h3></div><div class="pb">'+
       interestFor(t.id).map(x=> interestHTML(x, t.id)).join('')+'</div></div>' : ''}
     <div class="panel"><div class="pb tight">
+      ${onTheClockHTML(t.id)}
       ${tbBossHTML(t.id)}
       ${mine.map(tr=>`<div style="padding:12px 14px;border-bottom:1px solid var(--rule-soft)" class="row">
         <div style="flex:1;min-width:200px"><b>${esc(tr.type==='multi'?(tr.teams||[]).length+'-team deal':teamName(tr.a.teamId))}</b>
@@ -39871,7 +39872,14 @@ function applyBackload(p, teamId){
    deal, never the other way round. Anything longer than the league maximum —
    an extension, say — sits in the top bucket.
    ============================================================ */
-function lengthBucket(years){ return Math.min(+years||1, +S.settings.contracts.maxYears||10); }
+function lengthBucket(years, top){ return Math.min(+years||1, top || +S.settings.contracts.maxYears||10); }
+/* How long a deal the limits count up to. An extension can take a deal one
+   season past the longest contract - this season as it is, then the longest
+   run of new years - so it is counted up to there, against that row's own limit. */
+function limitTop(where){
+  const m = +S.settings.contracts.maxYears || 10;
+  return where === 'extensions' ? m + 1 : m;
+}
 /* ---- How long a deal is, for the limits --------------------------------------
    The seasons it has left, this one included. A deal is counted at the length
    it has now, not the length it was signed at: a four-year deal signed two
@@ -39909,14 +39917,14 @@ function lengthExact(teamId){
   const oneMore = teamPlayers(teamId).filter(p=> !isWaiver(p) && extOneMore(p.contract));
   return {by, waiver, oneMore, longest: Math.max(0, ...Object.keys(by).map(Number))};
 }
-function lengthCounts(teamId, excludePid, addYears){
+function lengthCounts(teamId, excludePid, addYears, top){
   const out = {};
   teamPlayers(teamId).forEach(p=>{
     if(p.id===excludePid || isWaiver(p)) return;
-    const b = lengthBucket(limitLen(p.contract));
+    const b = lengthBucket(limitLen(p.contract), top);
     out[b] = (out[b]||0)+1;
   });
-  if(addYears){ const b = lengthBucket(addYears); out[b] = (out[b]||0)+1; }
+  if(addYears){ const b = lengthBucket(addYears, top); out[b] = (out[b]||0)+1; }
   return out;
 }
 /* Returns null when it fits, or the bucket that overflows. */
@@ -39926,7 +39934,7 @@ function limitBinds(where){
   return e[where] !== false;
 }
 function limitProblemFor(where, teamId, addYears, excludePid){
-  return limitBinds(where) ? limitProblem(teamId, addYears, excludePid) : null;
+  return limitBinds(where) ? limitProblem(teamId, addYears, excludePid, limitTop(where)) : null;
 }
 /* ---- What a team has left ---------------------------------------------------
    Allowances stack from the longest deal down: a length you have not used can
@@ -40027,11 +40035,11 @@ function limitBoardHTML(teamId, excludePid){
     '<div class="hint">An allowance you have not spent carries down to shorter deals. Leave a five-year slot '+
     'unused and it can be a three instead — but once the longer ones are gone, the shorter ones go with them.</div>';
 }
-function limitProblem(teamId, addYears, excludePid){
+function limitProblem(teamId, addYears, excludePid, top){
   const lim = S.settings.contracts.limits || {};
   if(!Object.keys(lim).some(k=> lim[k]!=='' && lim[k]!=null)) return null;
-  const counts = lengthCounts(teamId, excludePid, addYears);
-  const max = +S.settings.contracts.maxYears||10;
+  const counts = lengthCounts(teamId, excludePid, addYears, top);
+  const max = top || +S.settings.contracts.maxYears||10;
   let cum = 0, allow = 0;
   for(let L=max; L>=1; L--){
     cum += counts[L]||0;
@@ -42798,6 +42806,65 @@ ACT.qbParkGo = (d)=>{
   toast(p.name+' is on the taxi squad for the playoffs'+(ended ? ' — the claim against you is off' : ''), 'good');
 };
 function surClaims(){ S.surClaims = S.surClaims || []; return S.surClaims; }
+/* ---- On the clock (2026-12-15m) ----------------------------------------------
+   Everything this side has a set time to do, for Needs your attention. */
+function onTheClockFor(tid){
+  const out = [];
+  if(!tid) return out;
+  const r = surRules();
+  if(r.on) surClaims().forEach(c=>{
+    if(['naming', 'deciding', 'moving'].indexOf(c.status) < 0) return;
+    const p = c.playerId ? byId(S.players, c.playerId) : null;
+    if(c.status === 'naming' && c.fromTeam === tid) out.push({kind:'sur', c, p, act:'name'});
+    else if(c.status === 'deciding' && c.toTeam === tid) out.push({kind:'sur', c, p, act:'decide'});
+    else if(c.status === 'moving' && c.fromTeam === tid) out.push({kind:'sur', c, p, act:'move'});
+  });
+  (S.taxiClaims || []).forEach(c=>{ if(c.status === 'open' && c.fromTeam === tid) out.push({kind:'taxi', c}); });
+  (S.tagOffers || []).forEach(o=>{ if(o.status === 'open' && o.fromTeam === tid) out.push({kind:'tag', c:o}); });
+  (typeof pendingFor === 'function' ? pendingFor(tid) : []).forEach(q=> out.push({kind:'terms', c:q}));
+  return out;
+}
+function onTheClockHTML(tid){
+  const items = onTheClockFor(tid);
+  if(!items.length) return '';
+  const can = canManage(tid), r = surRules();
+  const row = (who, what, clock, btns)=> '<div style="padding:12px 14px;border-bottom:1px solid var(--rule-soft)" class="row">'+
+    '<div style="flex:1;min-width:200px">'+who+'<div class="tiny muted">'+what+'</div></div>'+clock+(can ? btns : '')+'</div>';
+  const ticking = (kind, o)=> '<span class="clock '+(clockPaused(o.clock) ? 'paused' : 'calm')+'" style="font-size:17px" data-clock="'+kind+':'+o.id+'">'+hhmm(o.clock.remain)+'</span>';
+  const until = (c)=>{
+    const left = Math.max(0, surDue(c));
+    if(left <= 0 && holdForQuiet()) return '<span class="tiny dim">holds until '+fmtHM(S.settings.trades.quiet.to)+'</span>';
+    return '<span class="clock calm" style="font-size:17px" data-until="'+(Date.now() + left)+'">'+hhmm(left)+'</span>';
+  };
+  return items.map(x=>{
+    const c = x.c;
+    if(x.kind === 'sur'){
+      const pick = c.pickId ? byId(S.picks, c.pickId) : null;
+      if(x.act === 'name') return row('<span class="pill warn">'+esc(r.pos)+' claim</span> <b>'+esc(teamName(c.toTeam))+'</b> <span class="dim">claimed a '+esc(r.pos)+' off you</span>',
+        'Name the one who is going — if you do not, the dearest is picked for you.', until(c),
+        '<button class="btn sm pri" data-a="surName" data-id="'+c.id+'">Name him</button>');
+      if(x.act === 'decide') return row('<span class="pill warn">'+esc(r.pos)+' claim</span> <b>'+esc(x.p ? x.p.name : 'A '+r.pos)+'</b> <span class="dim">named by '+esc(teamName(c.fromTeam))+'</span>',
+        'Take him'+(pick ? ' for '+esc(pickLabel(pick)) : '')+', or turn him down and the claim is off. Not turned down in time, he stands.', until(c),
+        '<button class="btn sm pri" data-a="surAccept" data-id="'+c.id+'">Take him</button> '+
+        '<button class="btn sm ghost danger" data-a="surReject" data-id="'+c.id+'">Reject</button>');
+      return row('<span class="pill warn">'+esc(r.pos)+' claim</span> <b>'+esc(x.p ? x.p.name : 'Your '+r.pos)+'</b> <span class="dim">goes to '+esc(teamName(c.toTeam))+'</span>',
+        'Trade him on before the clock runs out, or he goes across'+(pick ? ' and you take '+esc(pickLabel(pick)) : '')+'.', until(c),
+        '<button class="btn sm" data-a="newTrade">Offer a trade</button>');
+    }
+    if(x.kind === 'taxi') return row('<span class="pill warn">Taxi claim</span> <b>'+esc(playerName(c.playerId))+'</b> <span class="dim">'+esc(teamName(c.toTeam))+' is claiming him</span>',
+      'Promote him to keep him, or he goes when the clock runs out.', ticking('tc', c),
+      '<button class="btn sm pri" data-a="taxiDefend" data-id="'+c.id+'">Promote and keep him</button> '+
+      '<button class="btn sm ghost" data-a="go" data-r="teams" data-s="squads">See it</button>');
+    if(x.kind === 'tag') return row('<span class="pill warn">Tag offer</span> <b>'+esc(playerName(c.playerId))+'</b> <span class="dim">'+esc(teamName(c.toTeam))+' put up '+(c.picks||[]).length+' picks</span>',
+      'Match it to keep him, or take the picks.', ticking('to', c),
+      '<button class="btn sm pri" data-a="tagMatch" data-id="'+c.id+'">Match and keep him</button> '+
+      '<button class="btn sm ghost" data-a="tagLet" data-id="'+c.id+'">Take the picks</button>');
+    const p = byId(S.players, c.playerId);
+    return row('<span class="pill warn">Terms</span> <b>'+esc(p ? p.name : '—')+'</b> <span class="dim">'+money(c.aav)+' a year</span>',
+      'Choose the length — up to '+c.maxYears+' years — or it defaults.', ticking('pd', c),
+      '<button class="btn sm pri" data-a="decideTerms" data-id="'+c.id+'">Decide</button>');
+  }).join('');
+}
 function surOpenOn(teamId){
   return surClaims().find(c=> c.fromTeam===teamId && ['naming','deciding','moving'].indexOf(c.status)>=0);
 }
@@ -47827,11 +47894,12 @@ VIEWS.settings = function(){
           <button class="btn ghost sm" data-a="clearLimits">Clear all</button></div>
           <div class="pb tight scrollx"><table><thead><tr><th>Length</th><th class="right">Most a team may hold</th><th class="right hide-xs">Your roster</th></tr></thead><tbody>
           ${(()=>{ const mine = myTeam(); const counts = mine ? lengthCounts(mine.id) : {};
-            return Array.from({length:ct.maxYears},(_,i)=>ct.maxYears-i).map(L=>`<tr><td class="num">${L} year${L>1?'s':''}${L===ct.maxYears?' <span class="dim tiny">(and anything longer)</span>':''}</td>
+            const counts6 = mine ? lengthCounts(mine.id, null, 0, limitTop('extensions')) : {};
+            return Array.from({length:+ct.maxYears+1},(_,i)=>+ct.maxYears+1-i).map(L=>`<tr><td class="num">${L} year${L>1?'s':''}${L===+ct.maxYears+1?' <span class="dim tiny">(an extension: this season, then '+ct.maxYears+' more)</span>':L===+ct.maxYears?' <span class="dim tiny">(and anything longer, for a signing)</span>':''}</td>
             <td class="right"><input type="number" min="0" style="width:80px;text-align:right" placeholder="no limit"
               data-set="settings.contracts.limits.${L}" data-k="lim_${L}"
               value="${ct.limits&&ct.limits[L]!=null?ct.limits[L]:''}"></td>
-            <td class="right num hide-xs dim">${counts[L]||0}</td></tr>`).join(''); })()}
+            <td class="right num hide-xs dim">${L > +ct.maxYears ? (counts6[L]||0) : (counts[L]||0)}</td></tr>`).join(''); })()}
           </tbody></table></div>
           <div class="pb">
             <div class="flabel">Where the limits actually bite</div>
