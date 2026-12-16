@@ -1172,6 +1172,36 @@ h1.fitname{line-height:1.08;word-break:break-word}
 .scrollx.short{max-height:none}
 .thinfo{text-decoration:underline dotted;text-underline-offset:3px;cursor:help;padding:6px 0}
 .pstats th[title]{cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+/* ---- Finding a rule (2026-12-15k) ---- */
+.rulefind{position:sticky;top:var(--topbar-h, 61px);z-index:6;background:var(--ink);padding:8px 0 10px;margin:0 0 12px;border-bottom:1px solid var(--rule-soft)}
+.rfrow{display:flex;align-items:center;gap:6px}
+.rfrow input{flex:1;min-width:0}
+.rfrow .btn{flex:none;min-width:34px}
+.rfcount{font:600 13px/1 var(--mono);color:var(--mute);white-space:nowrap;min-width:52px;text-align:center}
+.rfcount:empty{display:none}
+#ruleQ::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.rulesec textarea{max-height:58vh;resize:vertical}
+.rqbtxt{margin-left:2px}
+.rfnote{margin-top:6px;line-height:1.6}
+.rfk{display:inline-block;padding:1px 8px;margin:2px 4px 0 0;border-radius:999px;background:var(--chip);color:var(--bone);font-size:12px}
+.rffrom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.rffrom>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rffrom .btn{flex:none}
+.rulesec>.ph{flex-wrap:wrap}
+.rtitle{margin:0 0 0 -6px;padding:2px 6px;font:700 17px/1.2 var(--disp);text-transform:uppercase;letter-spacing:.05em;border-radius:4px;border-left:3px solid transparent;overflow-wrap:anywhere;min-width:0}
+.rulebody{font-size:14px;line-height:1.55}
+.rl{white-space:pre-wrap;tab-size:4;-moz-tab-size:4;overflow-wrap:anywhere;padding:1px 6px;margin:0 -6px;border-radius:4px;border-left:3px solid transparent}
+.rl.gap{height:.7em;padding:0}
+.rl.rarea,.rtitle.rarea{background:rgba(229,161,60,.10);border-left-color:rgba(229,161,60,.55)}
+.rl.rcur,.rtitle.rcur{background:rgba(229,161,60,.22);border-left-color:var(--brass);box-shadow:0 0 0 1px rgba(229,161,60,.45)}
+mark.rhit{background:rgba(229,161,60,.38);color:inherit;border-radius:3px;padding:0 1px}
+.rcur mark.rhit{background:var(--brass);color:var(--on-brass)}
+.rsfound{font-size:12px}
+.rqtag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brass);margin:2px 0}
+.rqbox{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--well);border:1px solid var(--rule-soft)}
+.rqsnip{font-size:13px;line-height:1.45;margin:4px 0 7px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rqprev{margin-top:4px}
+@media print{.rulefind{display:none}.rl.rarea,.rl.rcur,.rtitle.rarea,.rtitle.rcur{background:none;box-shadow:none;border-left-color:transparent}mark.rhit{background:none;font-weight:700}}
 .pstats td,.pstats th{white-space:nowrap}
 .pstats tr.nogame td{opacity:.62}
 
@@ -2204,7 +2234,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15j · Penix, Mitchell and Corum re-split';
+const APP_BUILD = '2026-12-15k · Rule questions and rules search';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -19437,6 +19467,7 @@ ACT.pollClose = (d)=>{
 ACT.pollToggle = ()=>{
   const c = ui.tmp.chat = ui.tmp.chat || {};
   c.pollOpen = !c.pollOpen;
+  if(c.pollOpen) c.ruleQ = false;
   if(c.pollOpen && !Array.isArray(c.pollOpts)) c.pollOpts = ['', ''];
   const box = $('#chatText'); if(box) c.text = box.value;
   render();
@@ -30206,6 +30237,11 @@ ACT.declineCounter = (d)=>{
 /* ---- League chat ---------------------------------------------------------- */
 ACT.chatType = (d, el)=>{
   (ui.tmp.chat = ui.tmp.chat||{}).text = el.value;   /* keystroke-safe: no render */
+  /* A rule question: how much the rules have on it, as it is typed. */
+  if(ui.tmp.chat.ruleQ){
+    clearTimeout(ruleQPrevT);
+    ruleQPrevT = setTimeout(()=>{ const pv = document.getElementById('rqPrev'); if(pv) pv.innerHTML = ruleQPreview((ui.tmp.chat||{}).text); }, 250);
+  }
   /* The box starts one line deep and grows with what is typed, to a limit. */
   if(el && el.tagName === 'TEXTAREA'){
     el.style.height = 'auto';
@@ -30843,14 +30879,17 @@ ACT.chatSend = ()=>{
   const text = ($('#chatText')||{}).value || c.text || '';
   const media = c.media || null;
   /* A poll: the message is the question, and the answers come from the form. */
-  const poll = c.pollOpen ? pollFromDraft(c, text) : null;
-  if(c.pollOpen && !poll) return toast('A poll needs a question and at least two answers','bad');
+  const poll = c.pollOpen && !c.ruleQ ? pollFromDraft(c, text) : null;
+  if(c.pollOpen && !c.ruleQ && !poll) return toast('A poll needs a question and at least two answers','bad');
+  const ruleq = !!c.ruleQ && !poll;
+  if(ruleq && !text.trim()) return toast('Type the rule question first','bad');
   if(!text.trim() && !media) return toast('Nothing to send','bad');
   const me = myTeam(); if(!me) return;
   const notify = c.notify || 'none';
   S.chat = S.chat || [];
-  S.chat.push(Object.assign({id:uid('c'), at:Date.now(), teamId:me.id, text:text.trim().slice(0,1000), media, notify},
-    poll ? {poll} : {}));
+  const sent = Object.assign({id:uid('c'), at:Date.now(), teamId:me.id, text:text.trim().slice(0,1000), media, notify},
+    poll ? {poll} : {}, ruleq ? {ruleq:1} : {});
+  S.chat.push(sent);
   /* Big talk is kept, in case it has to be read back. */
   if(!poll) receiptNote(me.id, text, 'chat');
   trimChatMedia();
@@ -30866,8 +30905,11 @@ ACT.chatSend = ()=>{
       maybeNotify('chat', me.name+' \u2192 you', preview, 'info', notify);
     }
   }
-  ui.tmp.chat = {text:'', media:null, notify, gifOpen:false, gifUrl:'', pollOpen:false, pollOpts:null};   /* keep the notify choice */
-  save(); render();
+  ui.tmp.chat = {text:'', media:null, notify, gifOpen:false, gifUrl:'', pollOpen:false, pollOpts:null, ruleQ:false};   /* keep the notify choice */
+  save();
+  /* A rule question: straight to where the rules answer it. */
+  if(ruleq){ ruleAskOpen(sent); return; }
+  render();
   /* The newest message is at the top of the chat page and at the foot of the
      front page's corner of it — show it wherever it went. */
   const sc = $('#chatScroll'); if(sc) sc.scrollTop = route==='chat' ? 0 : sc.scrollHeight;
@@ -31196,7 +31238,9 @@ function chatBubbleOnly(mm){
       '<div class="chathead"><b style="color:'+nameColor(mm.teamId)+'">'+esc(teamName(mm.teamId))+'</b>'+honorsHTML(mm.teamId)+
         (mm.replyToName? '<span class="dim tiny">to '+esc(mm.replyToName)+'</span>' : '')+
         '<span class="dim tiny">'+dstr(mm.at)+'</span></div>'+
+      (mm.ruleq ? '<div class="rqtag">\u{1F4D6} Rule question</div>' : '')+
       (mm.text? '<div class="chattext">'+esc(mm.text)+'</div>':'')+
+      (mm.ruleq ? ruleAnswerHTML(mm) : '')+
       pollHTML(mm)+
       chatMediaHTML(mm)+
       (mm.mediaGone? '<div class="tiny dim">(picture cleared to save room)</div>' : '')+
@@ -31220,7 +31264,8 @@ function chatComposeHTML(){
     : '';
   return '<div class="chatcompose">'+
     preview + gifRow +
-    '<textarea id="chatText" class="chatinput" rows="1" placeholder="'+(draft.pollOpen?'Ask the league a question\u2026':'Message the league\u2026')+'" data-oninput="chatType">'+esc(draft.text||'')+'</textarea>'+
+    '<textarea id="chatText" class="chatinput" rows="1" placeholder="'+(draft.ruleQ?'Ask a rule question…':draft.pollOpen?'Ask the league a question\u2026':'Message the league\u2026')+'" data-oninput="chatType">'+esc(draft.text||'')+'</textarea>'+
+    (draft.ruleQ ? '<div class="rqprev tiny dim" id="rqPrev">'+ruleQPreview(draft.text)+'</div>' : '')+
     pollComposeHTML(draft)+
     '<div class="chatactions">'+
       '<label class="btn sm ghost chatmediabtn" title="Add a photo or video">'+
@@ -31230,6 +31275,8 @@ function chatComposeHTML(){
         '<span aria-hidden="true">\u{1F39E}\uFE0F</span><span class="chatbtxt"> GIF</span></button>'+
       '<button class="btn sm ghost'+(draft.pollOpen?' on':'')+'" data-a="pollToggle" title="Ask the league a question">'+
         '<span aria-hidden="true">\u{1F4CA}</span><span class="chatbtxt"> Poll</span></button>'+
+      '<button class="btn sm ghost'+(draft.ruleQ?' on':'')+'" data-a="ruleQToggle" title="Ask a rule question — the app finds it in the league rules">'+
+        '<span aria-hidden="true">\u{1F4D6}</span><span class="rqbtxt">Rule</span></button>'+
       '<label class="chatnotify"><span class="tiny dim">Notify</span>'+
         '<select id="chatNotify" class="chatto" data-a="chatNotify">'+
           '<option value="none"'+(draft.notify==='none'||!draft.notify?' selected':'')+'>No one</option>'+
@@ -43996,36 +44043,523 @@ VIEWS.history = function(){
     <div class="tiny dim" style="margin-top:10px">${src}</div></div>`;
 };
 
+/* ---- Finding a rule (2026-12-15k) ----------------------------------------------
+   A rule question in the league chat, or the search box on League Rules, finds
+   the places in the rulebook that answer it and lights them up; ▲ ▼ (or Enter
+   and Shift+Enter) step through them the way Ctrl+F does on a computer.
+   A question is not looked for word for word: the words that carry it are -
+   not "can", "I", "the" - each in any of its forms (trade, trades, traded,
+   trading are one word; so are extension and extended), with the league's other
+   words for the same thing (cut, release and drop). Every line is scored on the
+   ones it has, a word counting for more the fewer lines have it, and read with
+   the headings it sits under; the lines that come out near the top are the
+   places found. One word finds every place it is used. "Words in quotes" are
+   found just as written. */
+const RULE_STOP = new Set((
+  'a an the is are was were be been being am do does did doing done can could should would will shall may might must '+
+  'i im ive id me my mine we us our ours you your yours he him his she her hers they them their theirs it its '+
+  'this that these those what whats which who whom whose when where why how if then than so to of in on at by for with '+
+  'without about from into onto off out up down again there here and or but nor not no yes any all some much many more most '+
+  'other others such only own same too very just also as have has had having get gets got getting let lets make makes made '+
+  'rule rules league question questions ask asking asked anyone anybody someone somebody know knows happen happens happened allowed allow allows able '+
+  'please thanks thank hey hi guys guy say says said tell tells mean means okay ok really still even ever every each '+
+  'whether because while though although dont doesnt didnt isnt arent wasnt werent cant couldnt wont wouldnt shouldnt youre theyre theres thats '+
+  'like want wants wanted need needs go goes going went gone way thing things something anything whatever whenever work works worked working'
+).split(' '));
+/* One form for a word's family: trade, trades, traded, trading -> trad;
+   extension, extended -> extend; rookie, rookies -> rooki. */
+function ruleStem(w){
+  w = String(w||'').toLowerCase().replace(/[’']s$/, '').replace(/[’']/g, '');
+  if(!w || /^\d/.test(w)) return w;
+  if(w.length > 4 && /ies$/.test(w)) w = w.slice(0, -3)+'i';
+  else if(w.length > 4 && /(ss|x|z|ch|sh)es$/.test(w)) w = w.slice(0, -2);
+  else if(w.length > 3 && /s$/.test(w) && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1);
+  w = w.replace(/([^s])sion$/, '$1d');
+  if(w.length > 5 && /ing$/.test(w)) w = w.slice(0, -3);
+  else if(w.length > 5 && /ion$/.test(w)) w = w.slice(0, -3);
+  else if(w.length > 6 && /ment$/.test(w)) w = w.slice(0, -4);
+  else if(w.length > 4 && /ed$/.test(w)) w = w.slice(0, -2);
+  else if(w.length > 4 && /er$/.test(w)) w = w.slice(0, -2);
+  else if(w.length > 4 && /ly$/.test(w)) w = w.slice(0, -2);
+  if(w.length > 4 && /e$/.test(w)) w = w.slice(0, -1);
+  if(w.length > 3 && /([bcdfgklmnprtvz])\1$/.test(w)) w = w.slice(0, -1);
+  if(w.length > 2 && /y$/.test(w)) w = w.slice(0, -1)+'i';
+  return w;
+}
+/* Two forms of the same word: the same stem, or one running on from the other
+   by a letter or three (injur, injuri). */
+function ruleStemsMeet(a, b){
+  if(a === b) return true;
+  const s = a.length <= b.length ? a : b, l = s === a ? b : a;
+  return s.length >= 5 && l.length - s.length <= 3 && l.slice(0, s.length) === s;
+}
+/* One letter wrong, missing, extra, or two swapped: franchize, extention. */
+function ruleOneOff(a, b){
+  if(Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 5) return false;
+  let i = 0;
+  while(i < a.length && i < b.length && a[i] === b[i]) i++;
+  if(a.length === b.length){
+    if(a.slice(i + 1) === b.slice(i + 1)) return true;
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  }
+  const l = a.length > b.length ? a : b, s = l === a ? b : a;
+  return l.slice(i + 1) === s.slice(i);
+}
+/* A line that reads as a heading: short, no bullet, not a sentence. */
+function ruleHeadLike(t){
+  t = String(t || '').trim();
+  if(!t || t.length > 50 || /^[*\-\u2022\u2013\u00b7>]/.test(t) || /[.!?,;]$/.test(t) || /\.{3}|\u2026/.test(t)) return false;
+  if(/:$/.test(t)) return true;
+  const ws = t.match(/[A-Za-z][A-Za-z'\u2019\-\/]*/g) || [];
+  if(!ws.length || ws.length > 7) return false;
+  const big = ws.filter(w=> w.length > 3);
+  if(!big.length) return /^[A-Z]/.test(t);
+  return big.filter(w=> /^[A-Z]/.test(w)).length / big.length >= 0.6;
+}
+/* The league's other words for the same thing. */
+const RULE_SYN = [['cut', 'releas', 'drop'], ['commish', 'commission', 'commiss'], ['faab', 'bid'], ['max', 'maximum'], ['min', 'minimum'], ['yr', 'year']];
+const RULE_WORD = /[A-Za-z]+(?:[’'][A-Za-z]+)*|\d+(?:\.\d+)?/g;
+function ruleToks(text, vocab){
+  const out = []; let m; RULE_WORD.lastIndex = 0;
+  while((m = RULE_WORD.exec(text))){ const st = ruleStem(m[0]); if(st){ out.push({st, a:m.index, b:m.index + m[0].length}); if(vocab) vocab.add(st); } }
+  return out;
+}
+let RULE_IX = null;
+/* Every line of the rulebook, with its words, ready to be searched - made again
+   only when the rules change. */
+function ruleIndex(){
+  const rules = S.rules || [];
+  let h = 5381;
+  rules.forEach(r=>{
+    const t = (r.id||'')+'\u0001'+(r.title||'')+'\u0002'+(r.body||'');
+    for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  });
+  const key = rules.length+':'+h;
+  if(RULE_IX && RULE_IX.key === key) return RULE_IX;
+  const units = [], vocab = new Set(), titleOf = [], lineOf = [];
+  const indent = (line)=>{ let n = 0; for(const ch of line){ if(ch === ' ') n++; else if(ch === '\t') n += 4; else break; } return n; };
+  rules.forEach((r, si)=>{
+    const title = String(r.title || '');
+    const tu = {si, rid:r.id, kind:'t', ln:-1, text:title, toks:ruleToks(title, vocab), anc:[]};
+    tu.ix = units.length; units.push(tu); titleOf[si] = tu.ix;
+    lineOf[si] = {};
+    const stack = [];
+    let head = -1;
+    String(r.body || '').split('\n').forEach((line, ln)=>{
+      if(!line.trim()) return;
+      const d = indent(line);
+      while(stack.length && stack[stack.length - 1].d >= d) stack.pop();
+      const anc = [tu.ix];
+      if(head >= 0) anc.push(head);
+      stack.slice(-3).forEach(x=>{ if(anc.indexOf(x.ix) < 0) anc.push(x.ix); });
+      const u = {si, rid:r.id, kind:'l', ln, text:line, toks:ruleToks(line, vocab), anc, head};
+      u.ix = units.length; units.push(u); lineOf[si][ln] = u.ix;
+      if(ruleHeadLike(line)){ u.isHead = true; head = u.ix; }
+      stack.push({d, ix:u.ix});
+    });
+  });
+  units.forEach(u=>{ u.stems = new Set(u.toks.map(t=> t.st)); });
+  RULE_IX = {key, units, vocab, titleOf, lineOf, memo: new Map()};
+  return RULE_IX;
+}
+/* What a question is looking for: the words that carry it, and anything in quotes. */
+function ruleQuery(q){
+  q = String(q || '');
+  const phrases = [];
+  q = q.replace(/["“”]([^"“”]{2,80})["“”]/g, (_, ph)=>{ const t = ph.trim().replace(/\s+/g, ' '); if(t) phrases.push(t); return ' . '; });
+  const all = q.match(RULE_WORD) || [];
+  const isStop = (w)=> RULE_STOP.has(w.toLowerCase().replace(/[’']/g, ''));
+  const short = (w)=> w.length < 2 && !/\d/.test(w);
+  let keep = all.filter(w=> !isStop(w) && !short(w));
+  if(!keep.length && !phrases.length) keep = all.filter(w=> !short(w));
+  const words = [], seen = new Set(), seq = [];
+  all.forEach(w=>{ seq.push(keep.indexOf(w) >= 0 ? ruleStem(w) : null); });
+  keep.forEach(w=>{ const st = ruleStem(w); if(st && !seen.has(st)){ seen.add(st); words.push({w, st}); } });
+  /* Words next to each other in the question ("over the cap") that come in
+     that order close together in a line ("over the salary cap") count for more. */
+  const pairs = [], cs = seq.filter(Boolean);
+  for(let i = 0; i + 1 < cs.length; i++) if(cs[i] !== cs[i+1]) pairs.push([cs[i], cs[i+1]]);
+  return {words, phrases, pairs};
+}
+/* Find it: every place in the rules that answers q, in the order they come. */
+function ruleFind(q){
+  const IX = ruleIndex();
+  const k = String(q || '').trim();
+  if(!k) return null;
+  if(IX.memo.has(k)) return IX.memo.get(k);
+  const Q = ruleQuery(k);
+  const meetOf = (st)=>{
+    const group = RULE_SYN.find(g=> g.some(x=> ruleStemsMeet(x, st))) || [st];
+    const meet = new Set();
+    IX.vocab.forEach(v=>{ if(group.some(x=> ruleStemsMeet(x, v)) || ruleStemsMeet(st, v)) meet.add(v); });
+    if(!meet.size && !/^\d/.test(st)) IX.vocab.forEach(v=>{ if(ruleOneOff(st, v)) meet.add(v); });
+    return meet;
+  };
+  const kws = [];
+  Q.words.forEach(x=>{
+    const meet = meetOf(x.st);
+    kws.push({label:x.w, meet, has:(u)=>{ for(const v of meet) if(u.stems.has(v)) return true; return false; }});
+  });
+  Q.phrases.forEach(ph=>{
+    const re = new RegExp(ph.split(' ').map(w=> w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'gi');
+    kws.push({label:'“'+ph+'”', re, has:(u)=>{ re.lastIndex = 0; return re.test(u.text); }});
+  });
+  const res = {q:k, words: kws.map(x=> x.label), units: IX.units, areas: [], best: -1, sections: 0, kws};
+  if(!kws.length){ IX.memo.set(k, res); return res; }
+  const n = IX.units.length || 1;
+  const hasK = kws.map(kw=> IX.units.map(u=> kw.has(u)));
+  const idf = hasK.map(arr=>{ const df = arr.filter(Boolean).length; return df ? Math.log(1 + n / df) : 0; });
+  const mean = idf.reduce((a, b)=> a + b, 0) / (idf.length || 1);
+  const pairMeet = Q.pairs.map(([a, b])=> [meetOf(a), meetOf(b)]);
+  const score = [];
+  IX.units.forEach((u, i)=>{
+    let own = 0, ctx = 0, any = false;
+    kws.forEach((kw, j)=>{
+      if(hasK[j][i]){ own += idf[j]; any = true; }
+      else if(u.anc.some(a=> hasK[j][a])) ctx += idf[j];
+    });
+    let pair = 0;
+    if(any && pairMeet.length) pairMeet.forEach(([A, B])=>{
+      const tk = u.toks;
+      outer: for(let t = 0; t < tk.length; t++){
+        if(!A.has(tk[t].st)) continue;
+        for(let j = t + 1; j <= t + 3 && j < tk.length; j++) if(B.has(tk[j].st)){ pair += 0.6 * mean; break outer; }
+      }
+    });
+    score[i] = any ? own + 0.5 * ctx + pair : 0;
+  });
+  let best = -1;
+  score.forEach((v, i)=>{ if(v > 0 && (best < 0 || v > score[best])) best = i; });
+  if(best >= 0){
+    const cut = kws.length === 1 ? 0 : score[best] * 0.6;
+    score.forEach((v, i)=>{ if(v > 0 && v >= cut - 1e-9) res.areas.push(i); });
+    if(res.areas.length > 300) res.areas = res.areas.filter(i=> i === best || score[i] >= score[best] * 0.8).slice(0, 300);
+  }
+  res.best = best;
+  res.sections = new Set(res.areas.map(i=> IX.units[i].si)).size;
+  if(IX.memo.size > 60) IX.memo.clear();
+  IX.memo.set(k, res);
+  return res;
+}
+/* A line with what was found marked in it. */
+function ruleMarked(u, F){
+  const text = u.text, spans = [];
+  F.kws.forEach(kw=>{
+    if(kw.re){ kw.re.lastIndex = 0; let m; while((m = kw.re.exec(text))){ spans.push([m.index, m.index + m[0].length]); if(!m[0].length) kw.re.lastIndex++; } }
+    else u.toks.forEach(t=>{ if(kw.meet.has(t.st)) spans.push([t.a, t.b]); });
+  });
+  spans.sort((a, b)=> a[0] - b[0] || b[1] - a[1]);
+  let out = '', at = 0;
+  spans.forEach(([a, b])=>{
+    if(a < at) return;
+    out += esc(text.slice(at, a))+'<mark class="rhit">'+esc(text.slice(a, b))+'</mark>';
+    at = b;
+  });
+  return out + esc(text.slice(at));
+}
+/* A short piece of the best place, for under a question in the chat. */
+function ruleSnippet(u, F){
+  const raw = u.text.replace(/\s+/g, ' ').trim().replace(/^[*\-\u2022\u00b7]+\s*/, '');
+  if(raw.length <= 220) return ruleMarked({text: raw, toks: ruleToks(raw)}, F);
+  const tk = ruleToks(raw);
+  const first = (()=>{ const t = tk.find(t=> F.kws.some(kw=> kw.meet && kw.meet.has(t.st))); return t ? t.a : 0; })();
+  const from = Math.max(0, first - 70), flat = raw.slice(from, from + 220);
+  return (from ? '…' : '')+ruleMarked({text: flat, toks: ruleToks(flat)}, F)+(from + 220 < raw.length ? '…' : '');
+}
+function ruleAtIdx(F){
+  const n = F && F.areas ? F.areas.length : 0;
+  if(!n) return -1;
+  const at = +ui.tmp.ruleAt || 0;
+  return ((at % n) + n) % n;
+}
+function ruleCountText(F){
+  if(!F) return '';
+  if(!F.areas.length) return '0 found';
+  return (ruleAtIdx(F) + 1)+' of '+F.areas.length;
+}
+function ruleNoteHTML(F){
+  if(!F) return 'Type a word, or ask a whole question — every place in the rules that answers it lights up, and ▲ ▼ go from one to the next.';
+  if(!F.words.length) return 'Type a word or a question.';
+  const chips = F.words.map(w=> '<span class="rfk">'+esc(w)+'</span>').join('');
+  if(!F.areas.length) return 'Nothing in the rules matches '+chips;
+  return 'Looking for '+chips+(F.sections > 1 ? ' <span>· in '+F.sections+' sections</span>' : '');
+}
+function ruleFindBarHTML(F){
+  const q = ui.tmp.ruleq || '', from = ui.tmp.ruleFrom;
+  const fromTeam = from && from.team ? teamName(from.team) : '';
+  return '<div class="rulefind noprint" id="ruleFind" role="search">'+
+    (from ? '<div class="rffrom tiny">'+(q.trim() === String(from.q || '').trim()
+        ? '<span class="dim" id="rfFromLbl">Rule question'+(fromTeam ? ' from <b>'+esc(fromTeam)+'</b>' : '')+'</span>' : '<span></span>')+
+      '<button class="btn sm ghost" data-a="ruleBack">‹ Back to chat</button></div>' : '')+
+    '<div class="rfrow">'+
+      '<input id="ruleQ" type="search" data-k="ruleq" data-oninput="ruleSearch" placeholder="Search the rules" '+
+        'autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Search the rules" value="'+esc(q)+'">'+
+      '<span class="rfcount" id="ruleHitBar" aria-live="polite">'+ruleCountText(F)+'</span>'+
+      '<button type="button" class="btn sm ghost" data-a="rulePrev" title="Previous place (Shift+Enter)" aria-label="Previous place">▲</button>'+
+      '<button type="button" class="btn sm ghost" data-a="ruleNext" title="Next place (Enter)" aria-label="Next place">▼</button>'+
+      '<button type="button" class="btn sm ghost" data-a="ruleClear" title="Clear the search (Esc)" aria-label="Clear the search">✕</button>'+
+    '</div>'+
+    '<div class="rfnote tiny dim" id="ruleFindNote">'+ruleNoteHTML(F)+'</div></div>';
+}
+/* A section as it reads, with whatever was found lit up. */
+function ruleSectionHTML(r, si, F, IX, areaSet, perSec, cur){
+  const tix = IX.titleOf[si], lines = String(r.body || '').split('\n');
+  const n = perSec[si] || 0, tOn = !!F && areaSet.has(tix);
+  const body = lines.map((line, ln)=>{
+    if(!line.trim()) return '<div class="rl gap"></div>';
+    const ix = IX.lineOf[si][ln];
+    const on = !!F && areaSet.has(ix);
+    return '<div class="rl'+(on ? ' rarea' : '')+(on && ix === cur ? ' rcur' : '')+'" data-u="'+ix+'">'+(on ? ruleMarked(IX.units[ix], F) : esc(line))+'</div>';
+  }).join('');
+  return '<div class="panel rulesec" id="rs-'+esc(r.id)+'">'+
+    '<div class="ph"><h3 class="rtitle'+(tOn ? ' rarea' : '')+(tOn && tix === cur ? ' rcur' : '')+'" data-u="'+tix+'">'+(tOn ? ruleMarked(IX.units[tix], F) : esc(r.title || 'Untitled'))+'</h3>'+
+      '<div class="spacer"></div>'+
+      (n ? '<span class="pill rsfound">'+n+' found</span>' : '')+
+      (canEditRules() ? '<button class="btn ghost sm noprint" data-a="ruleEditOpen" data-id="'+esc(r.id)+'">Edit</button>' : '')+
+    '</div>'+
+    '<div class="pb rulebody">'+(body.replace(/<div class="rl gap"><\/div>/g, '') ? body : '<div class="dim">Nothing written under this heading yet.</div>')+'</div></div>';
+}
+/* A section being written, for a commissioner. */
+function ruleEditHTML(r){
+  const lines = String(r.body || '').split('\n').length;
+  return '<div class="panel rulesec" id="rs-'+esc(r.id)+'" data-editing="1">'+
+    '<div class="ph"><input type="text" value="'+esc(r.title)+'" data-a="ruleTitle" data-id="'+esc(r.id)+'" data-k="rt_'+esc(r.id)+'" aria-label="Section heading" '+
+      'style="flex:1 1 220px;min-width:0;font:700 17px/1.2 var(--disp);text-transform:uppercase;letter-spacing:.05em">'+
+    '<div class="row" style="gap:6px;flex-wrap:wrap">'+
+      '<button class="btn ghost sm" data-a="moveRule" data-id="'+esc(r.id)+'" data-d="-1" aria-label="Move this section up">↑</button>'+
+      '<button class="btn ghost sm" data-a="moveRule" data-id="'+esc(r.id)+'" data-d="1" aria-label="Move this section down">↓</button>'+
+      '<button class="btn ghost sm danger" data-a="rmRule" data-id="'+esc(r.id)+'">Delete</button>'+
+      '<button class="btn sm pri" data-a="ruleEditDone">Done</button></div></div>'+
+    '<div class="pb"><textarea data-a="ruleBody" data-id="'+esc(r.id)+'" data-k="rb_'+esc(r.id)+'" aria-label="Section text" '+
+      'rows="'+Math.min(18, Math.max(6, lines + 1))+'" style="width:100%;font:14px/1.55 var(--body)">'+esc(r.body)+'</textarea>'+
+    '<div class="tiny dim" style="margin-top:6px">Saved as you type. Each line reads as its own rule; start a line with spaces or a tab to set it under the one above.</div></div></div>';
+}
+function rulesListHTML(F){
+  const IX = ruleIndex();
+  const areaSet = new Set(F ? F.areas : []);
+  const perSec = {};
+  if(F) F.areas.forEach(i=>{ const si = IX.units[i].si; perSec[si] = (perSec[si] || 0) + 1; });
+  const rules = S.rules || [];
+  if(!rules.length) return '<div class="panel"><div class="empty-state"><h3>No rules written down yet</h3><p>Start with the cap, then contracts, then trades. Everything else is argument.</p></div></div>';
+  const at = ruleAtIdx(F), cur = at >= 0 ? F.areas[at] : -1;
+  return rules.map((r, si)=> (ui.tmp.ruleEdit === r.id && canEditRules()) ? ruleEditHTML(r) : ruleSectionHTML(r, si, F, IX, areaSet, perSec, cur)).join('');
+}
+/* Brought on screen below the search bar, which stays at the top: in the middle
+   of what can be seen, or its top just under the bar if it is too tall to fit.
+   A short hop glides, so you can see where it went; a long way jumps, as Ctrl+F
+   does. */
+function ruleScrollTo(el, top, smooth){
+  if(!el) return;
+  const sc = pageScroller();
+  const tb = document.getElementById('topbar'), bar = document.getElementById('ruleFind'), tab = document.getElementById('tabbar');
+  const bandTop = (tb ? Math.max(0, tb.getBoundingClientRect().bottom) : 0) + (bar ? bar.offsetHeight : 0);
+  const trc = tab ? tab.getBoundingClientRect() : null;
+  const bandBot = trc && trc.height && trc.top < innerHeight && trc.top > bandTop ? trc.top : innerHeight;
+  const r = el.getBoundingClientRect(), room = bandBot - bandTop;
+  const dy = (top || r.height + 24 >= room) ? r.top - (bandTop + 10) : (r.top + r.height / 2) - (bandTop + room / 2);
+  if(Math.abs(dy) < 2) return;
+  const behavior = smooth && Math.abs(dy) < innerHeight * 1.5 ? 'smooth' : 'auto';
+  try{ (sc || window).scrollBy({top: dy, behavior}); }
+  catch(e){ if(sc) sc.scrollTop += dy; else window.scrollBy(0, dy); }
+}
+/* A new search starts at the place that answers it best - for a question, the
+   one shown as the closest in the chat; for a word, the first. */
+function ruleStartAt(F){
+  if(!F || !F.areas.length) return 0;
+  const i = F.kws.length > 1 && F.best >= 0 ? F.areas.indexOf(F.best) : 0;
+  return i > 0 ? i : 0;
+}
+/* The place being looked at: marked, counted, and brought on screen. */
+function ruleShow(scroll, smooth){
+  const F = ui.tmp.ruleF;
+  document.querySelectorAll('#rulesList .rcur').forEach(el=> el.classList.remove('rcur'));
+  const c = document.getElementById('ruleHitBar'); if(c) c.textContent = ruleCountText(F);
+  const at = ruleAtIdx(F);
+  if(at < 0) return;
+  const ix = F.areas[at];
+  let el = document.querySelector('#rulesList [data-u="'+ix+'"]');
+  if(!el){ const u = F.units[ix]; el = u ? document.getElementById('rs-'+u.rid) : null; }
+  if(!el) return;
+  el.classList.add('rcur');
+  if(scroll) ruleScrollTo(el, false, smooth);
+}
+function ruleRedraw(scroll){
+  if(route !== 'rules') return;
+  const list = document.getElementById('rulesList');
+  if(!list){ render(); return; }
+  const q = ui.tmp.ruleq || '';
+  const F = q.trim() ? ruleFind(q) : null;
+  ui.tmp.ruleF = F;
+  if(ui.tmp.ruleAt == null) ui.tmp.ruleAt = ruleStartAt(F);
+  list.innerHTML = rulesListHTML(F);
+  const n = document.getElementById('ruleFindNote'); if(n) n.innerHTML = ruleNoteHTML(F);
+  /* searched for something else: no longer the question from the chat */
+  const lb = document.getElementById('rfFromLbl');
+  if(lb && q.trim() !== String((ui.tmp.ruleFrom || {}).q || '').trim()) lb.remove();
+  ruleShow(scroll, false);
+}
+let ruleSearchT = null;
+ACT.ruleSearch = (d, el)=>{
+  ui.tmp.ruleq = el.value;
+  clearTimeout(ruleSearchT);
+  ruleSearchT = setTimeout(()=>{ ruleSearchT = null; ui.tmp.ruleAt = null; ruleRedraw(true); }, 220);
+};
+function ruleStep(d){
+  /* Typed but not looked for yet: look first. */
+  const box = document.getElementById('ruleQ');
+  if(ruleSearchT || (box && box.value.trim() && box.value.trim() !== ((ui.tmp.ruleF || {}).q || ''))){
+    clearTimeout(ruleSearchT); ruleSearchT = null;
+    if(box) ui.tmp.ruleq = box.value;
+    ui.tmp.ruleAt = null; ruleRedraw(true); return;
+  }
+  const F = ui.tmp.ruleF;
+  if(!F || !F.areas.length) return;
+  ui.tmp.ruleAt = ruleAtIdx(F) + d;
+  ruleShow(true, true);
+}
+ACT.ruleNext = ()=> ruleStep(1);
+ACT.rulePrev = ()=> ruleStep(-1);
+ACT.ruleClear = ()=>{
+  clearTimeout(ruleSearchT); ruleSearchT = null;
+  ui.tmp.ruleq = ''; ui.tmp.ruleAt = 0; ui.tmp.ruleFrom = null;
+  const box = document.getElementById('ruleQ'); if(box) box.value = '';
+  const fr = document.querySelector('#ruleFind .rffrom'); if(fr) fr.remove();
+  ruleRedraw(false);
+  if(box && !(window.matchMedia && matchMedia('(hover:none)').matches)) box.focus();
+};
+/* Ctrl+F on League Rules is its search; Enter and Shift+Enter in it, F3 and
+   Ctrl+G, step through the places; Esc clears it. */
+document.addEventListener('keydown', e=>{
+  if(route !== 'rules') return;
+  const m = document.getElementById('modal');
+  if(m && m.classList.contains('on')) return;
+  const t = e.target, inBox = !!t && t.id === 'ruleQ';
+  if((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F')){
+    const box = document.getElementById('ruleQ');
+    if(box){ e.preventDefault(); box.focus(); try{ box.select(); }catch(x){} }
+    return;
+  }
+  if(inBox && e.key === 'Enter'){
+    e.preventDefault();
+    ruleStep(e.shiftKey ? -1 : 1);
+    /* On a phone the keyboard covers what was found: put it away. */
+    if(window.matchMedia && matchMedia('(hover:none)').matches) t.blur();
+    return;
+  }
+  if(inBox && e.key === 'Escape'){ e.preventDefault(); ACT.ruleClear(); return; }
+  if(e.key === 'F3' || ((e.ctrlKey || e.metaKey) && (e.key === 'g' || e.key === 'G'))){
+    if(String(ui.tmp.ruleq || '').trim()){ e.preventDefault(); ruleStep(e.shiftKey ? -1 : 1); }
+  }
+});
+/* From a rule question in the chat to the rules, with the places lit up. */
+function ruleAskOpen(m){
+  clearTimeout(ruleSearchT); ruleSearchT = null;
+  ui.tmp.ruleq = String(m.text || '');
+  ui.tmp.ruleAt = null;
+  ui.tmp.ruleEdit = null;
+  ui.tmp.ruleFrom = {id: m.id, team: m.teamId, q: ui.tmp.ruleq, back: route === 'rules' ? 'chat' : route};
+  go('rules');
+  setTimeout(()=> ruleShow(true, false), 60);
+}
+ACT.ruleAsk = (d)=>{
+  const m = (S.chat || []).find(x=> x && x.id === d.id);
+  if(m) ruleAskOpen(m);
+};
+ACT.ruleBack = ()=>{
+  const back = (ui.tmp.ruleFrom || {}).back || 'chat';
+  ui.tmp.ruleFrom = null;
+  go(back);
+};
+/* Under a rule question in the chat: where the rules answer it. */
+function ruleAnswerHTML(mm){
+  const F = ruleFind(mm.text || '');
+  if(!F || !F.areas.length){
+    return '<div class="rqbox"><div class="tiny dim">Nothing in the league rules matches this'+
+      (F && F.words.length ? ' — looked for '+F.words.map(w=> esc(w)).join(', ') : '')+'. Over to the commissioner.</div>'+
+      '<button class="btn sm ghost" data-a="ruleAsk" data-id="'+esc(mm.id)+'" style="margin-top:6px">Open the rules</button></div>';
+  }
+  const u = F.units[F.best];
+  const n = F.areas.length;
+  return '<div class="rqbox"><div class="tiny dim">The league rules cover this in <b>'+n+' place'+(n === 1 ? '' : 's')+'</b>'+
+      (n > 1 ? ' \u00b7 the closest:' : ':')+'</div>'+
+    '<div class="rqsnip">'+ruleSnippet(u, F)+'</div>'+
+    '<button class="btn sm" data-a="ruleAsk" data-id="'+esc(mm.id)+'">'+(n === 1 ? 'See it in the rules' : 'See all '+n+' in the rules')+' ›</button></div>';
+}
+/* While a rule question is typed: how much the rules have on it. */
+function ruleQPreview(text){
+  const t = String(text || '').trim();
+  if(!t) return 'Ask it the way you would say it — the app finds where the league rules answer it. The question goes in the chat too.';
+  const F = ruleFind(t);
+  if(!F || !F.areas.length) return 'Nothing in the rules matches that yet'+(F && F.words.length ? ' (looking for '+F.words.map(w=> esc(w)).join(', ')+')' : '')+
+    ' — a word from the rule helps: trades, waivers, the cap.';
+  return 'The rules cover this in <b>'+F.areas.length+' place'+(F.areas.length === 1 ? '' : 's')+'</b>'+(F.sections > 1 ? ' across '+F.sections+' sections' : '')+
+    ' — send it to post it and see '+(F.areas.length === 1 ? 'it' : 'them')+'.';
+}
+let ruleQPrevT = null;
+ACT.ruleQToggle = ()=>{
+  const c = ui.tmp.chat = ui.tmp.chat || {};
+  c.ruleQ = !c.ruleQ;
+  if(c.ruleQ) c.pollOpen = false;
+  const box = $('#chatText'); if(box) c.text = box.value;
+  render();
+  const q = $('#chatText'); if(q) q.focus();
+};
+/* Editing, for a commissioner. */
+ACT.ruleEditOpen = (d)=>{
+  if(!isCommish()) return toast('Only a commissioner can edit the rules','bad');
+  if(!powerOn('ruleEdit')) return ACT.ruleEditWhy(d);
+  ui.tmp.ruleEdit = (d && d.id) || null;
+  render();
+  setTimeout(()=>{
+    const sec = d && d.id ? document.getElementById('rs-'+d.id) : null;
+    if(sec) ruleScrollTo(sec, true, false);
+    const t = sec && sec.querySelector('textarea');
+    if(t && !(window.matchMedia && matchMedia('(hover:none)').matches)) t.focus({preventScroll:true});
+  }, 40);
+};
+ACT.ruleEditDone = ()=>{
+  const id = ui.tmp.ruleEdit;
+  ui.tmp.ruleEdit = null;
+  render();
+  setTimeout(()=>{ const sec = id ? document.getElementById('rs-'+id) : null;
+    if(sec && sec.getBoundingClientRect().top < 0) ruleScrollTo(sec, true, false); }, 40);
+};
+ACT.ruleEditWhy = (d)=>{
+  modal('Writing the rulebook is switched off',
+    '<p>Writing the rulebook is one of the commissioner powers, and it is switched off for every commissioner — you included — under '+
+    'Settings › League › What commissioners may do.</p>'+
+    (isHeadCommish() ? '<p>Switch it back on and you can edit the rules right here: each section gets an Edit button.</p>' : '<p>The head commissioner can switch it back on.</p>'),
+    '<button class="btn ghost" data-a="closeModal">Leave it off</button>'+
+    (isHeadCommish() ? '<button class="btn pri" data-a="rulePowerOn" data-id="'+esc((d && d.id) || '')+'">Switch it on</button>' : ''));
+};
+ACT.rulePowerOn = (d)=>{
+  if(!isHeadCommish()) return toast('Only the head commissioner can switch it on','bad');
+  S.settings.powers = S.settings.powers || {};
+  S.settings.powers.ruleEdit = true;
+  logIt('Writing the rulebook switched back on for commissioners', {type:'admin'});
+  closeModal(); save();
+  toast('You can edit the rules now — each section has an Edit button','good');
+  if(d && d.id) ACT.ruleEditOpen({id: d.id}); else render();
+};
+
 VIEWS.rules = function(){
-  const q = (ui.tmp.ruleq||'').toLowerCase();
-  const list = S.rules.filter(r=> !q || r.title.toLowerCase().includes(q) || r.body.toLowerCase().includes(q));
+  const q = ui.tmp.ruleq || '';
+  const F = q.trim() ? ruleFind(q) : null;
+  ui.tmp.ruleF = F;
+  if(ui.tmp.ruleAt == null) ui.tmp.ruleAt = ruleStartAt(F);
+  const can = canEditRules(), commish = isCommish();
   return `
   <div class="section">
-    <header><div><div class="eyebrow">${S.rules.length} sections · last touched ${S.meta.savedAt?dstr(S.meta.savedAt):'—'}</div><h1>League rules</h1></div>
+    <header><div><div class="eyebrow">${(S.rules||[]).length} sections · last touched ${S.meta.savedAt?dstr(S.meta.savedAt):'—'}</div><h1>League rules</h1></div>
       <div class="spacer"></div>
-      <input type="text" placeholder="Search the rules" data-k="ruleq" data-oninput="ruleSearch" value="${esc(ui.tmp.ruleq||'')}" style="max-width:220px">
       <button class="btn ghost noprint" onclick="window.print()">Print</button>
-      ${isCommish() && powerOn('ruleEdit') ? `<button class="btn noprint" data-a="importRules">Import</button>
-      <button class="btn pri noprint" data-a="addRule">Add a section</button>` : ''}</header>
-
-    <div class="stack">
-      ${list.map((r,i)=>`<div class="panel">
-        <div class="ph">
-          <input type="text" value="${esc(r.title)}" data-a="ruleTitle" data-id="${r.id}" data-k="rt_${r.id}"
-            ${canEditRules()?'':'readonly'}
-            style="border:0;background:transparent;font:700 17px/1.2 var(--disp);text-transform:uppercase;letter-spacing:.05em;padding:0">
-          <div class="spacer"></div>
-          ${!canEditRules() ? '' : `<button class="btn ghost sm noprint" data-a="moveRule" data-id="${r.id}" data-d="-1">↑</button>
-          <button class="btn ghost sm noprint" data-a="moveRule" data-id="${r.id}" data-d="1">↓</button>
-          <button class="btn ghost sm danger noprint" data-a="rmRule" data-id="${r.id}">Delete</button>`}
-        </div>
-        <div class="pb"><textarea data-a="ruleBody" data-id="${r.id}" data-k="rb_${r.id}" ${canEditRules()?'':'readonly'}
-          style="border:0;background:transparent;padding:0;min-height:${Math.max(70, Math.ceil(r.body.length/70)*22)}px">${esc(r.body)}</textarea></div>
-      </div>`).join('') || '<div class="panel"><div class="empty-state"><h3>No rules written down yet</h3><p>Start with the cap, then contracts, then trades. Everything else is argument.</p></div></div>'}
-    </div>
+      ${can ? `<button class="btn noprint" data-a="importRules">Import</button>
+      <button class="btn pri noprint" data-a="addRule">Add a section</button>`
+        : commish ? '<button class="btn noprint" data-a="ruleEditWhy">Edit the rules</button>' : ''}</header>
+    ${ruleFindBarHTML(F)}
+    <div class="stack" id="rulesList">${rulesListHTML(F)}</div>
   </div>`;
 };
-ACT.ruleSearch = (d,el)=>{ ui.tmp.ruleq = el.value; };
 
 /* Pull a document into sections the app can hold. Works on plain text, on the
    Markdown a Google Doc gives when published, and on the HTML it gives from a
@@ -44181,16 +44715,38 @@ ACT.riApply = ()=>{
   save(); closeModal(); render();
   toast(secs.length+' section'+(secs.length===1?'':'s')+(im.mode==='append'?' added':' imported'),'good');
 };
-ACT.addRule = ()=>{ S.rules.push({id:uid('r'), title:'New section', body:''}); save(); render(); };
-ACT.rmRule = (d)=>{ S.rules = S.rules.filter(r=>r.id!==d.id); save(); render(); };
+ACT.addRule = ()=>{
+  if(!canEditRules()) return isCommish() ? ACT.ruleEditWhy({}) : toast('Only a commissioner can edit the rules','bad');
+  const r = {id:uid('r'), title:'New section', body:''};
+  S.rules = S.rules || [];
+  S.rules.push(r); ui.tmp.ruleEdit = r.id;
+  save(); render();
+  setTimeout(()=>{ const sec = document.getElementById('rs-'+r.id); if(sec){ ruleScrollTo(sec, true, false);
+    const t = sec.querySelector('input'); if(t){ t.focus({preventScroll:true}); try{ t.select(); }catch(e){} } } }, 40);
+};
+ACT.rmRule = (d)=>{
+  if(!canEditRules()) return toast('Only a commissioner can edit the rules','bad');
+  const r = byId(S.rules, d.id); if(!r) return;
+  if(!d.sure){
+    const n = String(r.body || '').split('\n').filter(x=> x.trim()).length;
+    return modal('Delete this section?', '<p>“'+esc(r.title || 'Untitled')+'” and everything under it ('+n+' line'+(n === 1 ? '' : 's')+') come out of the league rules. A saved copy of the league is kept first.</p>',
+      '<button class="btn ghost" data-a="closeModal">Keep it</button><button class="btn danger" data-a="rmRule" data-id="'+esc(r.id)+'" data-sure="1">Delete it</button>');
+  }
+  try{ keepBackup(deep(S), 'before deleting the rules section '+(r.title || '')); }catch(e){}
+  S.rules = S.rules.filter(x=> x.id !== d.id);
+  if(ui.tmp.ruleEdit === d.id) ui.tmp.ruleEdit = null;
+  logIt('League rules: the section “'+(r.title || 'Untitled')+'” deleted', {type:'admin'});
+  closeModal(); save(); render();
+};
 ACT.moveRule = (d)=>{
+  if(!canEditRules()) return;
   const i = S.rules.findIndex(r=>r.id===d.id), j = i + (+d.d);
   if(i<0||j<0||j>=S.rules.length) return;
   const [x] = S.rules.splice(i,1); S.rules.splice(j,0,x); save(); render();
 };
 document.addEventListener('input', e=>{
   const t = e.target.closest('[data-a="ruleTitle"],[data-a="ruleBody"]');
-  if(!t) return;
+  if(!t || !canEditRules()) return;
   const r = byId(S.rules, t.dataset.id); if(!r) return;
   if(t.dataset.a==='ruleTitle') r.title = t.value; else r.body = t.value;
   save();
