@@ -538,6 +538,17 @@ tr.tot td{border-top:1px solid var(--rule);border-bottom:0;font-weight:600}
 .adcut b{white-space:nowrap}
 
 /* toast */
+/* ---- A picture opened full size (2026-12-17b) ---- */
+#imgView{position:fixed;inset:0;z-index:150;background:rgba(4,8,12,.94);display:none;flex-direction:column}
+#imgView.on{display:flex}
+#imgView .ivbar{display:flex;align-items:center;gap:8px;padding:calc(10px + var(--sa-t, 0px)) 12px 10px;flex:none}
+#imgView .ivbar .spacer{flex:1}
+#imgView .ivscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;display:flex;align-items:center;justify-content:center;
+  padding:0 8px calc(12px + var(--sa-b, 0px))}
+#imgView .ivscroll.zoomed{display:block}
+#imgView img{display:block;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;border-radius:6px;margin:auto}
+#imgView .ivscroll.zoomed img{max-width:none;max-height:none;cursor:zoom-out}
+.chatpic{cursor:zoom-in}
 #toasts{position:fixed;z-index:200;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;max-width:min(380px,92vw)}
 .toast{
   background:var(--ink-3);border:1px solid var(--rule);border-left:3px solid var(--brass);
@@ -2234,7 +2245,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-17a · A picture of a loser-bracket lineup';
+const APP_BUILD = '2026-12-17b · Chat pictures open full size';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -31209,13 +31220,77 @@ document.addEventListener('visibilitychange', ()=>{
 });
 
 /* ---- League chat rendering (shared by the chat page and the dashboard) ---- */
+/* ---- A picture opened full size (2026-12-17b) ---- */
+function imgViewEl(){
+  let v = document.getElementById('imgView');
+  if(v) return v;
+  v = document.createElement('div'); v.id = 'imgView'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Picture');
+  v.innerHTML = '<div class="ivbar"><button class="btn sm" data-a="imgZoom" id="ivZoom">Zoom in</button>'+
+    '<a class="btn sm ghost" id="ivSave" download="picture">Save</a><div class="spacer"></div>'+
+    '<button class="btn sm" data-a="imgClose" aria-label="Close">\u2715</button></div>'+
+    '<div class="ivscroll" id="ivScroll"><img id="ivImg" alt="" data-a="imgZoom"></div>';
+  document.body.appendChild(v);
+  /* a tap on the dark around the picture closes it */
+  v.addEventListener('click', e=>{ if(e.target === v || e.target.id === 'ivScroll') ACT.imgClose(); });
+  return v;
+}
+ACT.imgOpen = (d, el)=>{
+  const src = el && (el.currentSrc || el.src); if(!src) return;
+  const v = imgViewEl(), img = document.getElementById('ivImg'), sc = document.getElementById('ivScroll');
+  sc.classList.remove('zoomed'); img.style.width = '';
+  img.src = src;
+  const save = document.getElementById('ivSave');
+  save.href = src; save.setAttribute('download', /^data:image\/png/.test(src) ? 'picture.png' : 'picture.jpg');
+  document.getElementById('ivZoom').textContent = 'Zoom in';
+  v.classList.add('on');
+  /* the phone's back gesture closes it rather than leaving the page */
+  try{ history.pushState({imgView:1}, ''); ui.tmp.imgViewHist = true; }catch(e){}
+};
+ACT.imgZoom = (d, el, e)=>{
+  const sc = document.getElementById('ivScroll'), img = document.getElementById('ivImg'); if(!sc || !img) return;
+  const zoomed = sc.classList.contains('zoomed');
+  if(zoomed){
+    sc.classList.remove('zoomed'); img.style.width = '';
+    document.getElementById('ivZoom').textContent = 'Zoom in';
+    return;
+  }
+  /* where on the picture was tapped, to keep it under the finger */
+  const r = img.getBoundingClientRect();
+  const fx = e && e.clientX != null && el === img ? (e.clientX - r.left) / (r.width || 1) : .5;
+  const fy = e && e.clientY != null && el === img ? (e.clientY - r.top) / (r.height || 1) : .5;
+  const nat = img.naturalWidth || r.width;
+  /* at least twice the width it had, and never smaller than its own size */
+  const w = Math.max(nat, r.width * 2, Math.min(innerWidth * 2, 1600));
+  sc.classList.add('zoomed'); img.style.width = Math.round(w)+'px';
+  document.getElementById('ivZoom').textContent = 'Fit to screen';
+  requestAnimationFrame(()=>{
+    sc.scrollLeft = Math.max(0, img.offsetWidth * fx - sc.clientWidth / 2);
+    sc.scrollTop = Math.max(0, img.offsetHeight * fy - sc.clientHeight / 2);
+  });
+};
+ACT.imgClose = (fromBack)=>{
+  const v = document.getElementById('imgView');
+  if(!v || !v.classList.contains('on')) return;
+  v.classList.remove('on');
+  const img = document.getElementById('ivImg'); if(img) img.removeAttribute('src');
+  if(ui.tmp.imgViewHist && fromBack !== true){ ui.tmp.imgViewHist = false; try{ history.back(); }catch(e){} }
+  ui.tmp.imgViewHist = false;
+};
+window.addEventListener('popstate', ()=>{
+  const v = document.getElementById('imgView');
+  if(v && v.classList.contains('on')){ ui.tmp.imgViewHist = false; ACT.imgClose(true); }
+});
+document.addEventListener('keydown', e=>{
+  const v = document.getElementById('imgView');
+  if(v && v.classList.contains('on') && e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ACT.imgClose(); }
+}, true);
 function chatMediaHTML(mm, max){
   max = max || 240;
   if(!mm.media) return '';
   const st = 'max-width:100%;width:auto;max-height:'+max+'px;border-radius:10px;display:block;margin-top:6px';
   if(mm.media.kind==='video')
     return '<video src="'+mm.media.src+'" controls playsinline style="'+st+'"></video>';
-  return '<img src="'+mm.media.src+'" alt="" loading="lazy" style="'+st+'">';
+  return '<img class="chatpic" src="'+mm.media.src+'" alt="" loading="lazy" data-a="imgOpen" title="Open it full size" style="'+st+'">';
 }
 function chatBubble(mm){
   const h = chatBubbleOnly(mm), at = Math.round(+(mm && mm.at) || 0);
