@@ -2234,7 +2234,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-15n · Extensions held to the six-season limit';
+const APP_BUILD = '2026-12-17a · A picture of a loser-bracket lineup';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -15526,6 +15526,7 @@ ACT.editLineup = (d)=>{
   ui.tmp.luPick = null;
   modal('Lineup — '+teamName(tid)+', week '+w, lineupForm(tid, w),
     '<button class="btn ghost" data-a="luClear">Back to the best lineup</button>'+
+    (tbPicOk(tid, w) ? '<button class="btn" data-a="tbPic" data-team="'+tid+'" data-w="'+w+'">Send a picture</button>' : '')+
     '<button class="btn pri" data-a="closeModal">Done</button>');
 };
 ACT.luSet = (d, el)=>{
@@ -41987,6 +41988,110 @@ function tbBossFor(teamId){
     return (r && !r.bye && canSetLineup(x.id, w)) ? {team:x, round:r.round, opp:r.opp, week:w} : null;
   }).filter(Boolean);
 }
+/* ---- A picture of a loser-bracket lineup (2026-12-17a) ------------------------
+   For somebody setting a lineup that is not his own team's in the loser bracket. */
+function tbPicOk(teamId, week){
+  const w = week == null ? (+S.live.week || 1) : +week;
+  return !!(teamId && typeof inLoserBracket === 'function' && inLoserBracket(teamId) && inLoserWeeks(w) &&
+    canSetLineup(teamId, w) && (tbSetter(teamId) !== teamId || (myTeam() || {}).id !== teamId));
+}
+function tbPicInfo(teamId, w){
+  const r = tbRoundFor(teamId, w), setter = tbSetter(teamId), me = myTeam();
+  const by = setter !== teamId ? setter : (me && me.id);
+  return {r, by, what: r ? (r.round && r.round.final ? 'the final' : r.round ? 'round '+r.round.round : '') : ''};
+}
+function tbPicCanvas(teamId, w){
+  const lu = lineupFor(teamId, w), info = tbPicInfo(teamId, w), t = byId(S.teams, teamId) || {name: teamName(teamId)};
+  const rows = lu.slots;
+  const W = 1080, top = 330, rowH = 92, H = top + rows.length * rowH + 150;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const paint = teamPaint(t);
+  const cs = getComputedStyle(document.documentElement);
+  const disp = (cs.getPropertyValue('--disp') || '').trim() || 'Impact, Arial Narrow, sans-serif';
+  const body = (cs.getPropertyValue('--body') || '').trim() || 'system-ui, sans-serif';
+  const g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, paint.main || '#1F3A56'); g.addColorStop(1, paint.dark || '#0B141C');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(8,12,18,.72)'; c.fillRect(0, 0, W, H);
+  c.textBaseline = 'top';
+  const fit = (txt, font, size, max)=>{ let z = size; do{ c.font = font.replace('{s}', z); z -= 2; }while(c.measureText(txt).width > max && z > 16); };
+  const clip = (txt, max)=>{ txt = String(txt || ''); if(c.measureText(txt).width <= max) return txt;
+    while(txt.length > 1 && c.measureText(txt+'\u2026').width > max) txt = txt.slice(0, -1); return txt+'\u2026'; };
+  c.fillStyle = '#F2C14E'; c.font = '700 32px '+disp;
+  c.fillText(('LINEUP \u00b7 WEEK '+w+' \u00b7 '+loserName()+(info.what ? ', '+info.what : '')).toUpperCase(), 64, 56);
+  c.fillStyle = '#FFFFFF'; fit(String(t.name).toUpperCase(), '700 {s}px '+disp, 80, W - 128);
+  c.fillText(String(t.name).toUpperCase(), 64, 100);
+  c.fillStyle = '#C9D4DE'; c.font = '500 30px '+body;
+  if(info.r && info.r.opp) c.fillText(clip('against '+teamName(info.r.opp), W - 128), 64, 198);
+  c.fillText(clip(info.by && info.by !== teamId ? 'set by '+teamName(info.by)+', who holds their first' : 'set in Front Office', W - 128), 64, info.r && info.r.opp ? 238 : 198);
+  if(!lu.saved){ c.fillStyle = '#F2C14E'; c.font = '500 24px '+body; c.fillText('Nothing saved \u2014 the best lineup the app fields for them', 64, 280); }
+  rows.forEach((x, i)=>{
+    const y = top + i * rowH;
+    c.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.09)'; c.fillRect(48, y, W - 96, rowH - 8);
+    c.fillStyle = '#F2C14E'; fit(String(x.slot || '').toUpperCase(), '700 {s}px '+disp, 30, 160); c.fillText(String(x.slot || '').toUpperCase(), 72, y + 26);
+    if(x.p){
+      c.fillStyle = '#FFFFFF'; c.font = '700 34px '+body; c.fillText(clip(x.p.name, W - 470), 250, y + 12);
+      c.fillStyle = '#9FB1C2'; c.font = '500 24px '+body;
+      c.fillText((x.p.pos || '')+(x.p.nfl ? ' \u00b7 '+x.p.nfl : ''), 250, y + 52);
+      const inj = x.p.injury && (x.p.injury.status || x.p.injury);
+      if(inj && typeof inj === 'string'){ c.fillStyle = '#F07A6A'; c.font = '700 24px '+body; const tw = c.measureText(inj).width; c.fillText(inj, W - 72 - tw, y + 30); }
+    } else { c.fillStyle = '#9FB1C2'; c.font = 'italic 500 30px '+body; c.fillText('\u2014 empty \u2014', 250, y + 26); }
+  });
+  c.fillStyle = '#9FB1C2'; c.font = '600 26px '+body;
+  c.fillText((S.league.name || '')+' \u00b7 Front Office \u00b7 '+new Date().toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}), 64, H - 90);
+  return cv;
+}
+/* Small enough to sit in the chat: a JPEG at most 720 wide. */
+function tbPicData(teamId, w){
+  const cv = tbPicCanvas(teamId, w), k = Math.min(1, 720 / cv.width);
+  const sm = document.createElement('canvas'); sm.width = Math.round(cv.width * k); sm.height = Math.round(cv.height * k);
+  sm.getContext('2d').drawImage(cv, 0, 0, sm.width, sm.height);
+  return sm.toDataURL('image/jpeg', 0.82);
+}
+ACT.tbPic = (d)=>{
+  const tid = d.team, w = +d.w || (+S.live.week || 1);
+  if(!tbPicOk(tid, w)) return toast('Not a lineup you set','bad');
+  let src = ''; try{ src = tbPicData(tid, w); }catch(e){ return toast('Could not draw the picture','bad'); }
+  ui.tmp.tbPic = {team: tid, week: w, src};
+  modal('A picture of '+esc(teamName(tid))+'’s lineup',
+    '<img src="'+src+'" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 10px;border-radius:10px">'+
+    '<div class="hint">Only '+esc(teamName(tid))+' can put it in on Sleeper. Post it in the league chat and they are pinged, '+
+      'or share it straight to them.</div>',
+    '<button class="btn ghost" data-a="closeModal">Close</button>'+
+    '<button class="btn" data-a="tbPicShare">Share or save</button>'+
+    '<button class="btn pri" data-a="tbPicChat">Post in the league chat</button>');
+};
+ACT.tbPicChat = ()=>{
+  const x = ui.tmp.tbPic; if(!x) return;
+  const me = myTeam(); if(!me) return toast('Pick your team first','bad');
+  const info = tbPicInfo(x.team, x.week);
+  const text = teamName(x.team)+'’s lineup for week '+x.week+(info.what ? ' ('+loserName()+', '+info.what+')' : '')+' \u2014 please set it on Sleeper.';
+  S.chat = S.chat || [];
+  S.chat.push({id: uid('c'), at: Date.now(), teamId: me.id, text, media: {kind:'image', src: x.src, name: 'lineup-week-'+x.week+'.jpg'}, notify: x.team});
+  trimChatMedia();
+  if(S.chat.length > 500) S.chat.splice(0, S.chat.length - 500);
+  maybeNotify('chat', me.name+' \u2192 you', text.slice(0, 80), 'info', x.team);
+  ui.tmp.tbPic = null;
+  closeModal(); save();
+  toast('Posted in the league chat \u2014 '+teamName(x.team)+' is pinged','good');
+};
+ACT.tbPicShare = async ()=>{
+  const x = ui.tmp.tbPic; if(!x) return;
+  const blob = await new Promise(res=>{ try{ tbPicCanvas(x.team, x.week).toBlob(b=> res(b), 'image/png'); }catch(e){ res(null); } });
+  if(!blob) return toast('Could not draw the picture','bad');
+  const name = 'lineup-week-'+x.week+'-'+String(teamName(x.team)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')+'.png';
+  let file = null; try{ file = new File([blob], name, {type:'image/png'}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title: teamName(x.team)+'’s lineup', text: teamName(x.team)+'’s lineup for week '+x.week}); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 3000);
+  toast('Saved the picture','good');
+};
 /* On the Front Office tab, under Needs your attention. */
 function tbBossHTML(teamId){
   const list = tbBossFor(teamId);
@@ -42002,7 +42107,8 @@ function tbBossHTML(teamId){
           ', it is the first overall pick — and yours. '+
           (saved ? 'A lineup is saved; you can still change it until each game starts.'
                  : 'Nothing is set yet, so the app fields their best lineup.')+'</div></div>'+
-      '<button class="btn sm" data-a="editLineup" data-team="'+b.team.id+'" data-w="'+b.week+'">Set lineup</button></div>';
+      '<button class="btn sm" data-a="editLineup" data-team="'+b.team.id+'" data-w="'+b.week+'">Set lineup</button> '+
+      '<button class="btn sm ghost" data-a="tbPic" data-team="'+b.team.id+'" data-w="'+b.week+'">Send a picture</button></div>';
   }).join('');
 }
 /* The lineup as it stands: what was saved, or the best one if nothing was. */
