@@ -2245,7 +2245,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-17c · Playoff matchups follow Sleeper';
+const APP_BUILD = '2026-12-17e · Matchups fitted to the player';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -9923,8 +9923,9 @@ function brawlPanel(myId, oppId, myPts, oppPts){
      score — left or right, whoever is behind takes the punishment. It used to
      keep last week's loser knocked out all week, whatever the score, so the
      same corner stayed down even while it was winning. */
-  const fresh = !(+myPts > 0 || +oppPts > 0) && (+S.live.koWeek || 0) === (+S.live.week || 1) - 1;
-  const ko = fresh ? (S.live.koLosers || {}) : {};
+  /* A week starts with both standing, unhurt (2026-12-17d): last week's loser
+     no longer lies on the floor at 0-0. Only this week's score knocks anybody down. */
+  const ko = {};
   const look = (side, other, team)=>{
     if(ko[team.id]){ const k = koClass(team.id); return {cls:k.cls, start:k.start, stage:3}; }
     const t = tauntNow(team.id);
@@ -10969,8 +10970,8 @@ VIEWS.live = function(){
           .map(({p, mi})=>{
           const m = matchupFor(p); if(!m || !mi || mi.bye) return '';
           const r = mi.rank ? {rank:mi.rank, of:mi.of} : null, run = dvpRank(m.opp.code,null,'rush'), pass = dvpRank(m.opp.code,null,'pass');
-          const strong = primaryKind(p.pos);
-          return `<tr><td>${esc(p.name)}</td><td>${posTag(p.pos)}</td>
+          const strong = primaryKind(p.pos), ft = fitTag(p);
+          return `<tr><td>${esc(p.name)}${ft ? '<div class="tiny dim">'+esc(ft)+'</div>' : ''}</td><td>${posTag(p.pos)}</td>
             <td class="num">${m.opp.atHome?'vs':'@'} ${esc(m.opp.code)}${wxChip(p)?'<div>'+wxChip(p)+'</div>':''}</td>
             <td class="right num nowrap">${r? r.rank+' <span class="dim">of '+r.of+'</span>' : '<span class="dim">—</span>'}</td>
             <td class="right num hide-xs ${strong==='rush'?'':'dim'}">${run? run.rank : '—'}</td>
@@ -10979,11 +10980,15 @@ VIEWS.live = function(){
         }).join('') || '<tr><td colspan="7" class="dim center" style="padding:20px">Nobody on your roster is playing this week.</td></tr>'}
         </tbody></table></div>
         <div class="pb"><div class="hint">Rank one gives up the least, so a low number is a hard week.
-          Backs are judged on the run column, everyone else on the pass. The book fills in as weeks are closed out — the first couple of weeks will read thin.</div></div>
+          A back is rated on what the defense gives up to backs running and catching, weighted by how he scores his own points;
+          a receiver on what it gives up to receivers where he lines up, the slot or outside (Sleeper\u2019s depth chart).
+          Everyone else is rated against his position. The book fills in as weeks are closed out — the first couple of weeks will read thin.</div></div>
       </div>
       <div class="panel"><div class="ph"><h3>Defenses</h3></div><div class="pb tight scrollx">
         <table><thead><tr><th>Unit</th><th class="right">G</th>
-          ${posOrder.map(x=>'<th class="right">'+x+'</th>').join('')}<th class="right">Run</th><th class="right">Pass</th></tr></thead><tbody>
+          ${posOrder.map(x=>'<th class="right">'+x+'</th>').join('')}<th class="right">Run</th><th class="right">Pass</th>
+          <th class="right" title="Backs running the ball">RB run</th><th class="right" title="Backs catching the ball">RB catch</th>
+          <th class="right" title="Slot receivers (SWR on Sleeper\u2019s depth chart)">Slot WR</th><th class="right" title="Outside receivers (LWR and RWR)">Out WR</th></tr></thead><tbody>
         ${defs.map(c=>({c, r:dvpRank(c,null,'pass')})).sort((a,b)=>(a.r?a.r.rank:99)-(b.r?b.r.rank:99)).map(x=>{
           const c = x.c;
           return `<tr><td class="num">${esc(c)}</td><td class="right num dim">${S.dvp[c].games}</td>
@@ -10991,8 +10996,10 @@ VIEWS.live = function(){
               return '<td class="right num '+(d?(d.cls==='bad'?'bad':d.cls==='good'?'good':''):'dim')+'">'+(r?r.rank:'—')+'</td>'; }).join('')}
             ${['rush','pass'].map(k=>{ const r=dvpRank(c,null,k); const d=difficultyOf(r);
               return '<td class="right num '+(d?(d.cls==='bad'?'bad':d.cls==='good'?'good':''):'dim')+'">'+(r?r.rank:'—')+'</td>'; }).join('')}
+            ${['rbRush','rbRec','wrSlot','wrOut'].map(k=>{ const r=fitKindRank(c,k); const d=difficultyOf(r);
+              return '<td class="right num '+(d?(d.cls==='bad'?'bad':d.cls==='good'?'good':''):'dim')+'">'+(r?r.rank:'—')+'</td>'; }).join('')}
           </tr>`;
-        }).join('') || '<tr><td colspan="9" class="dim center" style="padding:20px">Close out a week and the rankings start filling in.</td></tr>'}
+        }).join('') || '<tr><td colspan="13" class="dim center" style="padding:20px">Close out a week and the rankings start filling in.</td></tr>'}
         </tbody></table></div>
         <div class="pb"><div class="hint">Red is a unit that shuts a position down. Green is one that has been handing points out.</div></div>
       </div></div>`;
@@ -11034,10 +11041,10 @@ VIEWS.live = function(){
       </div>
 
       <div class="stack">
-        <div class="panel"><div class="ph"><h3>Play feed</h3></div><div class="pb"><div class="feed" style="max-height:280px;overflow:auto">
-          ${S.live.feed.slice(0,40).map(f=>'<div><span class="dim tiny">'+new Date(f.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'</span> '+esc(f.text)+'</div>').join('')
+        ${!powerOn('feedSource') ? '' : `<div class="panel"><div class="ph"><h3>Play feed</h3></div><div class="pb"><div class="feed" style="max-height:280px;overflow:auto">
+          ${(S.live.feed||[]).slice(0,40).map(f=>'<div><span class="dim tiny">'+new Date(f.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'</span> '+esc(f.text)+'</div>').join('')
             || '<div class="dim">Quiet out there.</div>'}
-        </div></div></div>
+        </div></div></div>`}
 
         ${!(isCommish() && powerOn('feedSource')) ? '' : `
         <div class="panel"><div class="ph"><h3>Feed source</h3></div><div class="pb stack">
@@ -16667,6 +16674,8 @@ ACT.depthPull = async (quiet)=>{
       const src = pl.sleeperId ? map[String(pl.sleeperId)] : null;
       if(!src) return;
       if(src.depth_chart_order!=null){ pl.depth = +src.depth_chart_order||0; set++; }
+      /* Where a receiver lines up: LWR and RWR outside, SWR the slot (2026-12-17e). */
+      if(pl.pos === 'WR') pl.dcPos = String(src.depth_chart_position || '');
       /* His club as Sleeper has it now, not just when it was blank — a man who
          has moved kept his old club here, and the whole starter question turns
          on which club he is at. */
@@ -37041,6 +37050,140 @@ function difficultyOf(r){
 }
 /* Backs live on the ground, everyone else through the air. */
 function primaryKind(pos){ return pos==='RB' ? 'rush' : 'pass'; }
+/* ---- A matchup fitted to the man (2026-12-17e) --------------------------------
+   A back is rated on what a defense gives up to backs running and to backs
+   catching, weighted by how he himself scores; a receiver on what it gives up to
+   receivers where he lines up - the slot, or outside. Worked out from the
+   season's lines, the same ones the rest of the book comes from, and kept here
+   on the device (it is not stored in the league). */
+function wrRole(p){
+  const d = p && p.pos === 'WR' ? String(p.dcPos || '').toUpperCase() : '';
+  return d === 'SWR' ? 'slot' : (d === 'LWR' || d === 'RWR') ? 'outside' : null;
+}
+/* His points split into what came on the ground and what came catching it. */
+function rushRecPts(st, p){
+  const rush = {}, rec = {};
+  Object.keys(st || {}).forEach(k=>{
+    if(/^rush_/.test(k)) rush[k] = st[k];
+    else if(/^rec(_|$)/.test(k)) rec[k] = st[k];
+  });
+  /* The yardage bonus on running and catching together belongs to neither - each
+     half on its own would otherwise earn it as if it were the whole. */
+  const c = S.settings.scoring || {};
+  const both = (y)=> y >= 200 ? (+c.bonus_rush_rec_yd_200 || 0) : y >= 100 ? (+c.bonus_rush_rec_yd_100 || 0) : 0;
+  return {rush: Math.round((scoreLine(rush, p) - both(+rush.rush_yd || 0))*100)/100,
+          rec:  Math.round((scoreLine(rec, p)  - both(+rec.rec_yd || 0))*100)/100};
+}
+let DVP_FIT = null;
+function dvpFit(){
+  const bp = ((S.season || {}).byPlayer) || {};
+  const book = S.dvp || {};
+  /* asked for many times a draw: the check itself is not free */
+  if(DVP_FIT && Date.now() - DVP_FIT.checked < 1500) return DVP_FIT;
+  const key = [S.league.season, Object.keys(bp).length, Object.keys(book).map(c=> c+(book[c].games || 0)).join(),
+    (S.meta || {}).depthAt || 0, JSON.stringify(S.settings.scoring || {}).length,
+    S.players.filter(x=> x.pos === 'WR' && x.dcPos).map(x=> x.id+x.dcPos).join('').length].join('|');
+  if(DVP_FIT && DVP_FIT.key === key){ DVP_FIT.checked = Date.now(); return DVP_FIT; }
+  const out = {}, prof = {};
+  const unit = (c)=> out[c] = out[c] || {rbRush:0, rbRec:0, nRb:0, wrSlot:0, nSlot:0, wrOut:0, nOut:0};
+  let rbRushAll = 0, rbRecAll = 0;
+  Object.keys(bp).forEach(pid=>{
+    const p = byId(S.players, pid);
+    if(!p || (p.pos !== 'RB' && p.pos !== 'WR')) return;
+    const club = clubCode(p.nfl); if(!club) return;
+    const role = p.pos === 'WR' ? wrRole(p) : null;
+    if(p.pos === 'WR' && !role) return;
+    const wk = (bp[pid] || {}).weeks || {};
+    Object.keys(wk).forEach(wkey=>{
+      const w = +wkey; if(!w) return;
+      const rec = wk[wkey] || {}, st = rec.stats || {};
+      const opp = clubOppIn(club, w);
+      if(p.pos === 'RB'){
+        const sp = rushRecPts(st, p);
+        /* his own profile, from every game he played */
+        if(+st.gp || sp.rush || sp.rec){
+          const pr = prof[pid] = prof[pid] || {rush:0, rec:0, g:0};
+          pr.rush += sp.rush; pr.rec += sp.rec; pr.g++;
+          rbRushAll += sp.rush; rbRecAll += sp.rec;
+        }
+        if(!opp || opp === club) return;
+        const d = unit(opp);
+        d.rbRush += sp.rush; d.rbRec += sp.rec; d.nRb++;
+      } else {
+        if(!opp || opp === club) return;
+        const d = unit(opp), f = +rec.fpts || 0;
+        if(role === 'slot'){ d.wrSlot += f; d.nSlot++; } else { d.wrOut += f; d.nOut++; }
+      }
+    });
+  });
+  /* per game, against how many games each defense has on the book */
+  const codes = Object.keys(out).filter(c=>{ const g = (dvpOf(c) || {}).games; return g > 0; });
+  const per = {};
+  codes.forEach(c=>{
+    const d = out[c], g = dvpOf(c).games;
+    per[c] = {g, rbRush: d.nRb ? d.rbRush / g : null, rbRec: d.nRb ? d.rbRec / g : null,
+      wrSlot: d.nSlot ? d.wrSlot / g : null, wrOut: d.nOut ? d.wrOut / g : null};
+  });
+  const avg = (k)=>{ const v = codes.map(c=> per[c][k]).filter(x=> x != null); return v.length ? v.reduce((a, b)=> a + b, 0) / v.length : null; };
+  DVP_FIT = {key, checked: Date.now(), per, prof, avg:{rbRush: avg('rbRush'), rbRec: avg('rbRec'), wrSlot: avg('wrSlot'), wrOut: avg('wrOut')},
+    rbShare: (rbRushAll + rbRecAll) > 0 ? rbRecAll / (rbRushAll + rbRecAll) : 0.3};
+  return DVP_FIT;
+}
+/* How a back scores: the share of his points from catching the ball. Too few
+   games of his own and the league's average back is used. */
+function rbCatchShare(p){
+  const F = dvpFit(), pr = F.prof[p.id];
+  if(pr && pr.g >= 2 && (pr.rush + pr.rec) >= 8) return {share: clamp(pr.rec / (pr.rush + pr.rec), 0, 1), his: true, g: pr.g};
+  return {share: F.rbShare, his: false, g: pr ? pr.g : 0};
+}
+/* The defense's value for him: low is hard. Null when the book has nothing. */
+function fitVal(p, code){
+  const F = dvpFit(), c = F.per[code] || F.per[clubCode(code)];
+  if(!c) return null;
+  if(p.pos === 'RB'){
+    if(c.rbRush == null || !F.avg.rbRush || !F.avg.rbRec) return null;
+    const s = rbCatchShare(p).share;
+    return (1 - s) * (c.rbRush / F.avg.rbRush) + s * (c.rbRec / F.avg.rbRec);
+  }
+  if(p.pos === 'WR'){
+    const role = wrRole(p); if(!role) return null;
+    return role === 'slot' ? c.wrSlot : c.wrOut;
+  }
+  return null;
+}
+/* Rank 1 gives up the least to a man like him. */
+function fitRank(p, code){
+  if(!p || (p.pos !== 'RB' && p.pos !== 'WR')) return null;
+  const F = dvpFit();
+  const rows = Object.keys(F.per).map(c=> ({c, v: fitVal(p, c)})).filter(x=> x.v != null).sort((a, b)=> a.v - b.v);
+  if(rows.length < 3) return null;
+  const i = rows.findIndex(x=> clubCode(x.c) === clubCode(code));
+  return i < 0 ? null : {rank: i + 1, of: rows.length, val: rows[i].v};
+}
+/* What the fitted rank is against, in words. */
+function fitWhat(p){
+  if(p.pos === 'RB'){
+    const s = rbCatchShare(p), pc = Math.round(s.share * 100);
+    return s.his ? 'vs backs, '+(100 - pc)+'% run \u00b7 '+pc+'% catching, as he scores' : 'vs backs, weighted like the average back';
+  }
+  const role = wrRole(p);
+  return role === 'slot' ? 'vs slot WRs' : role === 'outside' ? 'vs outside WRs' : '';
+}
+function fitTag(p){
+  if(p.pos === 'RB'){ const s = rbCatchShare(p); return s.his ? Math.round(s.share * 100)+'% of his points catching' : ''; }
+  const role = wrRole(p);
+  return role === 'slot' ? 'slot receiver' : role === 'outside' ? 'outside receiver' : '';
+}
+/* A defense's rank against one of the four kinds, for the Defenses table. */
+function fitKindRank(code, k){
+  const F = dvpFit();
+  const val = (c)=>{ const x = F.per[c]; if(!x) return null;
+    return k === 'rbRush' ? x.rbRush : k === 'rbRec' ? x.rbRec : k === 'wrSlot' ? x.wrSlot : x.wrOut; };
+  const rows = Object.keys(F.per).map(c=> ({c, v: val(c)})).filter(x=> x.v != null).sort((a, b)=> a.v - b.v);
+  if(rows.length < 3) return null;
+  const i = rows.findIndex(x=> clubCode(x.c) === clubCode(code));
+  return i < 0 ? null : {rank: i + 1, of: rows.length, val: rows[i].v};
+}
 /* ============================================================
    THE REAL NFL WEEK
    The league's week used to move only when a week was closed — by hand, or by
@@ -37185,8 +37328,9 @@ function matchupFor(p){
   const byPos = dvpRank(opp.code, p.pos, null);
   const kind = primaryKind(p.pos);
   const bySplit = dvpRank(opp.code, null, kind);
-  const lead = byPos || bySplit;
-  return { opp, byPos, bySplit, kind, diff: difficultyOf(lead) };
+  const fit = fitRank(p, opp.code);
+  const lead = fit || byPos || bySplit;
+  return { opp, byPos, bySplit, fit, kind, diff: difficultyOf(lead) };
 }
 /* One reading of a player's matchup, shared by every screen that shows one —
    Live Scoring, Set Lineups, the lineup pickers, player cards — so the rating
@@ -37207,10 +37351,11 @@ function matchupInfo(p){
   }
   const m = matchupFor(p);
   if(!m || !m.diff) return {o, face, when, thin:true, thinWhy:'matchup data still thin'};
-  const lead = m.byPos || m.bySplit;
-  const what = [m.byPos ? m.byPos.rank+' of '+m.byPos.of+' vs '+p.pos : '',
-                m.bySplit ? m.bySplit.rank+' of '+m.bySplit.of+' vs the '+m.kind : ''].filter(Boolean).join(' · ');
-  return {o, face, when, label:m.diff.label, cls:m.diff.cls, note:m.diff.note, rank:lead.rank, of:lead.of, what};
+  const lead = m.fit || m.byPos || m.bySplit;
+  const what = [m.fit ? m.fit.rank+' of '+m.fit.of+' '+fitWhat(p) : '',
+                m.byPos ? m.byPos.rank+' of '+m.byPos.of+' vs '+p.pos+(m.fit ? ' overall' : '') : '',
+                !m.fit && m.bySplit ? m.bySplit.rank+' of '+m.bySplit.of+' vs the '+m.kind : ''].filter(Boolean).join(' · ');
+  return {o, face, when, label:m.diff.label, cls:m.diff.cls, note:m.diff.note, rank:lead.rank, of:lead.of, what, fitted: !!m.fit};
 }
 /* ---- The weeks ahead ----------------------------------------------------------
    Who his club plays each week from here to the end of the NFL season, and how
@@ -37297,9 +37442,10 @@ function matchupVs(p, code){
     return {label:ds.band.label, cls:ds.band.cls, rank:ds.rank, of:ds.of, what:'offense'};
   }
   const byPos = dvpRank(code, p.pos, null), kind = primaryKind(p.pos), bySplit = dvpRank(code, null, kind);
-  const lead = byPos || bySplit, diff = difficultyOf(lead);
+  const fit = fitRank(p, code);
+  const lead = fit || byPos || bySplit, diff = difficultyOf(lead);
   if(!diff) return null;
-  return {label:diff.label, cls:diff.cls, rank:lead.rank, of:lead.of, what: byPos ? 'vs '+p.pos : 'vs the '+kind};
+  return {label:diff.label, cls:diff.cls, rank:lead.rank, of:lead.of, what: fit ? fitWhat(p) : byPos ? 'vs '+p.pos : 'vs the '+kind};
 }
 const PC_FUTURE_KEY = 'frontoffice.pcfuture.v1';
 function pcFutureOn(){
@@ -37321,7 +37467,10 @@ function pcScheduleHTML(p){
       '<td class="right num">'+(r ? '#'+r.rank+'<span class="dim"> of '+r.of+'</span>' : '<span class="dim">\u2014</span>')+'</td>'+
       '<td class="right">'+(r ? '<span class="pill '+(r.cls==='bad'?'live':r.cls==='good'?'ok':'')+'">'+esc(r.label)+'</span>' : '')+'</td></tr>');
   }
-  const posWord = p.pos === 'DEF' ? 'the offense he faces, by fantasy points scored' : 'that defense against '+esc(p.pos)+'s, by fantasy points given up';
+  const fw = (p.pos === 'RB' || (p.pos === 'WR' && wrRole(p))) && Object.keys(dvpFit().per).length >= 3 ? fitWhat(p) : '';
+  const posWord = p.pos === 'DEF' ? 'the offense he faces, by fantasy points scored'
+    : fw ? 'that defense '+esc(fw)+', by fantasy points given up'
+    : 'that defense against '+esc(p.pos)+'s, by fantasy points given up';
   return '<div class="hr"></div><div class="row" style="align-items:center;gap:8px;margin-bottom:6px"><div class="flabel" style="margin:0">'+(on ? 'This week and the weeks ahead' : 'This week')+'</div>'+
       '<div class="spacer"></div><button class="btn sm '+(on?'pri':'ghost')+'" data-a="pcFuture" aria-pressed="'+(on?'true':'false')+'">Future weeks: '+(on?'on':'off')+'</button></div>'+
     '<div class="scrollx"><table class="pcsched"><thead><tr><th>Wk</th><th>Opponent</th><th class="right">Def rank</th><th class="right"></th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'+
@@ -46576,6 +46725,7 @@ ACT.sleeperGo = async ()=>{
         S.players.forEach(pl=>{
           const src = pl.sleeperId ? players[String(pl.sleeperId)] : null;
           if(src && src.depth_chart_order!=null){ pl.depth = +src.depth_chart_order||0; depthSet++; }
+          if(src && pl.pos === 'WR') pl.dcPos = String(src.depth_chart_position || '');
         });
       }
       /* The schedule — fixtures only, nothing else touched. */
@@ -54272,9 +54422,11 @@ function tickBody(){
     const missing = playedWeeks().some(w=> !projHistYear()[w] || !Object.keys(projHistYear()[w]).length);
     if(missing){ lastProjHist = Date.now(); fillProjHistory(false).then(()=>{}, ()=>{}); }
   }
-  /* Depth charts, once a week, so who is a named starter stays current. */
+  /* Depth charts, once a week, so who is a named starter stays current - and at
+     once if the receivers have never had their spots read (2026-12-17e). */
   if(isCommish() && !ui.tmp.depthBusy && (S.players||[]).length > 100 && !(S.meta && S.meta.demo) &&
-     Date.now() - ((S.meta||{}).depthAt||0) > 7*86400000){
+     (Date.now() - ((S.meta||{}).depthAt||0) > 7*86400000 ||
+      (!ui.tmp.dcPosTried && S.players.some(x=> x.pos === 'WR' && x.sleeperId && x.contract && x.dcPos === undefined) && (ui.tmp.dcPosTried = true)))){
     S.meta.depthAt = Date.now();
     setTimeout(()=>{ ACT.depthPull(true).then(()=>{}, ()=>{}); }, 12000);
   }
