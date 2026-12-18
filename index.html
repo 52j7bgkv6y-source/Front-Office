@@ -2245,7 +2245,7 @@ table.histnarrow .tiny{line-height:1.3}
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toasts"></div>
 <script>
-const APP_BUILD = '2026-12-17b · Chat pictures open full size';
+const APP_BUILD = '2026-12-17c · Playoff matchups follow Sleeper';
 /* The date-and-letter part alone: later builds sort after earlier ones. */
 const BUILD_ID = String(APP_BUILD).split(' \u00b7 ')[0].trim();
 
@@ -7990,8 +7990,41 @@ function seededWeekMatchups(){
 }
 /* The fixtures for one week, if the league has a schedule of its own. */
 function fixturesFor(week){
-  return (S.fixtures||[]).filter(g=> +g.week===+week && byId(S.teams,g.home) && byId(S.teams,g.away))
+  /* In a playoff week only the pairings Sleeper set for it count - an older
+     import has a placeholder round there, every team paired off. */
+  const po = +week >= playoffStartWeek();
+  return (S.fixtures||[]).filter(g=> +g.week===+week && byId(S.teams,g.home) && byId(S.teams,g.away) && (!po || g.set))
     .map(g=> ({home:g.home, away:g.away}));
+}
+/* The week's pairings as Sleeper has them - two rosters with one matchup_id are
+   playing each other; a roster with none is off. They replace what the app had
+   for that week. Returns true when anything changed. */
+function takeSleeperPairs(w, ms, tm){
+  if(!Array.isArray(ms) || !ms.length) return false;
+  const pair = {};
+  ms.forEach(m=>{ if(m && m.matchup_id != null) (pair[m.matchup_id] = pair[m.matchup_id] || []).push(m.roster_id); });
+  const was = (S.fixtures||[]).filter(g=> +g.week === +w);
+  const games = [];
+  for(const k of Object.keys(pair)){
+    const ids = pair[k]; if(ids.length !== 2) return false;
+    let a = tm[ids[0]], b = tm[ids[1]];
+    if(!a || !b) return false;
+    /* home and away as the app already had them, if it had this game */
+    if(was.some(g=> g.home === b && g.away === a)){ const x = a; a = b; b = x; }
+    games.push({week:+w, home:a, away:b, set:1});
+  }
+  if(!games.length) return false;
+  const sig = (arr)=> arr.map(g=> [g.home, g.away].sort().join('|')).sort().join(';');
+  let changed = false;
+  if(sig(was) !== sig(games) || was.some(g=> !g.set)){
+    S.fixtures = (S.fixtures||[]).filter(g=> +g.week !== +w).concat(games);
+    changed = true;
+  }
+  if(+w === +S.live.week){
+    const live = (S.live.matchups||[]);
+    if(sig(live) !== sig(games)){ S.live.matchups = games.map(g=> ({home:g.home, away:g.away})); changed = true; }
+  }
+  return changed;
 }
 /* The week played on the table, if the league plays one. */
 function seededWeek(){
@@ -8029,7 +8062,7 @@ function buildWeek(week){
      the league set beats the generated rotation. */
   const seeded = +week === seededWeek() ? seededWeekMatchups() : [];
   const set = fixturesFor(week);
-  S.live.matchups = seeded.length ? seeded : (set.length ? set : m);
+  S.live.matchups = seeded.length ? seeded : (set.length ? set : (+week >= playoffStartWeek() ? [] : m));
 
   const codes = nflCodes().slice();
   for(let i=codes.length-1;i>0;i--){ const j=(i*7+week*3)%(i+1); const t=codes[i]; codes[i]=codes[j]; codes[j]=t; }
@@ -17292,6 +17325,7 @@ async function pullSleeperLineups(week, quiet){
       S.lineups[w][teamId] = arr; n++;
     }
   });
+  if(takeSleeperPairs(w, ms, tm)) n++;
   if(n){ save(); if(!quiet) render(); }
   return n;
 }
